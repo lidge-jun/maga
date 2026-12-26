@@ -63,6 +63,8 @@ REQUIRED_BUNDLE_FILES = (
     "scripts/opengame_lint.py",
     "scripts/opengame_verify.py",
     "scripts/route_stack.py",
+    "scripts/starter_templates.py",
+    "scripts/cdp_probe.mjs",
     "profiles/threejs-webgl.json",
 )
 MANAGED_MARKER = ".opengame-managed.json"
@@ -176,7 +178,8 @@ def _bin_link_state(link: Path, runtime_dir: Path) -> str:
 def missing_bundle_files(path: Path) -> List[str]:
     expected = list(REQUIRED_BUNDLE_FILES)
     expected += [f"profiles/{pid}.json" for pid in TARGET_REQUIREMENTS if f"profiles/{pid}.json" not in expected]
-    missing = [rel for rel in expected if not os.path.isfile(str(path / rel))]
+    # An empty file is as broken as a missing one (interrupted copy, full disk)
+    missing = [rel for rel in expected if not os.path.isfile(str(path / rel)) or os.path.getsize(str(path / rel)) == 0]
     if "bin/opengame" not in missing and not os.access(str(path / "bin" / "opengame"), os.X_OK):
         missing.append("bin/opengame (not executable)")
     return missing
@@ -236,7 +239,25 @@ def inspect_runtime() -> Dict[str, Any]:
         "missing": missing,
         "binLink": str(link),
         "binLinkState": link_state,
+        # False only after `setup --no-bin`, where a missing command is the user's choice
+        "binLinkExpected": (marker or {}).get("binLink") is not False,
     }
+
+
+def find_runtime_problems(runtime: Dict[str, Any]) -> List[str]:
+    """Reasons why the shared runtime or the opengame command would not work. Empty when both are intact."""
+    problems: List[str] = []
+    if runtime["status"] != "INSTALLED":
+        missing = f" (missing: {', '.join(runtime['missing'])})" if runtime["missing"] else ""
+        problems.append(f"shared runtime is {runtime['status']} at {runtime['path']}{missing}")
+    link_state = runtime["binLinkState"]
+    if link_state == "broken" or (link_state != "managed" and runtime["binLinkExpected"]):
+        detail = {
+            "absent": "is missing",
+            "broken": "points to a file that does not exist",
+        }.get(link_state, "is not a link to the OpenGame runtime")
+        problems.append(f"command {runtime['binLink']} {detail}")
+    return problems
 
 
 def _plan_destination(path: Path, force: bool, backup: bool) -> Dict[str, Any]:
@@ -520,20 +541,22 @@ def _backup_path(dest: Path) -> Path:
     return Path(candidate)
 
 
-def _write_marker(directory: Path, kind: str, clients: List[str]) -> None:
-    payload = {
+def _write_marker(directory: Path, kind: str, clients: List[str], bin_link: Optional[bool] = None) -> None:
+    payload: Dict[str, Any] = {
         "managedBy": MANAGED_BY,
         "kind": kind,
         "version": VERSION,
         "installedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "clients": clients,
     }
+    if bin_link is not None:
+        payload["binLink"] = bin_link
     temp = directory / (MANAGED_MARKER + ".tmp")
     temp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     os.replace(str(temp), str(directory / MANAGED_MARKER))
 
 
-def _stage_bundle(work: Path, kind: str, clients: List[str]) -> Path:
+def _stage_bundle(work: Path, kind: str, clients: List[str], bin_link: Optional[bool] = None) -> Path:
     staged = work / "bundle"
     staged.mkdir()
     ignore = shutil.ignore_patterns("__pycache__", "*.pyc", ".DS_Store", "node_modules")
@@ -553,7 +576,7 @@ def _stage_bundle(work: Path, kind: str, clients: List[str]) -> Path:
             code="SOURCE_INCOMPLETE",
             details={"missing": missing},
         )
-    _write_marker(staged, kind, clients)
+    _write_marker(staged, kind, clients, bin_link)
     return staged
 
 
@@ -592,12 +615,17 @@ def apply_install(plan: Dict[str, Any]) -> Dict[str, Any]:
         known = _marker_clients(read_managed_marker(dest))
         clients = known + [c for c in tgt["clients"] if c not in known] if (is_setup or not known) else known
         jobs.append((tgt, dest, "skill", clients))
+    if is_setup:
+        bin_link = bool(plan["binLink"]["enabled"])
+    else:  # update keeps the choice made at setup time
+        bin_link = (read_managed_marker(Path(plan["runtime"]["path"])) or {}).get("binLink") is not False
 
     def steps(tx: _FileTransaction) -> None:
         staged: List[Tuple[Dict[str, Any], Path, Path]] = []
         for row, dest, kind, clients in jobs:
             if row["action"] in ("install", "replace", "overwrite"):
-                staged.append((row, _stage_bundle(tx.work_dir(dest), kind, clients), dest))
+                bundle = _stage_bundle(tx.work_dir(dest), kind, clients, bin_link if kind == "runtime" else None)
+                staged.append((row, bundle, dest))
         link = result["binLink"]
         if link["action"] == "link":
             link_path = Path(link["path"])
@@ -2098,13 +2126,16 @@ def _cmd_doctor(args: List[str]) -> int:
         "--client",
         choices=list(SUPPORTED_CLIENTS) + ["all"],
         default=None,
-        help="Require a working install for this client. Exits 1 if it is missing or corrupt ('all' requires every client).",
+        help="Require a working install for this client, including the shared runtime and the opengame command. "
+        "Exits 1 if any part is missing or corrupt ('all' requires every client).",
     )
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
     ns = parser.parse_args(args)
     report = run_doctor(client=ns.client)
     broken = [r for r in report["clientRegistrations"] if r["status"] != "INSTALLED"] if ns.client else []
-    report["ok"] = not broken
+    runtime_problems = find_runtime_problems(report["runtime"]) if ns.client else []
+    report["runtimeProblems"] = runtime_problems
+    report["ok"] = not broken and not runtime_problems
     if ns.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
@@ -2117,7 +2148,13 @@ def _cmd_doctor(args: List[str]) -> int:
             f"Fix: opengame setup --client {row['client']} --yes{force}",
             file=sys.stderr,
         )
-    return 1 if broken else 0
+    if runtime_problems:
+        print(
+            f"ERROR: {'; '.join(runtime_problems)}. Fix: run install.sh again, or from an OpenGame checkout run "
+            f"./bin/opengame setup --client {ns.client} --yes",
+            file=sys.stderr,
+        )
+    return 0 if report["ok"] else 1
 
 
 def _add_apply_options(parser: argparse.ArgumentParser) -> None:

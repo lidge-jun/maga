@@ -22,4 +22,5 @@ Thumbs.db
 # Logs & temporary captures
 *.log
 /tmp/
-qa/captures/
+**/qa/captures/
+**/qa/visual-report.json

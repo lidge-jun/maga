@@ -1,28 +1,59 @@
-# Edge-Case & Game-Breaking Safety Checklist
+# Edge-Case & Game-Breaking Safety Checklist — 집사 몰래 밀어 (Push It, Cat!)
 
-모든 OpenGame 프로젝트는 릴리스 전 아래 8대 엣지케이스 가드레일을 구현하고 `opengame.json`의 `safetyGuards`에 검증 상태를 기록해야 합니다.
+2026-12-27에 `npm run build`로 새로 만든 `starter/dist`를 데스크톱 Chrome(1280×720)과 390px 모바일 에뮬레이션에서 실행해 확인한 기록입니다. 1인용 단일 아레나 아케이드라 오픈월드·멀티플레이 항목은 `N/A`로 표시합니다.
 
-- [ ] **1. OOB / 벽 뚫기 / 무한 낙하 (`kill_plane`, `boundary_wall`, `unstuck_rescue`)**
-  - Fixed Timestep (`1/60s`, `maxSubsteps <= 5`) + 고속 이동체 선택적 CCD 적용
-  - 4면 비가시 경계벽 및 지형 아래 낙하 임계면(`killPlaneY`)에서 마지막 안전 지면(`+0.3m`) 자동 구조(`stats.rescued == 0` 불변식)
-  - 3초 이상 낙하·진동·끼임 감지 시 자동/메뉴 Unstuck 복구
-- [ ] **2. 핵심 NPC 살해/적대/방해**
-  - `essential: true` 불사 설정, 또는 `fallbackProxy`(시체 쪽지/단말기/대리 NPC), 또는 `failForwardQuests` 대체 루트 중 최소 1개 보장
-- [ ] **3. 시퀀스 브레이킹 (`stateBasedTracking`)**
-  - 이벤트 순서 트리거 대신 상태 기반 추적(이미 조건 충족 시 즉시 완료/반응 분기)
-- [ ] **4. 소프트락 (진행 불가)**
-  - 필수 퀘스트 아이템 `non_droppable / non_sellable` 및 분실 시 Lost & Found 복구
-  - `opengame_lint.py`로 Quest DAG 도달성·사이클·막다른 노드 0건 통과
-- [ ] **5. 물리 버그 / 차량·오브젝트 끼임**
-  - 최대 속도/임펄스 클램프, 차량 전복 복구(Flip), 보행 통로 최소 폭 및 머리 위 여유 높이 검증
-- [ ] **6. 경제 악용 / 아이템 복제 (`Transaction Lock`)**
-  - 인벤토리 차감 커밋 → 월드 생성 → 저장 허용 원자 순서 준수
-  - Roblox 타깃: `ProfileStore` 세션 락킹 + `ProcessReceipt` `PurchaseId` 멱등 `UpdateAsync` 커밋
-- [ ] **7. 연타 / 동시 입력 / 일시정지 꼼수 (`input_debounce`)**
-  - FSM 전이 가드 + Input Buffer + Pause 시 시뮬레이션 틱 완전 동결
-- [ ] **8. 세이브/로드 손상 (`save_atomicity`)**
-  - 임시 파일 쓰기 → 플러시 → 원자적 스왑(`rename`) + `schemaVersion` 마이그레이션 + 로드 시 불변식 검증
-- [ ] **타깃별 추가 가드**
-  - WebGPU: `webgl2_fallback_tested`, `pso_prewarm`, `zero_gc_hot_loop`
-  - WebGL: `ios_vram_guard` (≤300MB), `webaudio_resume_on_gesture`
-  - Roblox: `server_authority` (`Workspace.AuthorityMode = Server`), `datastore_session_lock`, `process_receipt_idempotency`, `remote_rate_limit`, `streaming_enabled`
+- `[x]` 실행해서 확인함
+- `[ ]` 아직 확인하지 못했거나 알려진 문제가 있음
+- `N/A` 이 게임에 해당 기능이 없음
+
+## 1. 경계 이탈 · 낙하 (`kill_plane`, `boundary_wall`, `unstuck_rescue`)
+
+- [x] **낙하 구조:** 고양이를 `y=-40`으로 옮기면 `rescueCount`가 1 늘고 식탁 위 자리로 돌아옵니다. 식탁 밖 `x=50`에서 떨어뜨려도 킬 플레인(`y=-25`)을 지나면 구조됩니다.
+- [x] **이동 범위:** 고양이는 자유 이동을 하지 않습니다. 밀기 키를 1.5초 동안 눌러도 구조는 0회이고, 물건은 식탁 끝(`propProgress 1.0`)에서만 떨어집니다.
+- [x] **고정 시간 간격:** 1/60초 틱, 프레임당 최대 4틱, 프레임 시간 상한 0.1초입니다 (`starter/src/main.ts`).
+- N/A — 1인용 아케이드: 지형 끼임 감지. 식탁이 평면 하나라 끼일 지형이 없습니다. 일시정지 메뉴에서 언제든 다시 시작할 수 있습니다.
+
+## 2. 핵심 NPC 살해·적대·방해
+
+- N/A — 1인용 아케이드: 집사는 시선 타이머로 움직이는 스프라이트입니다. 공격하거나 없앨 수 없습니다.
+
+## 3. 시퀀스 브레이킹
+
+- N/A — 1인용 아케이드: 퀘스트가 없습니다 (`narrative/quest-graph.json`은 `mechanics-only`).
+
+## 4. 소프트락
+
+- [x] **입력 없이도 판이 끝남:** 1단계를 방치하면 제한 시간 36초 뒤 `timeout`으로 끝나고 결과로 넘어갑니다.
+- [x] **클리어 도달:** 테스트 훅으로 물건 3개를 모두 떨어뜨리면 1단계가 `cleared`로 끝납니다.
+- N/A — 1인용 아케이드: 필수 퀘스트 아이템과 분실물 복구.
+
+## 5. 물리 버그 · 오브젝트 끼임
+
+- [x] **물건 교체:** 물건이 깨진 뒤 다음 물건이 시작 위치에 다시 놓이고, 연속 3개까지 막힘없이 진행됩니다.
+- N/A — 1인용 아케이드: 차량 전복 복구와 보행 통로 검사.
+
+## 6. 경제 악용 · 아이템 복제
+
+- N/A — 1인용 아케이드: 화면의 금액은 점수입니다. 재화, 인벤토리, 결제, 서버가 없습니다.
+
+## 7. 연타 · 동시 입력 · 일시정지 (`input_debounce`)
+
+- [x] **재시작 연타:** `R`과 `Space`를 번갈아 30번 눌러도 콘솔 오류 없이 `playing` 상태입니다.
+- [x] **일시정지:** 1초 동안 틱이 30에서 그대로 멈추고, 재개할 때 밀린 시간을 몰아서 처리하지 않습니다.
+- [x] **창 포커스 상실:** `blur`가 발생하면 누르고 있던 밀기 입력을 놓습니다. 물건은 남은 관성만큼만 움직입니다.
+- [ ] **`Esc` 길게 누르기:** 자동 반복 입력을 거르지 않아 일시정지가 켜졌다 꺼지기를 반복합니다.
+
+## 8. 세이브 · 로드 (`save_atomicity`)
+
+- [x] **저장 방식:** 버전이 붙은 `localStorage` 키 하나에 전체 기록을 한 번에 씁니다. 1단계 클리어 뒤 기록이 저장되는 것을 확인했습니다.
+- [x] **깨진 JSON:** `{broken` 값이 들어 있어도 빈 기록으로 정상 부팅합니다.
+- [ ] **형식이 다른 JSON:** 저장값이 `null`이면 부팅 중 `TypeError`로 멈춥니다. `loadStageRecords()`에 형식 검사가 필요합니다.
+
+## 9. 타깃별 추가 가드 (WebGL)
+
+- [x] **오디오 잠금 해제 (`webaudio_resume_on_gesture`):** 첫 입력 전에는 `uninitialized`, 첫 키 입력 뒤에는 `running`입니다.
+- [x] **화면 확대 접근성:** 뷰포트가 확대를 막지 않습니다. 게임 캔버스와 밀기·냥펀치 버튼은 `touch-action: none`이라 조작 중에는 확대되지 않습니다.
+- [ ] **iOS 메모리 (`ios_vram_guard`):** 픽셀 비율을 2로 제한합니다. 실제 iPhone에서 300MB 이하인지는 측정하지 않았습니다.
+- [ ] **프레임당 메모리 할당 (`zero_gc_hot_loop`):** 매 틱 이벤트 객체와 필터링된 배열을 새로 만듭니다. 할당 0은 달성하지 못했습니다.
+- N/A — 1인용 아케이드: WebGPU 폴백, 청크 스트리밍, 군중 인스턴싱.
+- N/A — 1인용 아케이드: Roblox 서버 권위, 데이터스토어 잠금, 영수증 처리, 원격 호출 제한.

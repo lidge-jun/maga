@@ -146,7 +146,13 @@ opengame verify --project ./my-game --ship
 opengame test
 ```
 
-> `--ship`은 미완성 항목을 오류로 처리합니다. `init` 직후의 초안은 자리표시자를 채우고 설계 파일과 사람 확인 기록을 완성하기 전까지 `--ship`을 통과하지 못하는 것이 정상입니다. `verify`는 사용할 브라우저가 없으면 가짜 리포트를 남기지 않고 종료 코드 `3`(`NOT_RUN`)으로 끝납니다.
+> `--ship`은 미완성 항목을 오류로 처리합니다. `init` 직후의 초안은 자리표시자를 채우고 설계 파일을 완성하기 전까지 `--ship`을 통과하지 못하는 것이 정상입니다.
+>
+> - **`verify --ship`**은 빌드한 게임을 헤드리스 Chrome 또는 Edge에서 CDP로 실행합니다. 빈 화면, 콘솔·WebGPU 오류, HUD 잘림을 검사하고, 빌드 해시에 묶인 `qa/visual-report.json`을 쓴 뒤 `lint --ship`까지 이어서 실행합니다.
+> - **`lint --ship`**은 웹 스타터가 있는 프로젝트에 현재 빌드와 일치하는 `PASS` 상태의 `qa/visual-report.json`을 요구합니다. 다시 빌드하면 `verify`도 다시 실행하세요.
+> - **3D 휴머노이드 캐릭터**가 있으면 사람이 캡처 화면을 보고 승인한 `qa/visual-signoff.json`도 필요합니다. 다른 프로젝트에는 필요하지 않습니다.
+>
+> `verify`는 사용할 브라우저가 없으면 가짜 리포트를 남기지 않고 종료 코드 `3`(`NOT_RUN`)으로 끝납니다.
 
 > 기존 개별 스크립트(`python3 scripts/route_stack.py`, `init_game.py`, `opengame_lint.py`, `self_test.py`)도 100% 하위 호환으로 계속 동작합니다.
 
@@ -189,7 +195,7 @@ AI 에이전트는 HTML 게임에 웹앱 컴포넌트를 얹는 습관이 있습
 | ![집사 몰래 밀어 2.5D 구아슈 디오라마](./docs/assets/push-it-cat-preview.jpg) | ![도마 탈출 치즈 3D 절단 아케이드](./docs/assets/cheese-dash-preview.jpg) |
 | 2.5D 구아슈 일러스트 디오라마. 집사가 한눈판 사이 식탁 위 물건을 밀어 떨어뜨리고 시치미를 뗍니다. | 3D 절단 아케이드. 도마 위를 달리는 치즈가 칼날이 지나간 면 그대로 잘립니다. |
 
-두 게임 모두 Three.js WebGL2 기반 5단계 구성이며, 웹앱 크롬 없는 게임 네이티브 UI와 실측 기반 전체 설계 IR을 포함합니다.
+두 게임 모두 Three.js WebGL2 기반 5단계 구성이며, 웹앱 크롬 없는 게임 네이티브 UI와 각 게임에 맞춘 설계 IR을 포함합니다.
 
 ```bash
 cd examples/push-it-cat/starter   # 또는 examples/cheese-dash/starter

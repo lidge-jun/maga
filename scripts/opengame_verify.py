@@ -10,6 +10,8 @@ Provides:
   4. Optional code-level prop placement inventory (`src/places/*/sites.ts`) with honest `opaque` reporting.
   5. Writes `qa/visual-report.json` with `buildContentSha256`, `probeSha256`, `evidenceHashes`,
      and `humanVisualSignOff: "pending"` (agents never self-approve; human approval lives in `qa/visual-signoff.json`).
+  6. Rejects games that load but show nothing or do not run: `BLANK_OR_UNIFORM_FRAME`, `ZERO_DRAW_CALLS`,
+     `RENDER_LOOP_STALLED` and `SIMULATION_STALLED`.
 
 Exit codes: 0 PASS | 1 FAIL | 2 ERROR (bad --project) | 3 NOT_RUN (missing browser, Node.js, WebSocket or bundle).
 """
@@ -25,11 +27,14 @@ import os
 import re
 import shutil
 import signal
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import zlib
+from itertools import accumulate
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -52,6 +57,13 @@ HASH_EXCLUDED_FILES = {".DS_Store", "Thumbs.db"}
 
 PROBE_TIMEOUT_SEC = 50.0  # The probe stops itself after 35s; this only covers a hung Node.js process
 PROBE_SHUTDOWN_GRACE_SEC = 8.0
+
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+DESKTOP_CAPTURE = "desktop-1440.png"
+MIN_DISTINCT_COLOR_BUCKETS = 8  # RGB quantized to 4 bits per channel
+MIN_LUMA_STD_DEV = 3.0  # On a 0-255 scale
+# Statuses that mean the simulation should be advancing. "ready", "title" or "gameover" may legitimately stand still.
+RUNNING_STATUSES = {"playing", "running", "active", "ingame", "in-game"}
 
 
 def compute_project_content_hash(project_dir: Path) -> str:
@@ -209,6 +221,130 @@ def scan_code_prop_inventory(project_dir: Path) -> Optional[Dict[str, Any]]:
         "opaqueModules": opaque_modules,
         "perModule": module_counts,
     }
+
+
+def _unfilter_png_row(filter_type: int, row: bytearray, previous: bytes, bpp: int) -> bytes:
+    """Undo one PNG scanline filter (types 0-4 of the PNG specification)."""
+    if filter_type == 0:
+        return bytes(row)
+    if filter_type == 1:  # Sub
+        for channel in range(bpp):
+            row[channel::bpp] = bytes(accumulate(row[channel::bpp], lambda a, b: (a + b) & 0xFF))
+        return bytes(row)
+    if filter_type == 2:  # Up
+        return bytes([(value + up) & 0xFF for value, up in zip(row, previous)])
+    if filter_type == 3:  # Average
+        for i, up in enumerate(previous):
+            left = row[i - bpp] if i >= bpp else 0
+            row[i] = (row[i] + ((left + up) >> 1)) & 0xFF
+        return bytes(row)
+    if filter_type == 4:  # Paeth
+        for i, up in enumerate(previous):
+            left, corner = (row[i - bpp], previous[i - bpp]) if i >= bpp else (0, 0)
+            estimate = left + up - corner
+            d_left, d_up, d_corner = abs(estimate - left), abs(estimate - up), abs(estimate - corner)
+            if d_left <= d_up and d_left <= d_corner:
+                nearest = left
+            else:
+                nearest = up if d_up <= d_corner else corner
+            row[i] = (row[i] + nearest) & 0xFF
+        return bytes(row)
+    raise ValueError(f"unknown PNG filter type {filter_type}")
+
+
+def analyze_png_frame(path: Path, step: int = 4) -> Dict[str, Any]:
+    """Measure color variety in an 8-bit RGB/RGBA PNG, sampling every step-th pixel on both axes.
+
+    Raises ValueError for anything that is not a complete PNG of that kind.
+    """
+    data = path.read_bytes()
+    if data[:8] != PNG_SIGNATURE:
+        raise ValueError("not a PNG file")
+    header: Optional[Tuple[int, ...]] = None
+    compressed: List[bytes] = []
+    offset = 8
+    while offset + 8 <= len(data):
+        length, kind = struct.unpack_from(">I4s", data, offset)
+        body = data[offset + 8 : offset + 8 + length]
+        if kind == b"IHDR" and len(body) == 13:
+            header = struct.unpack(">IIBBBBB", body)
+        elif kind == b"IDAT":
+            compressed.append(body)
+        elif kind == b"IEND":
+            break
+        offset += 12 + length
+    if header is None:
+        raise ValueError("PNG has no valid IHDR chunk")
+    width, height, bit_depth, color_type, _, _, interlace = header
+    if bit_depth != 8 or color_type not in (2, 6) or interlace != 0 or not width or not height:
+        raise ValueError(f"unsupported PNG (bitDepth={bit_depth}, colorType={color_type}, interlace={interlace})")
+    try:
+        raw = zlib.decompress(b"".join(compressed))
+    except zlib.error as exc:
+        raise ValueError(f"corrupt PNG image data: {exc}") from exc
+
+    bpp = 3 if color_type == 2 else 4
+    stride = width * bpp
+    if len(raw) < (stride + 1) * height:
+        raise ValueError("PNG image data is truncated")
+    buckets = set()
+    count = 0
+    luma_sum = 0.0
+    luma_square_sum = 0.0
+    previous = bytes(stride)
+    for y in range(height):
+        start = y * (stride + 1)
+        previous = _unfilter_png_row(raw[start], bytearray(raw[start + 1 : start + 1 + stride]), previous, bpp)
+        if y % step:
+            continue
+        jump = bpp * step
+        for r, g, b in zip(previous[0::jump], previous[1::jump], previous[2::jump]):
+            buckets.add((r >> 4, g >> 4, b >> 4))
+            luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
+            luma_sum += luma
+            luma_square_sum += luma * luma
+            count += 1
+    mean = luma_sum / count
+    return {
+        "width": width,
+        "height": height,
+        "sampledPixels": count,
+        "distinctBuckets": len(buckets),
+        "lumaStdDev": round(max(0.0, luma_square_sum / count - mean * mean) ** 0.5, 2),
+    }
+
+
+def is_uniform_frame(stats: Dict[str, Any]) -> bool:
+    return stats["distinctBuckets"] < MIN_DISTINCT_COLOR_BUCKETS or stats["lumaStdDev"] < MIN_LUMA_STD_DEV
+
+
+def find_runtime_defect(frame: Dict[str, Any], liveness: Dict[str, Any]) -> Optional[Tuple[str, str]]:
+    """(reason, message) when the page loaded but the game is blank or not running."""
+    if is_uniform_frame(frame):
+        return (
+            "BLANK_OR_UNIFORM_FRAME",
+            f"{DESKTOP_CAPTURE} is almost one flat color ({frame['distinctBuckets']} color buckets, "
+            f"luma std dev {frame['lumaStdDev']}). The game rendered nothing visible.",
+        )
+    if liveness.get("drawCalls") == 0:
+        return "ZERO_DRAW_CALLS", "The game diagnostics report render.drawCalls=0, so the renderer drew nothing."
+
+    ticks = liveness.get("ticksDelta")
+    ticking = ticks is not None and ticks > 0
+    frames = liveness.get("rafFrames") or 0
+    if frames < 2 and not ticking and not liveness.get("offscreenCanvas"):
+        return (
+            "RENDER_LOOP_STALLED",
+            f"The page ran {frames} animation frame(s) in {liveness.get('sampleMs')}ms, so its game loop is not running.",
+        )
+    status = str(liveness.get("status") or "").strip().lower()
+    if ticks is not None and not ticking and not liveness.get("paused") and (not status or status in RUNNING_STATUSES):
+        return (
+            "SIMULATION_STALLED",
+            f"fixedTicks did not advance in {liveness.get('sampleMs')}ms (status={status or 'not reported'}). "
+            "If the game is waiting on a title screen, report a status such as 'ready' in window.__GAME_DIAGNOSTICS__.",
+        )
+    return None
 
 
 class _QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -384,11 +520,24 @@ def run_verify(
         return not_run(str(probe_data.get("message") or "CDP probe could not run."))
     probe_ok = probe_rc == 0 and probe_data.get("ok") is True
 
+    reason: Optional[str] = None
+    message: Optional[str] = None
+    frame_stats: Optional[Dict[str, Any]] = None
+    if not probe_ok:
+        reason, message = probe_data.get("reason", "PROBE_ERROR"), probe_data.get("message")
+    else:
+        try:
+            frame_stats = analyze_png_frame(capture_dir / DESKTOP_CAPTURE)
+        except (OSError, ValueError) as exc:
+            reason, message = "CAPTURE_UNREADABLE", f"Could not analyze {DESKTOP_CAPTURE}: {exc}"
+        else:
+            reason, message = find_runtime_defect(frame_stats, probe_data.get("liveness") or {}) or (None, None)
+
     visual_report: Dict[str, Any] = {
         "schemaVersion": "1.2.0",
         "status": "FAIL",
-        "reason": None if probe_ok else probe_data.get("reason", "PROBE_ERROR"),
-        "message": None if probe_ok else probe_data.get("message"),
+        "reason": reason,
+        "message": message,
         "targetUrl": url or "starter/dist",
         "httpStatus": probe_data.get("httpStatus"),
         "gameDetected": probe_data.get("gameDetected"),
@@ -406,6 +555,8 @@ def run_verify(
         "pageExceptions": probe_data.get("pageExceptions", []),
         "webgpuErrors": probe_data.get("webgpuErrors", []),
         "diagnostics": probe_data.get("diagnostics"),
+        "liveness": probe_data.get("liveness"),
+        "frameStats": frame_stats,
         "evidenceHashes": probe_data.get("captures", {}),
         "humanVisualSignOff": "pending",
     }
@@ -413,7 +564,7 @@ def run_verify(
         visual_report["codePropInventory"] = code_inventory
 
     # Determine pass/fail from runtime probe signals
-    runtime_ok = probe_ok and not (
+    runtime_ok = probe_ok and reason is None and not (
         visual_report["consoleErrors"]
         or visual_report["pageExceptions"]
         or visual_report["webgpuErrors"]
@@ -434,7 +585,6 @@ def run_verify(
         lint_report = opengame_lint.lint_project(project_dir, ship=True)
 
     passed = runtime_ok and (not ship or (not dist_stale and lint_report is not None and lint_report["status"] == "PASS"))
-    reason = visual_report["reason"]
     if reason is None and ship and dist_stale:
         reason = "DIST_STALE"
     return (0 if passed else 1), {
@@ -450,6 +600,8 @@ def run_verify(
         "consoleErrorsCount": len(visual_report["consoleErrors"]),
         "pageExceptionsCount": len(visual_report["pageExceptions"]),
         "webgpuErrorsCount": len(visual_report["webgpuErrors"]),
+        "liveness": visual_report["liveness"],
+        "frameStats": frame_stats,
         "evidenceHashes": visual_report["evidenceHashes"],
         "humanVisualSignOff": "pending",
         "lintShip": lint_report,

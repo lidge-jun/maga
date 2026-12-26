@@ -1,28 +1,58 @@
-# Edge-Case & Game-Breaking Safety Checklist
+# Edge-Case & Game-Breaking Safety Checklist — 도마 탈출 치즈 (Cheese Dash)
 
-모든 OpenGame 프로젝트는 릴리스 전 아래 8대 엣지케이스 가드레일을 구현하고 `opengame.json`의 `safetyGuards`에 검증 상태를 기록해야 합니다.
+2026-12-27에 `npm run build`로 새로 만든 `starter/dist`를 데스크톱 Chrome(1280×720)과 390px 모바일 에뮬레이션에서 실행해 확인한 기록입니다. 1인용 단일 아레나 아케이드라 오픈월드·멀티플레이 항목은 `N/A`로 표시합니다.
 
-- [ ] **1. OOB / 벽 뚫기 / 무한 낙하 (`kill_plane`, `boundary_wall`, `unstuck_rescue`)**
-  - Fixed Timestep (`1/60s`, `maxSubsteps <= 5`) + 고속 이동체 선택적 CCD 적용
-  - 4면 비가시 경계벽 및 지형 아래 낙하 임계면(`killPlaneY`)에서 마지막 안전 지면(`+0.3m`) 자동 구조(`stats.rescued == 0` 불변식)
-  - 3초 이상 낙하·진동·끼임 감지 시 자동/메뉴 Unstuck 복구
-- [ ] **2. 핵심 NPC 살해/적대/방해**
-  - `essential: true` 불사 설정, 또는 `fallbackProxy`(시체 쪽지/단말기/대리 NPC), 또는 `failForwardQuests` 대체 루트 중 최소 1개 보장
-- [ ] **3. 시퀀스 브레이킹 (`stateBasedTracking`)**
-  - 이벤트 순서 트리거 대신 상태 기반 추적(이미 조건 충족 시 즉시 완료/반응 분기)
-- [ ] **4. 소프트락 (진행 불가)**
-  - 필수 퀘스트 아이템 `non_droppable / non_sellable` 및 분실 시 Lost & Found 복구
-  - `opengame_lint.py`로 Quest DAG 도달성·사이클·막다른 노드 0건 통과
-- [ ] **5. 물리 버그 / 차량·오브젝트 끼임**
-  - 최대 속도/임펄스 클램프, 차량 전복 복구(Flip), 보행 통로 최소 폭 및 머리 위 여유 높이 검증
-- [ ] **6. 경제 악용 / 아이템 복제 (`Transaction Lock`)**
-  - 인벤토리 차감 커밋 → 월드 생성 → 저장 허용 원자 순서 준수
-  - Roblox 타깃: `ProfileStore` 세션 락킹 + `ProcessReceipt` `PurchaseId` 멱등 `UpdateAsync` 커밋
-- [ ] **7. 연타 / 동시 입력 / 일시정지 꼼수 (`input_debounce`)**
-  - FSM 전이 가드 + Input Buffer + Pause 시 시뮬레이션 틱 완전 동결
-- [ ] **8. 세이브/로드 손상 (`save_atomicity`)**
-  - 임시 파일 쓰기 → 플러시 → 원자적 스왑(`rename`) + `schemaVersion` 마이그레이션 + 로드 시 불변식 검증
-- [ ] **타깃별 추가 가드**
-  - WebGPU: `webgl2_fallback_tested`, `pso_prewarm`, `zero_gc_hot_loop`
-  - WebGL: `ios_vram_guard` (≤300MB), `webaudio_resume_on_gesture`
-  - Roblox: `server_authority` (`Workspace.AuthorityMode = Server`), `datastore_session_lock`, `process_receipt_idempotency`, `remote_rate_limit`, `streaming_enabled`
+- `[x]` 실행해서 확인함
+- `[ ]` 아직 확인하지 못했거나 알려진 문제가 있음
+- `N/A` 이 게임에 해당 기능이 없음
+
+## 1. 경계 이탈 · 낙하 (`kill_plane`, `boundary_wall`, `unstuck_rescue`)
+
+- [x] **낙하 구조:** 치즈를 `y=-40`으로 옮기면 `rescueCount`가 1 늘고 출발 위치(`x=0`)로 돌아옵니다. 도마 밖 `x=50`에서 떨어뜨려도 킬 플레인(`y=-25`)을 지나면 구조됩니다.
+- [x] **좌우 경계:** 방향키를 1.5초 동안 누르고 있어도 `|x|`가 최대 2.09m로 도마 반폭 2.45m 안에 머물고 구조는 0회입니다.
+- [x] **고정 시간 간격:** 1/60초 틱, 프레임당 최대 4틱, 프레임 시간 상한 0.1초입니다 (`starter/src/main.ts`).
+- N/A — 1인용 아케이드: 지형 끼임 감지. 도마가 평면 하나라 끼일 지형이 없습니다. 일시정지 메뉴에서 언제든 다시 시작할 수 있습니다.
+
+## 2. 핵심 NPC 살해·적대·방해
+
+- N/A — 1인용 아케이드: NPC가 없습니다.
+
+## 3. 시퀀스 브레이킹
+
+- N/A — 1인용 아케이드: 퀘스트가 없습니다 (`narrative/quest-graph.json`은 `mechanics-only`).
+
+## 4. 소프트락
+
+- [x] **입력 없이도 판이 끝남:** 시드 1234로 1단계를 방치하면 약 9초 뒤 `melted`로 끝나고 결과로 넘어갑니다.
+- N/A — 1인용 아케이드: 필수 퀘스트 아이템과 분실물 복구.
+
+## 5. 물리 버그 · 오브젝트 끼임
+
+- [x] **킬 플레인 구조 뒤 재시작:** 낙하 직후에도 상태가 `playing`으로 유지되고 조작이 이어집니다. 구조 시 떠 있는 칼날을 지웁니다 (`starter/src/core/gameCore.ts`).
+- N/A — 1인용 아케이드: 차량 전복 복구와 보행 통로 검사.
+
+## 6. 경제 악용 · 아이템 복제
+
+- N/A — 1인용 아케이드: 재화, 인벤토리, 결제, 서버가 없습니다.
+
+## 7. 연타 · 동시 입력 · 일시정지 (`input_debounce`)
+
+- [x] **재시작 연타:** `R`과 `Space`를 번갈아 30번 눌러도 콘솔 오류 없이 `playing` 상태입니다.
+- [x] **일시정지:** 1초 동안 틱이 38에서 그대로 멈추고, 재개할 때 밀린 시간을 몰아서 처리하지 않습니다.
+- [x] **`Esc` 길게 누르기:** 자동 반복 입력을 무시해 일시정지가 한 번만 켜집니다.
+- [ ] **창 포커스 상실:** `blur` 처리가 없습니다. 방향키를 누른 채 창을 벗어나면 치즈가 계속 움직입니다 (0.4초 동안 `x` 0.73 → 1.89).
+
+## 8. 세이브 · 로드 (`save_atomicity`)
+
+- [x] **저장 방식:** 버전이 붙은 `localStorage` 키 하나에 전체 기록을 한 번에 씁니다. 부분 저장 상태가 생기지 않습니다 (코드 확인).
+- [x] **깨진 JSON:** `{broken` 값이 들어 있어도 빈 기록으로 정상 부팅합니다.
+- [ ] **형식이 다른 JSON:** 저장값이 `null`이면 부팅 중 `TypeError`로 멈춥니다. `loadStageRecords()`에 형식 검사가 필요합니다.
+
+## 9. 타깃별 추가 가드 (WebGL)
+
+- [x] **오디오 잠금 해제 (`webaudio_resume_on_gesture`):** 첫 입력 전에는 `uninitialized`, 첫 키 입력 뒤에는 `running`입니다.
+- [x] **화면 확대 접근성:** 뷰포트가 확대를 막지 않습니다. 게임 캔버스는 `touch-action: none`이라 조작 중에는 확대되지 않습니다.
+- [ ] **iOS 메모리 (`ios_vram_guard`):** 픽셀 비율을 1.5로 제한합니다. 실제 iPhone에서 300MB 이하인지는 측정하지 않았습니다.
+- [ ] **프레임당 메모리 할당 (`zero_gc_hot_loop`):** 매 틱 이벤트 객체와 필터링된 배열을 새로 만듭니다. 할당 0은 달성하지 못했습니다.
+- N/A — 1인용 아케이드: WebGPU 폴백, 청크 스트리밍, 군중 인스턴싱.
+- N/A — 1인용 아케이드: Roblox 서버 권위, 데이터스토어 잠금, 영수증 처리, 원격 호출 제한.

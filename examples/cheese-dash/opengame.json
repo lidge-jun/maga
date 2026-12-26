@@ -30,29 +30,19 @@
     "zero_gc_hot_loop": true
   },
   "optimizationStage": {
-    "enabled": true,
-    "chunkSizeMeters": 64,
-    "preloadAheadSeconds": 1.6,
-    "preloadAheadMaxMeters": 36,
+    "enabled": false,
+    "note": "One fixed cutting-board arena that is loaded whole at boot. There is no chunk streaming, crowd or distance LOD, so chunk and NPC values are 0. shaderBudget.ts, chunkStreamer.ts and crowdTier.ts are unused template modules.",
+    "chunkStreaming": false,
+    "chunkSizeMeters": 0,
+    "preloadAheadSeconds": 0,
+    "preloadAheadMaxMeters": 0,
     "maxShaderMsPerFrame": 2.5,
-    "maxNewPipelinesPerFrame": 2,
-    "maxConcurrentPipelineQueue": 12,
-    "maxUploadMbPerFrame": 2.0,
-    "releaseCpuBuffersAfterUpload": true,
-    "atomicChunkSwap": true,
-    "crowdInstancing": true,
-    "expectedNpcCount": 24,
-    "crowdPromoteRadiusM": 28,
-    "crowdDemoteRadiusM": 31,
-    "propLodNearHysteresisM": [
-      14,
-      20
-    ],
-    "propLodFarHysteresisM": [
-      85,
-      135
-    ],
-    "zeroAllocRegressionGate": true,
+    "maxUploadMbPerFrame": 0,
+    "releaseCpuBuffersAfterUpload": false,
+    "atomicChunkSwap": false,
+    "crowdInstancing": false,
+    "expectedNpcCount": 0,
+    "zeroAllocRegressionGate": false,
     "headlessQaHarness": "starter/qa/playwright-smoke.mjs"
   }
 }

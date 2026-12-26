@@ -11,14 +11,23 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = ROOT_DIR / "scripts"
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+import opengame
+import opengame_verify
+
 BIN_CLI = ROOT_DIR / "bin" / "opengame"
 UNIFIED_CLI = SCRIPTS_DIR / "opengame.py"
 ROUTE_CLI = SCRIPTS_DIR / "route_stack.py"
@@ -140,6 +149,23 @@ def assert_codes(report: Dict[str, Any], expected_codes: List[str], label: str) 
             f"[{label}] Missing expected lint codes {missing}. Found: {sorted(found_codes)}\n"
             f"Findings: {json.dumps(report['findings'], ensure_ascii=False, indent=2)}"
         )
+
+
+def run_lint_ship(project_dir: Path) -> Tuple[int, Dict[str, Any]]:
+    rc, out, err = run_bin(["lint", "--project", str(project_dir), "--ship", "--json"])
+    if not out.strip():
+        raise AssertionError(f"Empty linter output (rc={rc}, stderr={err})")
+    return rc, json.loads(out)
+
+
+def write_visual_report(project_dir: Path, status: str = "PASS") -> None:
+    """Stand-in for a browser run, bound to the current sources, for tests of other --ship rules."""
+    path = project_dir / "qa/visual-report.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    save_json(
+        path,
+        {"status": status, "buildContentSha256": opengame_verify.compute_project_content_hash(project_dir)},
+    )
 
 
 def test_all_profiles(tmp_root: Path) -> List[str]:
@@ -1035,6 +1061,45 @@ def test_gate_g_and_rea_packaging(tmp_root: Path) -> List[str]:
         capture_output=True, text=True, check=False, env=iso_env2, cwd=str(tmp_root),
     )
     assert doc_ok.returncode == 0, f"Installed bundle doctor --client codex failed: {doc_ok.stdout} {doc_ok.stderr}"
+
+    # doctor --client also checks the shared runtime and the command link, which the skill folder does not contain
+    def doctor_codex(env: Dict[str, str]) -> Tuple[int, Dict[str, Any]]:
+        proc = subprocess.run(
+            [str(BIN_CLI), "doctor", "--client", "codex", "--json"],
+            capture_output=True, text=True, check=False, env=env,
+        )
+        return proc.returncode, json.loads(proc.stdout)
+
+    runtime_dir = iso_home2 / ".local" / "share" / "opengame"
+    for rel in ("scripts/starter_templates.py", "scripts/cdp_probe.mjs", "scripts/opengame_verify.py", "scripts/opengame_lint.py"):
+        original = (runtime_dir / rel).read_bytes()
+        (runtime_dir / rel).unlink()
+        assert opengame.missing_bundle_files(runtime_dir) == [rel], f"Absent {rel} not reported"
+        (runtime_dir / rel).write_bytes(b"")
+        assert opengame.missing_bundle_files(runtime_dir) == [rel], f"Empty {rel} not reported"
+        if rel == "scripts/cdp_probe.mjs":
+            rc_doc, doc = doctor_codex(iso_env2)
+            assert rc_doc == 1 and doc["ok"] is False and doc["runtime"]["status"] == "CORRUPT", f"doctor missed the corrupt runtime: {doc['runtime']}"
+        (runtime_dir / rel).write_bytes(original)
+    link_target = os.readlink(str(link_path))
+    link_path.unlink()
+    rc_doc, doc = doctor_codex(iso_env2)
+    assert rc_doc == 1 and doc["runtime"]["status"] == "INSTALLED", f"doctor must fail on the missing command link alone: {doc['runtime']}"
+    os.symlink(link_target, str(link_path))
+    runtime_dir.rename(runtime_dir.with_name("opengame-moved"))
+    rc_doc, doc = doctor_codex(iso_env2)
+    assert rc_doc == 1 and doc["runtime"]["status"] == "NOT_INSTALLED", f"doctor missed the absent runtime: {doc['runtime']}"
+    runtime_dir.with_name("opengame-moved").rename(runtime_dir)
+
+    iso_home3 = tmp_root / "iso_home3"
+    iso_home3.mkdir(parents=True, exist_ok=True)
+    iso_env3 = {**os.environ, "HOME": str(iso_home3), "XDG_DATA_HOME": str(iso_home3 / ".local" / "share")}
+    for command in (["setup", "--client", "codex", "--yes", "--no-bin"], ["update", "--client", "codex", "--yes"]):
+        proc = subprocess.run([str(BIN_CLI)] + command, capture_output=True, text=True, check=False, env=iso_env3)
+        assert proc.returncode == 0, f"{command} failed: {proc.stdout} {proc.stderr}"
+    assert doctor_codex(iso_env3)[0] == 0, "doctor must accept a --no-bin install, also after an update"
+    results.append("PASS [cli:doctor_runtime] doctor --client exits 1 on a missing/empty runtime file, runtime or command link; accepts --no-bin")
+
     uninst_ok = subprocess.run(
         [str(BIN_CLI), "uninstall", "--client", "codex", "--yes", "--json"],
         capture_output=True, text=True, check=False, env=iso_env2,
@@ -1190,16 +1255,24 @@ def test_gate_g_and_rea_packaging(tmp_root: Path) -> List[str]:
         "v11_gates",
     )
 
-    # Verify 1-shot arcade flagship examples pass --ship with 0 findings (zero burden on arcade games!)
+    # The flagship examples need nothing beyond a passing browser run to ship. Tested on copies, so qa/ stays clean here.
     for ex_name in ("cheese-dash", "push-it-cat"):
         ex_dir = ROOT_DIR / "examples" / ex_name
         if ex_dir.exists():
-            rc_ex, out_ex, _ = run_bin(["lint", "--project", str(ex_dir), "--ship", "--json"])
-            rep_ex = json.loads(out_ex)
+            ex_copy = tmp_root / f"example_{ex_name}"
+            shutil.copytree(str(ex_dir), str(ex_copy), ignore=shutil.ignore_patterns("node_modules", "dist", "captures", "*-report.json"))
+            rc_ex, rep_ex = run_lint_json(ex_copy)
+            assert rc_ex == 0 and not rep_ex["findings"], f"Example {ex_name} must pass draft lint with 0 findings, got: {rep_ex}"
+            rc_ex, rep_ex = run_lint_ship(ex_copy)
+            assert rc_ex == 1 and [f["code"] for f in rep_ex["findings"]] == ["VISUAL_REPORT_MISSING"], (
+                f"Example {ex_name} without a browser run must fail --ship on VISUAL_REPORT_MISSING only, got: {rep_ex}"
+            )
+            write_visual_report(ex_copy)
+            rc_ex, rep_ex = run_lint_ship(ex_copy)
             assert rc_ex == 0 and rep_ex["status"] == "PASS" and not rep_ex["findings"], (
                 f"Example {ex_name} must pass --ship with 0 findings, got: {rep_ex}"
             )
-    results.append("PASS [v1.1:openworld_patch_char] caught all 11 v1.1 gates & verified 1-shot arcades pass --ship with 0 findings")
+    results.append("PASS [v1.1:openworld_patch_char] caught all 11 v1.1 gates & verified 1-shot arcades pass --ship once a browser run is recorded")
 
     return results
 
@@ -1398,6 +1471,178 @@ def test_v12_verify_and_gates(tmp_root: Path) -> List[str]:
     return results
 
 
+def make_png(width: int, height: int, pixel: Any, color_type: int = 2, filter_types: Tuple[int, ...] = (0,)) -> bytes:
+    """Encode an 8-bit RGB (2) or RGBA (6) PNG, cycling through filter_types row by row."""
+    bpp = 3 if color_type == 2 else 4
+    raw = bytearray()
+    previous = bytes(width * bpp)
+    for y in range(height):
+        row = b"".join(bytes(pixel(x, y)) + (b"\xff" if bpp == 4 else b"") for x in range(width))
+        filter_type = filter_types[y % len(filter_types)]
+        raw.append(filter_type)
+        for i, value in enumerate(row):
+            left = row[i - bpp] if i >= bpp else 0
+            up = previous[i]
+            corner = previous[i - bpp] if i >= bpp else 0
+            estimate = left + up - corner
+            paeth = min((left, up, corner), key=lambda candidate: abs(estimate - candidate))
+            raw.append((value - (0, left, up, (left + up) // 2, paeth)[filter_type]) & 0xFF)
+        previous = row
+
+    def chunk(kind: bytes, body: bytes) -> bytes:
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
+
+    header = struct.pack(">IIBBBBB", width, height, 8, color_type, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(bytes(raw))) + chunk(b"IEND", b"")
+
+
+def test_runtime_evidence_gates(tmp_root: Path) -> List[str]:
+    results: List[str] = []
+
+    # 1. A web starter cannot ship without a fresh, passing browser report. Drafts are unaffected.
+    p_web = tmp_root / "viol_visual_report"
+    report_path = p_web / "qa/visual-report.json"
+    for profile_id in ("threejs-webgl", "threejs-webgpu", "phaser4"):
+        shutil.rmtree(str(p_web), ignore_errors=True)
+        rc, _, err = run_bin(["init", str(p_web), "--profile", profile_id, "--with-starter"])
+        assert rc == 0, f"init failed: {err}"
+        rc, rep = run_lint_json(p_web)
+        assert rc == 0 and "VISUAL_REPORT_MISSING" not in {f["code"] for f in rep["findings"]}, f"Draft lint must not need a report: {rep}"
+        rc, rep = run_lint_ship(p_web)
+        assert rc == 1
+        assert_codes(rep, ["VISUAL_REPORT_MISSING"], f"visual_report_missing_{profile_id}")
+
+    report_codes = {"VISUAL_REPORT_MISSING", "VISUAL_REPORT_FAILED", "QA_REPORT_UNBOUND", "QA_REPORT_STALE"}
+    write_visual_report(p_web, status="FAIL")
+    assert_codes(run_lint_ship(p_web)[1], ["VISUAL_REPORT_FAILED"], "visual_report_failed")
+    save_json(report_path, {"buildContentSha256": load_json(report_path)["buildContentSha256"]})
+    assert_codes(run_lint_ship(p_web)[1], ["VISUAL_REPORT_FAILED"], "visual_report_without_status")
+    save_json(report_path, {"status": "PASS"})
+    assert_codes(run_lint_ship(p_web)[1], ["QA_REPORT_UNBOUND"], "visual_report_unbound")
+    write_visual_report(p_web)
+    fresh_codes = {f["code"] for f in run_lint_ship(p_web)[1]["findings"]}
+    assert not fresh_codes & report_codes, f"A fresh PASS report must satisfy the gate: {fresh_codes}"
+    main_ts = p_web / "starter/src/main.ts"
+    main_ts.write_text(main_ts.read_text(encoding="utf-8") + "\n// changed after verify\n", encoding="utf-8")
+    assert_codes(run_lint_ship(p_web)[1], ["QA_REPORT_STALE"], "visual_report_stale")
+
+    p_ir = tmp_root / "ship_without_starter"
+    rc, _, err = run_bin(["init", str(p_ir), "--profile", "threejs-webgl", "--no-starter"])
+    assert rc == 0, f"init failed: {err}"
+    assert "VISUAL_REPORT_MISSING" not in {f["code"] for f in run_lint_ship(p_ir)[1]["findings"]}, "No starter means nothing to run"
+    results.append("PASS [ship:visual_report] missing, failed, unbound & stale browser reports block web --ship; drafts and starterless projects do not need one")
+
+    # 2. opengame.json must agree with a world that has no streaming and no crowd
+    p_world = tmp_root / "viol_config_world"
+    rc, _, err = run_bin(["init", str(p_world), "--profile", "threejs-webgl", "--fun-mode", "viral-mechanic"])
+    assert rc == 0, f"init failed: {err}"
+
+    def contradictions(ship: bool = False) -> List[Dict[str, Any]]:
+        rep = run_lint_ship(p_world)[1] if ship else run_lint_json(p_world)[1]
+        return [f for f in rep["findings"] if f["code"] == "CONFIG_WORLD_CONTRADICTION"]
+
+    assert not contradictions(), "The untouched template must not contradict itself"
+    world = load_json(p_world / "world/world-spec.json")
+    world["streaming"]["enabled"] = False
+    world["spawns"] = [s for s in world["spawns"] if s.get("kind") != "npc"]
+    save_json(p_world / "world/world-spec.json", world)
+    draft, shipped = contradictions(), contradictions(ship=True)
+    assert len(draft) == 1 and draft[0]["severity"] == "WARNING", f"Draft contradiction must be one WARNING: {draft}"
+    assert len(shipped) == 1 and shipped[0]["severity"] == "ERROR", f"--ship contradiction must be one ERROR: {shipped}"
+    clean = {"atomicChunkSwap": False, "crowdInstancing": False, "expectedNpcCount": 0}
+    for key, value in (("atomicChunkSwap", True), ("crowdInstancing", True), ("expectedNpcCount", 24)):
+        cfg = load_json(p_world / "opengame.json")
+        cfg["optimizationStage"].update({**clean, key: value})
+        save_json(p_world / "opengame.json", cfg)
+        found = contradictions()
+        assert len(found) == 1 and key in found[0]["message"], f"{key}={value} alone must be caught: {found}"
+    cfg["optimizationStage"].update(clean)
+    save_json(p_world / "opengame.json", cfg)
+    rc, rep = run_lint_json(p_world)
+    codes = {f["code"] for f in rep["findings"]}
+    assert rc == 0 and not codes & {"CONFIG_WORLD_CONTRADICTION", "OPTIMIZATION_STAGE_VIOLATION"}, f"A matching config must pass: {rep}"
+    results.append("PASS [violation:config_world] CONFIG_WORLD_CONTRADICTION is WARNING in drafts, ERROR on --ship, and clears when both files agree")
+
+    # 3. PNG analyzer: every filter type and both color types decode to the same pixels
+    png_path = tmp_root / "frame.png"
+
+    def colorful(x: int, y: int) -> Tuple[int, int, int]:
+        return (x * 7 % 256, y * 5 % 256, (x * y + 40) % 256)
+
+    def analyze(data: bytes) -> Dict[str, Any]:
+        png_path.write_bytes(data)
+        return opengame_verify.analyze_png_frame(png_path, step=1)
+
+    baseline = analyze(make_png(48, 40, colorful))
+    assert not opengame_verify.is_uniform_frame(baseline), f"Colorful frame reported as uniform: {baseline}"
+    for color_type in (2, 6):
+        for filter_types in ((1,), (2,), (3,), (4,), (0, 1, 2, 3, 4)):
+            decoded = analyze(make_png(48, 40, colorful, color_type, filter_types))
+            assert decoded == baseline, f"PNG colorType={color_type} filters={filter_types} decoded to {decoded}, expected {baseline}"
+    flat = analyze(make_png(48, 40, lambda x, y: (12, 12, 16), 6, (4,)))
+    speck = analyze(make_png(48, 40, lambda x, y: (40, 40, 40) if (x, y) == (3, 3) else (30, 30, 30)))
+    assert flat["distinctBuckets"] == 1 and flat["lumaStdDev"] == 0.0, f"Flat frame measured as {flat}"
+    assert opengame_verify.is_uniform_frame(flat) and opengame_verify.is_uniform_frame(speck)
+    good_png = make_png(48, 40, colorful)
+    for label, data in (("text", b"not a png"), ("truncated", good_png[: len(good_png) // 2]), ("header only", good_png[:33])):
+        try:
+            analyze(data)
+        except ValueError:
+            continue
+        raise AssertionError(f"Analyzer accepted a broken PNG ({label})")
+    results.append("PASS [verify:png_analyzer] RGB/RGBA filters 0-4 decode identically; flat frames are uniform; broken PNGs are rejected")
+
+    # 4. Loop, draw-call and simulation rules
+    healthy = {"sampleMs": 300, "rafFrames": 18, "ticksDelta": 18, "drawCalls": 12, "status": "playing", "paused": False}
+    for expected, change in (
+        (None, {}),
+        (None, {"status": "ready", "ticksDelta": 0}),  # Title screens may wait without ticking
+        (None, {"status": None, "ticksDelta": None, "drawCalls": None}),  # No diagnostics at all
+        (None, {"rafFrames": 0}),  # Ticks prove a timer-driven loop
+        (None, {"rafFrames": 0, "ticksDelta": None, "offscreenCanvas": True}),
+        ("ZERO_DRAW_CALLS", {"drawCalls": 0}),
+        ("RENDER_LOOP_STALLED", {"rafFrames": 1, "ticksDelta": None}),
+        ("SIMULATION_STALLED", {"ticksDelta": 0}),
+        ("SIMULATION_STALLED", {"ticksDelta": 0, "status": None}),
+    ):
+        defect = opengame_verify.find_runtime_defect(baseline, {**healthy, **change})
+        assert (defect[0] if defect else None) == expected, f"{change} gave {defect}, expected {expected}"
+    results.append("PASS [verify:liveness_rules] stalled loop, stalled simulation & zero draw calls fail; waiting title screens pass")
+
+    # 5. The same rules in a real browser
+    canvas = "<canvas id='c' width='1440' height='900'></canvas>"
+    loop = "(function frame() { requestAnimationFrame(frame); })();"
+    paint = (
+        "const g = document.getElementById('c').getContext('2d');"
+        "for (let i = 0; i < 48; i += 1) { g.fillStyle = `hsl(${i * 7.5} 80% ${20 + i}%)`; g.fillRect(i * 30, 0, 30, 900); }"
+    )
+    for name, script, expected in (
+        ("empty_canvas", loop, "BLANK_OR_UNIFORM_FRAME"),
+        ("painted_canvas", paint + loop, None),
+        ("frozen_canvas", paint, "RENDER_LOOP_STALLED"),
+    ):
+        project = tmp_root / f"browser_{name}"
+        dist = project / "starter/dist"
+        dist.mkdir(parents=True)
+        (dist / "index.html").write_text(
+            f"<!doctype html><link rel='icon' href='data:,'><body style='margin:0;overflow:hidden'>{canvas}<script>{script}</script>",
+            encoding="utf-8",
+        )
+        rc, out, err = run_bin(["verify", "--project", str(project), "--json"])
+        rep = json.loads(out)
+        if rc == 3:
+            results.append(f"SKIP [verify:browser] NOT RUN: {rep['reason']}")
+            break
+        written = load_json(project / "qa/visual-report.json")
+        status = "FAIL" if expected else "PASS"
+        assert (rc, rep["status"], rep["reason"]) == (1 if expected else 0, status, expected), f"{name}: {rep}"
+        assert (written["status"], written["reason"]) == (status, expected), f"{name} report file disagrees: {written}"
+    else:
+        results.append("PASS [verify:browser] empty canvas is BLANK_OR_UNIFORM_FRAME, frozen loop is RENDER_LOOP_STALLED, painted canvas passes")
+
+    return results
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="opengame_selftest_") as tmp:
         tmp_root = Path(tmp)
@@ -1407,12 +1652,18 @@ def main() -> int:
         axes = test_three_new_axes(tmp_root)
         gate_g_rea = test_gate_g_and_rea_packaging(tmp_root)
         v12 = test_v12_verify_and_gates(tmp_root)
+        evidence = test_runtime_evidence_gates(tmp_root)
 
-    all_cases = happy + violations + unified + axes + gate_g_rea + v12
+    all_cases = happy + violations + unified + axes + gate_g_rea + v12 + evidence
+    skipped = sum(1 for line in all_cases if line.startswith("SKIP"))
+    passed = len(all_cases) - skipped
     print("=== OpenGame Self-Test Suite ===")
     for line in all_cases:
         print(f"  {line}")
-    print(f"\nALL {len(all_cases)}/{len(all_cases)} TESTS PASSED.")
+    if skipped:
+        print(f"\n{passed}/{len(all_cases)} TESTS PASSED, {skipped} SKIPPED (NOT RUN).")
+    else:
+        print(f"\nALL {passed}/{len(all_cases)} TESTS PASSED.")
     return 0
 
 

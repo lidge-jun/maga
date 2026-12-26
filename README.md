@@ -71,11 +71,15 @@ With an agent, you can simply ask for the game. For example, "Use OpenGame to bu
 ### 3. Check before release
 
 ```bash
-opengame lint --project ./my-game --ship
-opengame verify --project ./my-game --ship
+opengame verify --project ./my-game --ship   # web games, after npm run build
+opengame lint --project ./my-game --ship     # every target
 ```
 
-`--ship` turns unfinished work into errors. A freshly generated project is expected to fail it until you replace the placeholders, complete the design files and record the required human reviews.
+`--ship` turns unfinished work into errors. A freshly generated project is expected to fail it until you replace the placeholders and complete the design files.
+
+- **`verify --ship`** runs the built game in headless Chrome or Edge over the Chrome DevTools Protocol. It checks for blank frames, console and WebGPU errors, and clipped HUD controls. It then writes `qa/visual-report.json`, bound to the build by hash, and runs `lint --ship`.
+- **`lint --ship`** on a project with a web starter requires a `PASS` in `qa/visual-report.json` that matches the current build. Run `verify` again after every rebuild.
+- **3D humanoid characters** also need a person to approve the captured screens in `qa/visual-signoff.json`. Other projects do not need this file.
 
 ### Update or uninstall
 
@@ -174,7 +178,7 @@ The full guidance is in [Game Art and UI Direction](./references/14-game-art-and
 | ![Push It, Cat! 2.5D gouache diorama](./docs/assets/push-it-cat-preview.jpg) | ![Cheese Dash 3D slicing arcade](./docs/assets/cheese-dash-preview.jpg) |
 | A 2.5D gouache diorama. Slide tableware off the table while the owner looks away, then act innocent. | A 3D slicing arcade game. Dash across a cutting board while each knife cuts the cheese along its real blade plane. |
 
-Both use Three.js WebGL2, have five stages, use game-native illustrated/textured UI (zero web-app modal chrome), and include their complete authentic Design IR.
+Both use Three.js WebGL2, have five stages, use game-native illustrated/textured UI (zero web-app modal chrome), and include their game-specific Design IR.
 
 ```bash
 cd examples/push-it-cat/starter   # or examples/cheese-dash/starter

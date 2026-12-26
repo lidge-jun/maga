@@ -3,7 +3,8 @@
  * OpenGame Zero-Dependency CDP Probe (Node 22+ built-in WebSocket + fetch)
  * Launches system Chrome/Edge headless, captures 1440x900 & 390x844 PNG evidence,
  * intercepts console/page/WebGPU uncaptured errors, detects SwiftShader software renderer,
- * audits HUD viewport clipping, and reads window.__OPENGAME_QA__ / window.__GAME_DIAGNOSTICS__.
+ * audits HUD viewport clipping, and reads window.__OPENGAME_QA__ / window.__GAME_DIAGNOSTICS__ twice
+ * to measure whether the game loop, the fixed-step simulation and draw calls are advancing.
  *
  * Prints one JSON object on stdout. Exit codes: 0 = probe completed, 1 = FAIL (see "reason"),
  * 2 = usage error, 3 = NOT_RUN (this Node.js build has no WebSocket/fetch).
@@ -234,6 +235,27 @@ function detectGame() {
   };
 }
 
+/** Loop counters at one moment. Runs inside the page. */
+function readLiveness() {
+  const sources = [window.__GAME_DIAGNOSTICS__, window.__OPENGAME_QA__];
+  const firstNumber = (pick) => {
+    for (const source of sources) {
+      const value = source ? pick(source) : undefined;
+      if (typeof value === 'number' && Number.isFinite(value)) return value;
+    }
+    return null;
+  };
+  const status = sources.map((s) => s?.status).find((s) => typeof s === 'string');
+  return {
+    rafFrames: window.__OPENGAME_PROBE__?.frames ?? 0,
+    offscreenCanvas: Boolean(window.__OPENGAME_PROBE__?.offscreenCanvas),
+    fixedTicks: firstNumber((s) => s.fixedTicks),
+    drawCalls: firstNumber((s) => s.render?.drawCalls),
+    status: status ?? null,
+    paused: sources.some((s) => s?.paused === true),
+  };
+}
+
 async function probe(opts) {
   let target;
   try {
@@ -289,6 +311,29 @@ async function probe(opts) {
   // Inject WebGPU uncaptured-error capture hook before any page script executes
   await page.send('Page.addScriptToEvaluateOnNewDocument', {
     source: `(() => {
+      // Count frames in which the page's own requestAnimationFrame callbacks run
+      const probe = { frames: 0, lastTimestamp: -1, offscreenCanvas: false };
+      window.__OPENGAME_PROBE__ = probe;
+      const nativeRaf = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (callback) => {
+        if (typeof callback !== 'function') return nativeRaf(callback);
+        return nativeRaf((timestamp) => {
+          if (timestamp !== probe.lastTimestamp) {
+            probe.lastTimestamp = timestamp;
+            probe.frames += 1;
+          }
+          callback(timestamp);
+        });
+      };
+      // A worker-rendered canvas has its loop outside this page, where it cannot be counted
+      const transfer = HTMLCanvasElement.prototype.transferControlToOffscreen;
+      if (transfer) {
+        HTMLCanvasElement.prototype.transferControlToOffscreen = function() {
+          probe.offscreenCanvas = true;
+          return transfer.call(this);
+        };
+      }
+
       window.__OPENGAME_WEBGPU_ERRORS__ = [];
       if (typeof GPUAdapter !== 'undefined' && GPUAdapter.prototype && GPUAdapter.prototype.requestDevice) {
         const orig = GPUAdapter.prototype.requestDevice;
@@ -369,6 +414,25 @@ async function probe(opts) {
   }
   await sleep(950);
 
+  // Is the game running? Slow software renderers get up to 3s to show 3 frames.
+  const before = await evalJson(`(${readLiveness})()`);
+  const sampleStart = Date.now();
+  let after;
+  do {
+    await sleep(300);
+    after = await evalJson(`(${readLiveness})()`);
+  } while (after.rafFrames - before.rafFrames < 3 && Date.now() - sampleStart < 3000);
+  const hasTicks = before.fixedTicks !== null && after.fixedTicks !== null;
+  const liveness = {
+    sampleMs: Date.now() - sampleStart,
+    rafFrames: after.rafFrames - before.rafFrames,
+    ticksDelta: hasTicks ? after.fixedTicks - before.fixedTicks : null,
+    drawCalls: after.drawCalls === null ? before.drawCalls : Math.max(before.drawCalls ?? 0, after.drawCalls),
+    status: after.status,
+    paused: after.paused,
+    offscreenCanvas: after.offscreenCanvas,
+  };
+
   // 1. Desktop 1440x900 audit & PNG capture
   const desktop = await auditViewport();
   const info = await evalJson(`(() => {
@@ -424,6 +488,7 @@ async function probe(opts) {
     pageExceptions,
     webgpuErrors,
     diagnostics: info.diagnostics,
+    liveness,
     hasQaHook: game.qaHook,
     captures: {
       'qa/captures/desktop-1440.png': desktopSha,

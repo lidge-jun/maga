@@ -6,7 +6,9 @@ OpenGame is Copyright (c) 2026 Byungjun Kim (lidge-jun) and OpenGame contributor
 
 ### `examples/push-it-cat`
 
-The 19 PNG and JPG files in `examples/push-it-cat/starter/public/art/` are **AI-generated** studio illustrations made for this project. They cover the room background, the cat, the owner, the fragile props and the interface pieces. They are owned by the OpenGame project and released under the MIT License.
+The 19 PNG and JPG files in `examples/push-it-cat/starter/public/art/` are **AI-generated** illustrations made for this project. They cover the room background, the cat, the owner, the fragile props and the interface pieces. They are distributed under the MIT License as OpenGame project assets.
+
+The images were made with local image-to-image (`i2i`) tooling. The prompts, source images and model name were not archived, so this repository cannot show how each file was generated.
 
 Copyright protection for AI-generated images differs between countries. The MIT License applies to whatever rights the project holds in them.
 
@@ -17,6 +19,19 @@ Sound effects are synthesized at runtime with the Web Audio API. No audio files 
 The 3D scene is procedural Three.js geometry and materials created in code. The 7 WebP interface images in `examples/cheese-dash/starter/public/ui/` were rendered from this project's own Three.js and Canvas code, which is in `examples/cheese-dash/starter/tools/render-ui.html`. They are not AI-generated images.
 
 All sound effects are synthesized at runtime with the Web Audio API. No model or audio files are included. The code and images are released under the MIT License.
+
+## Code adapted from koreauni-gta
+
+The Stage 5 WebGPU and streaming optimization patterns are ported and generalized from [koreauni-gta](https://github.com/lidge-jun/koreauni-gta), an open-source project released under the MIT License, Copyright (c) 2026 Byungjun Kim.
+
+| OpenGame module | koreauni-gta source |
+|---|---|
+| `shaderBudget.ts` (shader warmup budget) | `src/render/compile.ts` |
+| `chunkStreamer.ts` (chunk streaming and upload budget) | `src/render/send.ts`, `src/city/module.ts` |
+| `crowdTier.ts` (crowd detail levels) | `src/actors/crowd.ts`, `src/actors/npc_cast.ts` |
+| `qa/playwright-smoke.mjs` (runtime smoke test) | `tools/qa/play.mjs` |
+
+The generated Three.js starters include these modules through `scripts/starter_templates.py`. Both example games carry copies in `starter/src/runtime/` and `starter/qa/`. The approach is described in `references/11-production-optimization-stage.md` and `adapters/koreauni-webgpu.md`.
 
 ## Third-party software
 

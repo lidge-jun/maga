@@ -74,6 +74,8 @@ AUDIO_REVENUE_CAP_WARNING = (
 )
 WEB_LIGHTWEIGHT_PROFILES = {"threejs-webgpu", "threejs-webgl", "phaser4", "defold", "cocos-creator"}
 PORTAL_NO_INLINE_VIDEO_PROFILES = {"threejs-webgl", "phaser4", "defold", "cocos-creator"}
+# Starters that `opengame verify` can run in a browser, so --ship requires its report
+BROWSER_VERIFIED_PROFILES = {"threejs-webgl", "threejs-webgpu", "phaser4"}
 ALLOWED_VIDEO_FORMATS = {".mp4", ".webm", ".ogv"}
 
 
@@ -356,13 +358,22 @@ def resolve_commercial(
     return project_flag is not False or manifest_flag is not False
 
 
+def _is_relative_to(path: Path, base: Path) -> bool:
+    """Path.is_relative_to() for Python 3.8 (the method was added in 3.9)."""
+    try:
+        path.relative_to(base)
+    except ValueError:
+        return False
+    return True
+
+
 def _find_asset_file(project_dir: Path, output_path: str) -> Optional[Path]:
     """Resolve a declared outputPath inside the project (project root, starter/ or the web root starter/public/)."""
     root = project_dir.resolve()
     rel = output_path.strip().lstrip("/\\")
     for base in (root, root / "starter", root / "starter" / "public"):
         candidate = (base / rel).resolve()
-        if candidate.is_file() and candidate.is_relative_to(root) and candidate.stat().st_size > 0:
+        if candidate.is_file() and _is_relative_to(candidate, root) and candidate.stat().st_size > 0:
             return candidate
     return None
 
@@ -1765,6 +1776,39 @@ def _is_number(v: Any) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(float(v))
 
 
+def _world_streaming_disabled(world: Dict[str, Any]) -> bool:
+    """True only when world-spec.json turns streaming off explicitly (an omitted flag means unknown)."""
+    streaming = world.get("streaming")
+    if isinstance(streaming, dict) and (streaming.get("enabled") is False or streaming.get("chunkStreaming") is False):
+        return True
+    return world.get("chunkStreaming") is False
+
+
+def _config_world_contradictions(config: Dict[str, Any], world: Dict[str, Any], streaming_disabled: bool) -> List[str]:
+    opt = config.get("optimizationStage")
+    if not isinstance(opt, dict):
+        return []
+    issues: List[str] = []
+    if streaming_disabled:
+        issues += [
+            f"{key}=true but world streaming is disabled" for key in ("atomicChunkSwap", "chunkStreaming") if opt.get(key) is True
+        ]
+
+    npcs = world.get("npcs")
+    spawned = sum(1 for s in world.get("spawns", []) if _norm_token(s.get("kind")) == "npc")
+    world_npcs = max(len(npcs) if isinstance(npcs, list) else 0, spawned)
+    single_arena = streaming_disabled and (
+        _norm_token(config.get("funMode")) == "viral-mechanic" or _norm_token(world.get("worldType")).startswith("single")
+    )
+    if npcs == [] or single_arena:
+        expected = opt.get("expectedNpcCount")
+        if _is_number(expected) and expected > world_npcs:
+            issues.append(f"expectedNpcCount={expected} but the world declares {world_npcs} NPC(s)")
+        if opt.get("crowdInstancing") is True and world_npcs < 2:
+            issues.append(f"crowdInstancing=true but the world declares {world_npcs} NPC(s)")
+    return issues
+
+
 def lint_gate_5_multiview_osm_opt(
     project_dir: Path,
     config: Dict[str, Any],
@@ -2080,7 +2124,22 @@ def lint_gate_5_multiview_osm_opt(
                 )
             )
 
-    # 5-C. Production Optimization Stage gate for WebGPU / WebGL open-world projects
+    # 5-C. opengame.json must not plan chunk streaming or crowds that world-spec.json rules out
+    streaming_disabled = _world_streaming_disabled(world_data or {})
+    contradictions = _config_world_contradictions(config, world_data or {}, streaming_disabled)
+    if contradictions:
+        findings.append(
+            Finding(
+                gate,
+                "CONFIG_WORLD_CONTRADICTION",
+                "ERROR" if ship else "WARNING",
+                "opengame.json",
+                "optimizationStage",
+                "optimizationStage contradicts world/world-spec.json: " + "; ".join(contradictions) + ". Make both files describe the same world.",
+            )
+        )
+
+    # 5-D. Production Optimization Stage gate for WebGPU / WebGL open-world projects
     if profile["id"] in ("threejs-webgpu", "threejs-webgl"):
         opt = config.get("optimizationStage")
         if isinstance(opt, dict):
@@ -2116,7 +2175,8 @@ def lint_gate_5_multiview_osm_opt(
                             f"maxUploadMbPerFrame={upload_mb} exceeds open-world GPU upload cap 8.0MB/frame (recommended 4.0MB).",
                         )
                     )
-                if opt.get("atomicChunkSwap") is False:
+                # Without streaming there are no chunks to swap, so false is the correct value there
+                if opt.get("atomicChunkSwap") is False and not streaming_disabled:
                     findings.append(
                         Finding(
                             gate,
@@ -2671,8 +2731,8 @@ def lint_gate_g_design(
                 all_match = True
                 for ev_rel, ev_sha in ev_hashes.items():
                     ev_file = project_dir / str(ev_rel)
-                    if ev_file.suffix.lower() not in RASTER_IMAGE_EXTS or not ev_file.resolve().is_relative_to(
-                        project_dir.resolve()
+                    if ev_file.suffix.lower() not in RASTER_IMAGE_EXTS or not _is_relative_to(
+                        ev_file.resolve(), project_dir.resolve()
                     ):
                         all_match = False
                         findings.append(
@@ -2717,12 +2777,35 @@ def lint_gate_g_design(
                 ):
                     signoff_approved = True
 
-    # Optional measured Playwright/CDP visual report verification (`qa/visual-report.json`)
+    # Measured visual report from `opengame verify` (`qa/visual-report.json`): optional in drafts, required to ship a web starter
     vrep_path = project_dir / "qa" / "visual-report.json"
+    report_required = ship and profile["id"] in BROWSER_VERIFIED_PROFILES and (project_dir / "starter").exists()
+    if report_required and not vrep_path.exists():
+        findings.append(
+            Finding(
+                gate,
+                "VISUAL_REPORT_MISSING",
+                "ERROR",
+                "qa/visual-report.json",
+                "status",
+                "A web starter needs a passing browser run before --ship. Build starter/ and run `opengame verify --project <dir> --ship`.",
+            )
+        )
     if vrep_path.exists():
         vrep = load_json_file(vrep_path, findings, gate)
         if vrep is not None:
             _check_report_hash_binding(vrep, "qa/visual-report.json", expected_hash, gate, ship, findings)
+            if report_required and _norm_token(vrep.get("status")) != "pass":
+                findings.append(
+                    Finding(
+                        gate,
+                        "VISUAL_REPORT_FAILED",
+                        "ERROR",
+                        "qa/visual-report.json",
+                        "status",
+                        f"qa/visual-report.json status={vrep.get('status')!r} must be 'PASS' before --ship (fix the game and re-run `opengame verify`).",
+                    )
+                )
             runtime_errors = [
                 f"{key}={repr(vrep[key])[:160]}"
                 for key in ("consoleErrors", "pageExceptions", "webgpuErrors")
