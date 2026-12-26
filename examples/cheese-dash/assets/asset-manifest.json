@@ -1,0 +1,291 @@
+{
+  "schemaVersion": "1.0.0",
+  "compatibleWith": "openmodeling-batch-v1",
+  "commercial": true,
+  "targetRegions": [
+    "KR",
+    "GLOBAL"
+  ],
+  "defaults": {
+    "format": "procedural",
+    "pivot": "bottom_center",
+    "coordinateSystem": "threejs_rh_yup_meter",
+    "generator": "threejs-runtime"
+  },
+  "targetProfile": "threejs-webgl",
+  "modelingStrategy": "procedural",
+  "note": "Meshes are built in code at boot and have no files. The .webp files in starter/public/ui are rendered from starter/tools/render-ui.html with the same material settings.",
+  "assets": [
+    {
+      "id": "cheddar_block",
+      "name": "Aged cheddar block (live cut polygon)",
+      "category": "character",
+      "pipeline": "procedural",
+      "generator": "threejs-runtime",
+      "license": "MIT",
+      "format": "procedural",
+      "sourcePath": "starter/src/main.ts",
+      "builder": "buildExtrudedCheeseGeometry",
+      "triangles": 92,
+      "triangleNote": "Uncut 8-point outline; changes with every slice",
+      "drawCalls": 2,
+      "texturePx": 256,
+      "instances": 1
+    },
+    {
+      "id": "cheddar_eye",
+      "name": "Eyeball and pupil",
+      "category": "prop",
+      "pipeline": "procedural",
+      "generator": "threejs-runtime",
+      "license": "MIT",
+      "format": "procedural",
+      "sourcePath": "starter/src/main.ts",
+      "builder": "bootstrap",
+      "triangles": 444,
+      "drawCalls": 2,
+      "texturePx": 0,
+      "instances": 2
+    },
+    {
+      "id": "sweat_drop",
+      "name": "Near-danger sweat drop",
+      "category": "prop",
+      "pipeline": "procedural",
+      "generator": "threejs-runtime",
+      "license": "MIT",
+      "format": "procedural",
+      "sourcePath": "starter/src/main.ts",
+      "builder": "bootstrap",
+      "triangles": 16,
+      "drawCalls": 1,
+      "texturePx": 0,
+      "instances": 1
+    },
+    {
+      "id": "santoku_knife",
+      "name": "Santoku chef knife (one shared geometry, two shared materials)",
+      "category": "prop",
+      "pipeline": "procedural",
+      "generator": "threejs-runtime",
+      "license": "MIT",
+      "format": "procedural",
+      "sourcePath": "starter/src/main.ts",
+      "builder": "createSharedKnifeAssets",
+      "triangles": 168,
+      "drawCalls": 2,
+      "texturePx": 0
+    },
+    {
+      "id": "walnut_butcher_block",
+      "name": "Smoked-walnut butcher block",
+      "category": "prop",
+      "pipeline": "procedural",
+      "generator": "threejs-runtime",
+      "license": "MIT",
+      "format": "procedural",
+      "sourcePath": "starter/src/main.ts",
+      "builder": "createSmokedWalnutTexture",
+      "triangles": 12,
+      "drawCalls": 1,
+      "texturePx": 1024,
+      "dimensionsMeters": [
+        5.46,
+        0.36,
+        17
+      ]
+    },
+    {
+      "id": "walnut_side_rail",
+      "name": "Butcher block side rail",
+      "category": "prop",
+      "pipeline": "procedural",
+      "generator": "threejs-runtime",
+      "license": "MIT",
+      "format": "procedural",
+      "sourcePath": "starter/src/main.ts",
+      "builder": "bootstrap",
+      "triangles": 12,
+      "drawCalls": 1,
+      "texturePx": 0,
+      "instances": 2
+    },
+    {
+      "id": "stoneware_finish_plate",
+      "name": "Stoneware finish plate",
+      "category": "prop",
+      "pipeline": "procedural",
+      "generator": "threejs-runtime",
+      "license": "MIT",
+      "format": "procedural",
+      "sourcePath": "starter/src/main.ts",
+      "builder": "createFinishPlateMesh",
+      "triangles": 928,
+      "drawCalls": 2,
+      "texturePx": 0,
+      "instances": 1
+    },
+    {
+      "id": "knife_telegraph_rail",
+      "name": "Blade landing rail (casing and core)",
+      "category": "prop",
+      "pipeline": "procedural",
+      "generator": "threejs-runtime",
+      "license": "MIT",
+      "format": "procedural",
+      "sourcePath": "starter/src/main.ts",
+      "builder": "syncKnifeVisuals",
+      "triangles": 4,
+      "drawCalls": 2,
+      "texturePx": 256
+    },
+    {
+      "id": "cheese_crumb",
+      "name": "Pooled cheese crumb",
+      "category": "prop",
+      "pipeline": "procedural",
+      "generator": "threejs-runtime",
+      "license": "MIT",
+      "format": "procedural",
+      "sourcePath": "starter/src/main.ts",
+      "builder": "bootstrap",
+      "triangles": 12,
+      "drawCalls": 1,
+      "texturePx": 0,
+      "instances": 40
+    },
+    {
+      "id": "ui-btn-cheddar",
+      "name": "Cheddar wax slab button frame (9-slice)",
+      "category": "ui",
+      "pipeline": "procedural-render",
+      "generator": "threejs-offline-render",
+      "license": "MIT",
+      "format": ".webp",
+      "dimensions": [
+        616,
+        169
+      ],
+      "texturePx": 616,
+      "fileSizeMb": 0.005,
+      "triangles": 0,
+      "drawCalls": 0,
+      "sourcePath": "starter/tools/render-ui.html",
+      "outputPath": "starter/public/ui/btn-cheddar.webp"
+    },
+    {
+      "id": "ui-btn-walnut",
+      "name": "Walnut plank button frame (9-slice)",
+      "category": "ui",
+      "pipeline": "procedural-render",
+      "generator": "threejs-offline-render",
+      "license": "MIT",
+      "format": ".webp",
+      "dimensions": [
+        616,
+        168
+      ],
+      "texturePx": 616,
+      "fileSizeMb": 0.0085,
+      "triangles": 0,
+      "drawCalls": 0,
+      "sourcePath": "starter/tools/render-ui.html",
+      "outputPath": "starter/public/ui/btn-walnut.webp"
+    },
+    {
+      "id": "ui-paper-label",
+      "name": "Wax-paper label frame (9-slice)",
+      "category": "ui",
+      "pipeline": "procedural-render",
+      "generator": "canvas2d-offline-render",
+      "license": "MIT",
+      "format": ".webp",
+      "dimensions": [
+        560,
+        180
+      ],
+      "texturePx": 560,
+      "fileSizeMb": 0.0082,
+      "triangles": 0,
+      "drawCalls": 0,
+      "sourcePath": "starter/tools/render-ui.html",
+      "outputPath": "starter/public/ui/paper-label.webp"
+    },
+    {
+      "id": "ui-paper-slip",
+      "name": "Deli weigh-slip HUD frame (9-slice)",
+      "category": "ui",
+      "pipeline": "procedural-render",
+      "generator": "canvas2d-offline-render",
+      "license": "MIT",
+      "format": ".webp",
+      "dimensions": [
+        560,
+        260
+      ],
+      "texturePx": 560,
+      "fileSizeMb": 0.0112,
+      "triangles": 0,
+      "drawCalls": 0,
+      "sourcePath": "starter/tools/render-ui.html",
+      "outputPath": "starter/public/ui/paper-slip.webp"
+    },
+    {
+      "id": "ui-paper-ticket",
+      "name": "Butcher ticket for the result, pause sheet and share PNG",
+      "category": "ui",
+      "pipeline": "procedural-render",
+      "generator": "canvas2d-offline-render",
+      "license": "MIT",
+      "format": ".webp",
+      "dimensions": [
+        1000,
+        720
+      ],
+      "texturePx": 1000,
+      "fileSizeMb": 0.0341,
+      "triangles": 0,
+      "drawCalls": 0,
+      "sourcePath": "starter/tools/render-ui.html",
+      "outputPath": "starter/public/ui/paper-ticket.webp"
+    },
+    {
+      "id": "ui-stamp-mask",
+      "name": "Ink-skip alpha mask for the result stamp",
+      "category": "ui",
+      "pipeline": "procedural-render",
+      "generator": "canvas2d-offline-render",
+      "license": "MIT",
+      "format": ".webp",
+      "dimensions": [
+        320,
+        140
+      ],
+      "texturePx": 320,
+      "fileSizeMb": 0.0051,
+      "triangles": 0,
+      "drawCalls": 0,
+      "sourcePath": "starter/tools/render-ui.html",
+      "outputPath": "starter/public/ui/stamp-mask.webp"
+    },
+    {
+      "id": "ui-token-pause",
+      "name": "Brass and walnut pause token",
+      "category": "ui",
+      "pipeline": "procedural-render",
+      "generator": "threejs-offline-render",
+      "license": "MIT",
+      "format": ".webp",
+      "dimensions": [
+        224,
+        218
+      ],
+      "texturePx": 224,
+      "fileSizeMb": 0.01,
+      "triangles": 0,
+      "drawCalls": 0,
+      "sourcePath": "starter/tools/render-ui.html",
+      "outputPath": "starter/public/ui/token-pause.webp"
+    }
+  ]
+}

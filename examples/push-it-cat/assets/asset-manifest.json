@@ -1,0 +1,381 @@
+{
+  "schemaVersion": "1.0.0",
+  "compatibleWith": "openmodeling-batch-v1",
+  "commercial": true,
+  "targetRegions": [
+    "KR",
+    "GLOBAL"
+  ],
+  "defaults": {
+    "format": ".png",
+    "pivot": "center",
+    "coordinateSystem": "screen_facing_sprite",
+    "generator": "ai-image-studio-illustration"
+  },
+  "targetProfile": "threejs-webgl",
+  "modelingStrategy": "procedural",
+  "note": "All 19 shipped art files. The image model and prompts were not recorded with the files. The tabletop, contact shadows, dust, water drops and shards are drawn in code and have no files.",
+  "assets": [
+    {
+      "id": "bg-room-clean",
+      "name": "Sunlit Seoul apartment room",
+      "category": "backdrop",
+      "pipeline": "i2i-sprite",
+      "generator": "ai-image-studio-illustration",
+      "license": "MIT (project-owned AI-generated studio illustration)",
+      "format": ".jpg",
+      "dimensions": [
+        1600,
+        820
+      ],
+      "texturePx": 1600,
+      "fileSizeMb": 0.3324,
+      "triangles": 2,
+      "drawCalls": 1,
+      "usedBy": "starter/src/main.ts",
+      "outputPath": "starter/public/art/bg-room-clean.jpg"
+    },
+    {
+      "id": "cat-caught",
+      "name": "Ginger tabby, caught pose",
+      "category": "character",
+      "pipeline": "i2i-sprite",
+      "generator": "ai-image-studio-illustration",
+      "license": "MIT (project-owned AI-generated studio illustration)",
+      "format": ".png",
+      "dimensions": [
+        416,
+        386
+      ],
+      "texturePx": 416,
+      "fileSizeMb": 0.2158,
+      "triangles": 2,
+      "drawCalls": 1,
+      "usedBy": "starter/src/main.ts",
+      "outputPath": "starter/public/art/cat-caught.png"
+    },
+    {
+      "id": "cat-innocent",
+      "name": "Ginger tabby, innocent pose",
+      "category": "character",
+      "pipeline": "i2i-sprite",
+      "generator": "ai-image-studio-illustration",
+      "license": "MIT (project-owned AI-generated studio illustration)",
+      "format": ".png",
+      "dimensions": [
+        308,
+        396
+      ],
+      "texturePx": 396,
+      "fileSizeMb": 0.1619,
+      "triangles": 2,
+      "drawCalls": 1,
+      "usedBy": "starter/src/main.ts",
+      "outputPath": "starter/public/art/cat-innocent.png"
+    },
+    {
+      "id": "cat-sneak",
+      "name": "Ginger tabby, pushing pose",
+      "category": "character",
+      "pipeline": "i2i-sprite",
+      "generator": "ai-image-studio-illustration",
+      "license": "MIT (project-owned AI-generated studio illustration)",
+      "format": ".png",
+      "dimensions": [
+        524,
+        298
+      ],
+      "texturePx": 524,
+      "fileSizeMb": 0.1921,
+      "triangles": 2,
+      "drawCalls": 1,
+      "usedBy": "starter/src/main.ts",
+      "outputPath": "starter/public/art/cat-sneak.png"
+    },
+    {
+      "id": "owner-away",
+      "name": "Owner facing away",
+      "category": "character",
+      "pipeline": "i2i-sprite",
+      "generator": "ai-image-studio-illustration",
+      "license": "MIT (project-owned AI-generated studio illustration)",
+      "format": ".png",
+      "dimensions": [
+        349,
+        520
+      ],
+      "texturePx": 520,
+      "fileSizeMb": 0.2005,
+      "triangles": 2,
+      "drawCalls": 1,
+      "usedBy": "starter/src/main.ts",
+      "outputPath": "starter/public/art/owner-away.png"
+    },
+    {
+      "id": "owner-peek",
+      "name": "Owner turning, warning pose",
+      "category": "character",
+      "pipeline": "i2i-sprite",
+      "generator": "ai-image-studio-illustration",
+      "license": "MIT (project-owned AI-generated studio illustration)",
+      "format": ".png",
+      "dimensions": [
+        223,
+        520
+      ],
+      "texturePx": 520,
+      "fileSizeMb": 0.1748,
+      "triangles": 2,
+      "drawCalls": 1,
+      "usedBy": "starter/src/main.ts",
+      "outputPath": "starter/public/art/owner-peek.png"
+    },
+    {
+      "id": "owner-stare",
+      "name": "Owner staring with spray bottle",
+      "category": "character",
+      "pipeline": "i2i-sprite",
+      "generator": "ai-image-studio-illustration",
+      "license": "MIT (project-owned AI-generated studio illustration)",
+      "format": ".png",
+      "dimensions": [
+        363,
+        520
+      ],
+      "texturePx": 520,
+      "fileSizeMb": 0.2378,
+      "triangles": 2,
+      "drawCalls": 1,
+      "usedBy": "starter/src/main.ts",
+      "outputPath": "starter/public/art/owner-stare.png"
+    },
+    {
+      "id": "prop-cactus",
+      "name": "Terracotta cactus",
+      "category": "prop",
+      "pipeline": "i2i-sprite",
+      "generator": "ai-image-studio-illustration",
+      "license": "MIT (project-owned AI-generated studio illustration)",
+      "format": ".png",
+      "dimensions": [
+        178,
+        276
+      ],
+      "texturePx": 276,
+      "fileSizeMb": 0.0721,
+      "triangles": 2,
+      "drawCalls": 1,
+      "usedBy": "starter/src/main.ts",
+      "outputPath": "starter/public/art/prop-cactus.png"
+    },
+    {
+      "id": "prop-figure",
+      "name": "Limited-edition figure",
+      "category": "prop",
+      "pipeline": "i2i-sprite",
+      "generator": "ai-image-studio-illustration",
+      "license": "MIT (project-owned AI-generated studio illustration)",
+      "format": ".png",
+      "dimensions": [
+        207,
+        221
+      ],
+      "texturePx": 221,
+      "fileSizeMb": 0.0731,
+      "triangles": 2,
+      "drawCalls": 1,
+      "usedBy": "starter/src/main.ts",
+      "outputPath": "starter/public/art/prop-figure.png"
+    },
+    {
+      "id": "prop-fishbowl",
+      "name": "Glass fishbowl",
+      "category": "prop",
+      "pipeline": "i2i-sprite",
+      "generator": "ai-image-studio-illustration",
+      "license": "MIT (project-owned AI-generated studio illustration)",
+      "format": ".png",
+      "dimensions": [
+        229,
+        230
+      ],
+      "texturePx": 230,
+      "fileSizeMb": 0.081,
+      "triangles": 2,
+      "drawCalls": 1,
+      "usedBy": "starter/src/main.ts",
+      "outputPath": "starter/public/art/prop-fishbowl.png"
+    },
+    {
+      "id": "prop-mug",
+      "name": "Ceramic mug",
+      "category": "prop",
+      "pipeline": "i2i-sprite",
+      "generator": "ai-image-studio-illustration",
+      "license": "MIT (project-owned AI-generated studio illustration)",
+      "format": ".png",
+      "dimensions": [
+        396,
+        400
+      ],
+      "texturePx": 400,
+      "fileSizeMb": 0.1833,
+      "triangles": 2,
+      "drawCalls": 1,
+      "usedBy": "starter/src/main.ts",
+      "outputPath": "starter/public/art/prop-mug.png"
+    },
+    {
+      "id": "prop-vase",
+      "name": "Celadon vase",
+      "category": "prop",
+      "pipeline": "i2i-sprite",
+      "generator": "ai-image-studio-illustration",
+      "license": "MIT (project-owned AI-generated studio illustration)",
+      "format": ".png",
+      "dimensions": [
+        182,
+        333
+      ],
+      "texturePx": 333,
+      "fileSizeMb": 0.0772,
+      "triangles": 2,
+      "drawCalls": 1,
+      "usedBy": "starter/src/main.ts",
+      "outputPath": "starter/public/art/prop-vase.png"
+    },
+    {
+      "id": "prop-wineglass",
+      "name": "Crystal wine glass",
+      "category": "prop",
+      "pipeline": "i2i-sprite",
+      "generator": "ai-image-studio-illustration",
+      "license": "MIT (project-owned AI-generated studio illustration)",
+      "format": ".png",
+      "dimensions": [
+        150,
+        324
+      ],
+      "texturePx": 324,
+      "fileSizeMb": 0.0575,
+      "triangles": 2,
+      "drawCalls": 1,
+      "usedBy": "starter/src/main.ts",
+      "outputPath": "starter/public/art/prop-wineglass.png"
+    },
+    {
+      "id": "ui-badge-pause",
+      "name": "Wooden coaster pause button",
+      "category": "ui",
+      "pipeline": "i2i-sprite",
+      "generator": "ai-image-studio-illustration",
+      "license": "MIT (project-owned AI-generated studio illustration)",
+      "format": ".png",
+      "dimensions": [
+        202,
+        206
+      ],
+      "texturePx": 206,
+      "fileSizeMb": 0.0642,
+      "triangles": 0,
+      "drawCalls": 0,
+      "usedBy": "starter/index.html",
+      "outputPath": "starter/public/art/ui-badge-pause.png"
+    },
+    {
+      "id": "ui-btn-kraft",
+      "name": "Torn kraft-paper frame",
+      "category": "ui",
+      "pipeline": "i2i-sprite",
+      "generator": "ai-image-studio-illustration",
+      "license": "MIT (project-owned AI-generated studio illustration)",
+      "format": ".png",
+      "dimensions": [
+        274,
+        105
+      ],
+      "texturePx": 274,
+      "fileSizeMb": 0.0385,
+      "triangles": 0,
+      "drawCalls": 0,
+      "usedBy": "starter/index.html",
+      "outputPath": "starter/public/art/ui-btn-kraft.png"
+    },
+    {
+      "id": "ui-btn-terracotta",
+      "name": "Terracotta plaque button",
+      "category": "ui",
+      "pipeline": "i2i-sprite",
+      "generator": "ai-image-studio-illustration",
+      "license": "MIT (project-owned AI-generated studio illustration)",
+      "format": ".png",
+      "dimensions": [
+        283,
+        122
+      ],
+      "texturePx": 283,
+      "fileSizeMb": 0.0529,
+      "triangles": 0,
+      "drawCalls": 0,
+      "usedBy": "starter/index.html",
+      "outputPath": "starter/public/art/ui-btn-terracotta.png"
+    },
+    {
+      "id": "ui-btn-wood",
+      "name": "Oak tab button",
+      "category": "ui",
+      "pipeline": "i2i-sprite",
+      "generator": "ai-image-studio-illustration",
+      "license": "MIT (project-owned AI-generated studio illustration)",
+      "format": ".png",
+      "dimensions": [
+        283,
+        115
+      ],
+      "texturePx": 283,
+      "fileSizeMb": 0.0501,
+      "triangles": 0,
+      "drawCalls": 0,
+      "usedBy": "starter/index.html",
+      "outputPath": "starter/public/art/ui-btn-wood.png"
+    },
+    {
+      "id": "ui-note-hud",
+      "name": "Taped memo note HUD",
+      "category": "ui",
+      "pipeline": "i2i-sprite",
+      "generator": "ai-image-studio-illustration",
+      "license": "MIT (project-owned AI-generated studio illustration)",
+      "format": ".png",
+      "dimensions": [
+        253,
+        220
+      ],
+      "texturePx": 253,
+      "fileSizeMb": 0.0647,
+      "triangles": 0,
+      "drawCalls": 0,
+      "usedBy": "starter/index.html",
+      "outputPath": "starter/public/art/ui-note-hud.png"
+    },
+    {
+      "id": "ui-ribbon-banner",
+      "name": "Swallowtail ribbon banner",
+      "category": "ui",
+      "pipeline": "i2i-sprite",
+      "generator": "ai-image-studio-illustration",
+      "license": "MIT (project-owned AI-generated studio illustration)",
+      "format": ".png",
+      "dimensions": [
+        310,
+        112
+      ],
+      "texturePx": 310,
+      "fileSizeMb": 0.0383,
+      "triangles": 0,
+      "drawCalls": 0,
+      "usedBy": "starter/index.html",
+      "outputPath": "starter/public/art/ui-ribbon-banner.png"
+    }
+  ]
+}

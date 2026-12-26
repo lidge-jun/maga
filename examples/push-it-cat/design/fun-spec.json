@@ -1,0 +1,77 @@
+{
+  "schemaVersion": "1.0.0",
+  "funMode": "viral-mechanic",
+  "ideaFormula": "당신은 식탁 위 뻔뻔한 고양이이며, 집사가 등 돌린 틈에 꾹 눌러 와인잔·선인장·피규어를 벼랑 끝으로 밀어 깨뜨리고, 집사가 고개를 돌리는 순간 손을 떼어 시치미를 뗀다.",
+  "silent10sHook": "무음 3초만 봐도 고양이가 앞발로 와인잔을 톡톡 밀어 테이블 끝에서 아슬아슬하게 흔들리게 하다가, 뒤에서 집사가 돌아보는 순간 번개처럼 앞발을 숨기고 천진난만한 눈을 깜빡이는 코미디가 즉시 이해된다.",
+  "coreInputs": [
+    "hold_space_or_pointer_to_nudge",
+    "tap_shift_or_double_tap_power_bat"
+  ],
+  "tactilePrimitive": "precision_timing",
+  "diegeticLossVisual": "들키면 분무기 물세례에 고양이 털이 바짝 서며 물건이 되돌려지고, 성공하면 유리·도자기가 벼랑 끝에서 기우뚱거리다 바닥에 박살나며 3D 파편이 쌓인다.",
+  "nearMissMetric": "벼랑 끝까지 남은 cm + 아슬아슬 시치미 횟수 + 집사 파손 청구서 총액(₩)",
+  "failureComedyHook": "와인잔을 96% 끝자락에 걸어 둔 채 집사와 정면으로 눈싸움하다가 관성으로 미끄러져 들키는 순간이 완벽한 숏폼 클립이 된다.",
+  "escalationBeats": [
+    {
+      "atSec": 8,
+      "change": "첫 물건을 깨면 집사가 등 돌린 시간과 경고 시간이 함께 짧아짐 (실제 기준은 시간이 아니라 파손 비율)"
+    },
+    {
+      "atSec": 18,
+      "change": "절반쯤 깨면 등 돌린 시간이 약 12% 줄고, 스테이지 2부터는 가짜 턴 확률도 오름"
+    },
+    {
+      "atSec": 28,
+      "change": "마지막 물건에서 압박 최고조 — 스테이지별 최단 경고와 가장 잦은 가짜 턴"
+    }
+  ],
+  "stageLadder": [
+    {
+      "stage": 1,
+      "name": "아침 식탁",
+      "difficulty": "Lv.1",
+      "newMechanic": "머그컵·와인잔·선인장 3개 파손 · 36초 · 정직한 0.66s 경고 (합계 ₩89,000)"
+    },
+    {
+      "stage": 2,
+      "name": "재택 책상",
+      "difficulty": "Lv.2",
+      "newMechanic": "머그컵·선인장·와인잔·꽃병 4개 · 42초 · 빠른 0.52s 경고 + 가끔 가짜 턴 (합계 ₩209,000)"
+    },
+    {
+      "stage": 3,
+      "name": "거실 진열장",
+      "difficulty": "Lv.3",
+      "newMechanic": "와인잔 2·꽃병 2·선인장 5개 · 48초 · 뒤돌다 다시 쳐다보는 가짜 턴 (합계 ₩353,000)"
+    },
+    {
+      "stage": 4,
+      "name": "대리석 와인바",
+      "difficulty": "Lv.4",
+      "newMechanic": "와인잔 2·꽃병 2·어항 5개 · 50초 · 미리 손 떼야 멈추는 대리석 관성 (합계 ₩509,000)"
+    },
+    {
+      "stage": 5,
+      "name": "한정판 선반",
+      "difficulty": "Lv.5",
+      "newMechanic": "와인잔·꽃병·어항 2·피규어 2 6개 · 55초 · 기회 단 2회 · 유리 선반 초저마찰 · 0.34s 경고 (합계 ₩1,212,000)"
+    }
+  ],
+  "shareArtifact": {
+    "instantRetrySec": 0.25,
+    "resultLineTemplate": "[집사 몰래 밀어 · STAGE {{STAGE}}] {{TITLE}} — 파손 청구액 ₩{{SCORE}}! 같은 식탁 도전: {{CHALLENGE_URL}}",
+    "shareCardPng": true,
+    "challengeUrl": true,
+    "inAppBrowserSwipeGuard": true
+  },
+  "seedAndGhost": {
+    "dailySeedUtc": true,
+    "keyedDeterministicRng": true,
+    "urlGhostReplay": true
+  },
+  "socialLoop": {
+    "phase1": "solo_5stage_damage_receipt_share_card",
+    "phase2": "async_url_ghost_challenge",
+    "phase3": "1v1_race_durable_object_with_ai_backfill"
+  }
+}

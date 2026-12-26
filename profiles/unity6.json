@@ -1,0 +1,98 @@
+{
+  "id": "unity6",
+  "name": "Unity 6 (6.6+ Cross-Platform Mobile/PC/Console/Web)",
+  "category": "native",
+  "engine": "Unity 6 (6.6+)",
+  "renderer": "URP / HDRP (DX12, Metal, Vulkan, WebGL2, WebGPU 6.6+)",
+  "language": "C# (IL2CPP)",
+  "recommendedPhysics": "PhysX 5 / Unity Physics (DOTS)",
+  "recommendedNarrative": "Ink (ink-unity-integration) / Yarn Spinner + OpenGame Quest DAG",
+  "recommendedAudio": "Unity Audio / FMOD / Wwise",
+  "recommendedQa": "Unity Test Framework (UTF EditMode/PlayMode) + Unity CLI 1.0 + AltTester",
+  "recommendedUseCases": [
+    "모바일(iOS/Android)·PC·콘솔 동시 출시 상용 인디~미드코어 게임",
+    "에셋 스토어·검증된 URP 파이프라인·Unity MCP 생태계를 활용하는 팀 프로젝트",
+    "YouTube Playables 등 중량 웹 포털 + 앱스토어 크로스 배포"
+  ],
+  "strengths": [
+    "Unity 6.6+ WebGPU 정식 지원(기본값 WebGL2) 및 성숙한 모바일/콘솔 빌드 파이프라인",
+    "Unity CLI 1.0 GA 및 CoplayDev/IvanMurzak Unity-MCP 생태계로 AI 에이전트 에디터 제어 가능",
+    "GraphicsStateCollections 기반 PSO 트레이싱 및 Addressables 스트리밍 내장"
+  ],
+  "caveats": [
+    "왼손 좌표계(+Y Up, +Z Forward, CW 와인딩) -> glTF(RH) 임포트 시 손잡이/와인딩/노멀 자동 변환 검증 필수",
+    "웹 빌드는 최소 20~40MB+로 iOS Safari 메모리 OOM 탭 재시작 리스크가 크고 CrazyGames iOS는 기본 비활성",
+    "시트/매출 티어 상용 라이선스 정책 및 헤드리스 컨테이너 플로팅 라이선스 검토 필요"
+  ],
+  "coordinates": {
+    "handedness": "left",
+    "upAxis": "+Y",
+    "forwardAxis": "+Z",
+    "winding": "CW",
+    "unitName": "meter",
+    "unitMeters": 1.0,
+    "pivotRule": "bottom_center (0, minY=0, 0)",
+    "importConversionNote": "OpenGame 표준 IR(glTF RH +Y Up)에서 Unity(LH +Y Up, +Z Forward)로 변환 시 X축 미러링과 삼각형 와인딩 반전을 임포터(glTFast)에서 일관 처리하며, 음수 스케일 잔존을 금지함."
+  },
+  "assetBudget": {
+    "maxAssetMb": 20.0,
+    "maxInitialDownloadMb": 40.0,
+    "maxCharacterTris": 50000,
+    "maxPropTris": 10000,
+    "maxDrawCallsPerAsset": 4,
+    "maxSceneDrawCalls": 600,
+    "maxTexturePx": 4096,
+    "maxSkinningBonesPerVertex": 4,
+    "requireLod": true,
+    "lodPolicy": "LODGroup 3단 구성 + SRP Batcher 호환 머티리얼 공유",
+    "allowedFormats": [".glb", ".fbx", ".ktx2", ".png", ".wav", ".ogg"],
+    "compression": "ASTC(모바일/macOS) / BC7(Windows) / ETC2 + Mesh Compression"
+  },
+  "performanceBudget": {
+    "targetFps": 60,
+    "fixedTimestepHz": 60,
+    "maxSubsteps": 6,
+    "maxRamMb": 2048,
+    "maxUploadMbPerFrame": 16.0,
+    "maxShaderMsPerFrame": 4.0,
+    "maxNewPipelinesPerFrame": 4,
+    "recommendedChunkMeters": 128,
+    "maxChunkMeters": 512,
+    "maxWorldSlopeDeg": 40.0
+  },
+  "licensePolicy": {
+    "blockedGenerators": [
+      {
+        "id": "hunyuan3d",
+        "aliases": ["hunyuan3d", "hunyuan-3d", "hunyuan3d-2", "hunyuan3d-2.0", "hunyuan3d-2.1", "hunyuan3d-2.5", "hunyuan3d-3.0", "tencent-hunyuan"],
+        "severity": "CRITICAL",
+        "reason": "Tencent Hunyuan Community License는 대한민국(KR), EU, UK 지역 사용을 명시적으로 제외함."
+      },
+      {
+        "id": "triposg-flashvdm",
+        "aliases": ["triposg-flashvdm", "flashvdm"],
+        "severity": "CRITICAL",
+        "reason": "TripoSG 내부 FlashVDM 파생 코드는 Tencent 지역 제한 라이선스 혼재 위험이 있음."
+      }
+    ],
+    "restrictedGenerators": [
+      {
+        "id": "cube3d",
+        "aliases": ["cube3d", "cube-3d", "roblox-cube", "cubepart"],
+        "severity": "CRITICAL",
+        "blockCommercial": true,
+        "reason": "Roblox Cube 3D 가중치는 CUBE3D Research-Only RAIL-MS License(학술/연구 전용)."
+      }
+    ],
+    "recommendedGenerators": ["trellis2", "procedural-manifold", "procedural-bpy", "tripo-api", "meshy-api"]
+  },
+  "requiredSafetyGuards": [
+    "kill_plane",
+    "unstuck_rescue",
+    "boundary_wall",
+    "fixed_timestep",
+    "save_atomicity",
+    "input_debounce",
+    "pso_prewarm"
+  ]
+}

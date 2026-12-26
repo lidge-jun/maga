@@ -1,0 +1,99 @@
+{
+  "id": "uefn",
+  "name": "UEFN — Unreal Editor for Fortnite (Verse UGC Platform)",
+  "category": "platform-ugc",
+  "engine": "Unreal Editor for Fortnite (UEFN) + Verse",
+  "renderer": "Unreal Engine 5 (Fortnite Client — Nanite/Lumen on supported hardware)",
+  "language": "Verse (강타입 함수형·동시성 스크립트; 커스텀 C++ 불가)",
+  "recommendedPhysics": "Fortnite Server-Authoritative Physics & Devices",
+  "recommendedNarrative": "OpenGame Quest DAG -> Verse State Machine + Creative Accolades/Tracker Devices",
+  "recommendedAudio": "Fortnite Audio Player Devices & MetaSounds Patches",
+  "recommendedQa": "UEFN Session Memory Calculation (<=100,000 units) + Verse Compile Check + Fortnite Playtest",
+  "recommendedUseCases": [
+    "포트나이트 생태계 내장 트래픽·무료 글로벌 멀티플레이·크리에이터 참여 페이아웃(Engagement Payout) 타깃",
+    "Roblox와 비교해 고품질 UE5 비주얼·슈터/액션/배틀로얄 감성이 필요한 UGC 섬(Island) 프로젝트",
+    "서버 호스팅·매치메이킹·콘솔/PC/모바일 크로스플레이 인프라를 직접 운영하지 않고 출시할 때"
+  ],
+  "strengths": [
+    "포트나이트 내장 추천 트래픽, 무료 글로벌 멀티플레이 서버, 크로스플레이(PC·콘솔·모바일) 및 크리에이터 수익 배분",
+    "Roblox 대비 훨씬 높은 그래픽 상한(UE5 기반)과 강타입 안전 언어 Verse의 구조화된 동시성(race/sync/branch)",
+    "Unreal 5와 동일한 좌표계(LH +Z Up, 1cm) 및 에셋 파이프라인 공유"
+  ],
+  "caveats": [
+    "아일랜드 전체 메모리 100,000 유닛 하드 캡(초과 시 퍼블리시 불가) — 에셋·장치 예산 관리 필수",
+    "커스텀 C++·외부 HTTP API·임의 셰이더 불가, Roblox(Rojo/Lune/Studio MCP) 대비 오픈 CLI/헤드리스 CI 생태계가 닫혀 있음",
+    "강한 플랫폼 종속(포트나이트 내 섬 코드로만 배포) 및 콘텐츠 검수(IARC 연령 등급) 필수"
+  ],
+  "coordinates": {
+    "handedness": "left",
+    "upAxis": "+Z",
+    "forwardAxis": "+X",
+    "winding": "CW",
+    "unitName": "centimeter",
+    "unitMeters": 0.01,
+    "pivotRule": "bottom_center (0, 0, minZ=0)",
+    "importConversionNote": "Unreal 5와 동일한 LH +Z Up, +X Forward, 1cm 단위. glTF(RH +Y Up, 1m) 인제스트 시 x100 스케일 변환 1회 고정."
+  },
+  "assetBudget": {
+    "maxAssetMb": 25.0,
+    "maxInitialDownloadMb": 200.0,
+    "maxCharacterTris": 45000,
+    "maxPropTris": 10000,
+    "maxDrawCallsPerAsset": 3,
+    "maxSceneDrawCalls": 400,
+    "maxTexturePx": 2048,
+    "maxSkinningBonesPerVertex": 4,
+    "requireLod": true,
+    "lodPolicy": "UEFN 100,000 메모리 유닛 상한 준수: World Partition 스트리밍 + 메시 인스턴싱 + 텍스처 <=2K",
+    "allowedFormats": [".glb", ".gltf", ".fbx", ".png", ".wav"],
+    "compression": "UEFN Island Compression + World Partition HLOD"
+  },
+  "performanceBudget": {
+    "targetFps": 60,
+    "fixedTimestepHz": 30,
+    "maxSubsteps": 4,
+    "maxRamMb": 2048,
+    "maxMemoryUnits": 100000,
+    "maxUploadMbPerFrame": 16.0,
+    "maxShaderMsPerFrame": 4.0,
+    "maxNewPipelinesPerFrame": 4,
+    "recommendedChunkMeters": 128,
+    "maxChunkMeters": 512,
+    "maxWorldSlopeDeg": 42.0
+  },
+  "licensePolicy": {
+    "blockedGenerators": [
+      {
+        "id": "hunyuan3d",
+        "aliases": ["hunyuan3d", "hunyuan-3d", "hunyuan3d-2", "hunyuan3d-2.0", "hunyuan3d-2.1", "hunyuan3d-2.5", "hunyuan3d-3.0", "tencent-hunyuan"],
+        "severity": "CRITICAL",
+        "reason": "Tencent Hunyuan Community License는 대한민국(KR), EU, UK 지역 사용을 명시적으로 제외함."
+      },
+      {
+        "id": "triposg-flashvdm",
+        "aliases": ["triposg-flashvdm", "flashvdm"],
+        "severity": "CRITICAL",
+        "reason": "TripoSG 내부 FlashVDM 파생 코드는 Tencent 지역 제한 라이선스 혼재 위험이 있음."
+      }
+    ],
+    "restrictedGenerators": [
+      {
+        "id": "cube3d",
+        "aliases": ["cube3d", "cube-3d", "roblox-cube", "cubepart"],
+        "severity": "CRITICAL",
+        "blockCommercial": true,
+        "reason": "Roblox Cube 3D 가중치는 CUBE3D Research-Only RAIL-MS License(학술/연구 전용)."
+      }
+    ],
+    "recommendedGenerators": ["trellis2", "procedural-manifold", "procedural-bpy", "tripo-api", "meshy-api"]
+  },
+  "requiredSafetyGuards": [
+    "kill_plane",
+    "unstuck_rescue",
+    "boundary_wall",
+    "save_atomicity",
+    "input_debounce",
+    "uefn_memory_cap_100k",
+    "server_authority"
+  ]
+}

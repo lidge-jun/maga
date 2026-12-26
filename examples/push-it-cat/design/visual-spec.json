@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "1.0.0",
+  "status": "approved",
+  "directionDoc": "design/design-direction.md",
+  "coreVerb": "Hold to nudge fragile tabletop objects toward the cliff edge with a cat paw and release before the owner turns around, freezing in deadpan innocence until the object teeters off and shatters.",
+  "habitVersionRejected": "Rejected pastel cat endless runner with fish coins and centered white popup modal in favor of a sunlit gouache tabletop red-light/green-light physics comedy where cat face, teetering prop, and turning owner read in one frame.",
+  "valueTargets": {
+    "playerVsGroundMinDeltaL": 30,
+    "hazardVsGroundMinDeltaL": 35
+  },
+  "stateRhythm": {
+    "aftermathHoldMs": 350,
+    "retryAcceptedDuringAftermath": true,
+    "reduceMotionToggle": true,
+    "maxFullScreenFlashesPerSec": 2
+  },
+  "hazards": [
+    {
+      "id": "owner_gaze",
+      "channels": ["color", "shape", "motion", "value", "audio"]
+    },
+    {
+      "id": "owner_feint_double_check",
+      "channels": ["color", "shape", "motion", "value", "audio"]
+    }
+  ],
+  "informationTable": [
+    {
+      "item": "cat_innocent_or_guilty_pose",
+      "layer": "diegetic",
+      "backupChannel": "none"
+    },
+    {
+      "item": "prop_cliff_teeter_and_shatter",
+      "layer": "diegetic",
+      "backupChannel": "spatial"
+    },
+    {
+      "item": "owner_gaze_cone_and_turn",
+      "layer": "spatial",
+      "backupChannel": "audio"
+    },
+    {
+      "item": "damage_bill_hearts_and_controls",
+      "layer": "non-diegetic",
+      "backupChannel": "keyboard_aria"
+    }
+  ],
+  "uiHygiene": {
+    "noEmojiButtonIcons": true,
+    "noWebAppChrome": true,
+    "buttonCraft": "Hand-painted gouache UI sprite frames (terracotta stamp plaques, torn kraft-paper strips, sunlit oak tabs, taped watercolor memo HUD, round wooden pause coaster, swallowtail gaze ribbon) with physical receipt sitting directly on the desk and zero outer web modal or segmented toolbar."
+  }
+}

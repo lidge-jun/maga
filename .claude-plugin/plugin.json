@@ -1,0 +1,15 @@
+{
+  "name": "opengame",
+  "version": "1.3.0",
+  "description": "Engine-neutral AI game production orchestrator: 11 engine profiles, runnable starters, license firewall, viral-mechanic kit, game art/UI direction, and deterministic pre-ship linter.",
+  "author": {
+    "name": "Byungjun Kim (lidge-jun)",
+    "url": "https://github.com/lidge-jun"
+  },
+  "homepage": "https://github.com/lidge-jun/opengame",
+  "repository": "https://github.com/lidge-jun/opengame",
+  "license": "MIT",
+  "skills": [
+    "./"
+  ]
+}

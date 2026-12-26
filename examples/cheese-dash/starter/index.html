@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <link rel="icon" href="data:," />
+    <title>도마 탈출 치즈 — Cheese Dash</title>
+    <style>
+      :root {
+        --bg-kitchen: #231f1d;
+        --cream: #fbefd6;
+        --ink: #2a1a10;
+        --ink-soft: #644630;
+        --rind: #b4570c;
+        --stamp-red: #a3241c;
+        --stamp-gold: #8f5a06;
+        --lift: drop-shadow(0 4px 5px rgba(10, 5, 2, 0.5));
+        --lift-deep: drop-shadow(0 16px 22px rgba(8, 4, 1, 0.6));
+      }
+
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg-kitchen);
+        color: var(--cream);
+        font-family: 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+        -webkit-font-smoothing: antialiased;
+        word-break: keep-all;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      h1, h2, p, dl, dd { margin: 0; }
+
+      canvas#game-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* Every textured surface lives on its own ::before layer.
+         Filters and stretching apply there, so the lettering above stays sharp on macOS Chrome. */
+      .material {
+        position: relative;
+        isolation: isolate;
+      }
+      .material::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        filter: var(--lift);
+        border-style: solid;
+        border-color: transparent;
+      }
+      .walnut::before {
+        border-width: 13px 18px 16px;
+        border-image: url('/ui/btn-walnut.webp') 44 60 52 60 fill / 13px 18px 16px 18px stretch;
+      }
+      .cheddar::before {
+        border-width: 13px 18px 16px;
+        border-image: url('/ui/btn-cheddar.webp') 44 60 52 60 fill / 13px 18px 16px 18px stretch;
+      }
+      .paper::before {
+        border-width: 8px;
+        border-image: url('/ui/paper-label.webp') 20 fill / 8px stretch;
+      }
+
+      /* Carved walnut planks and cheddar wax slabs */
+      .slab {
+        appearance: none;
+        border: none;
+        background: none;
+        font-family: inherit;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        line-height: 1.15;
+        white-space: nowrap;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 50px;
+        padding: 0 20px 4px;
+        font-size: 15px;
+        touch-action: manipulation;
+        transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .slab.walnut {
+        color: var(--cream);
+        text-shadow: 0 -1px 0 rgba(20, 9, 3, 0.9), 0 1px 2px rgba(20, 9, 3, 0.75);
+      }
+      .slab.cheddar {
+        color: var(--ink);
+        text-shadow: 0 1px 0 rgba(255, 240, 186, 0.7);
+      }
+      .slab.paper { color: var(--ink); }
+      .slab:hover { transform: translateY(-2px); }
+      .slab:active { transform: translateY(3px); }
+      .slab:active::before { filter: drop-shadow(0 1px 1px rgba(10, 5, 2, 0.6)); }
+      .slab:focus-visible,
+      #btn-pause:focus-visible {
+        outline: 3px solid var(--cream);
+        outline-offset: 2px;
+      }
+
+      /* Top HUD: deli weigh slip on the left, one brass and walnut token on the right */
+      #hud {
+        position: fixed;
+        top: 12px;
+        left: 14px;
+        right: 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        pointer-events: none;
+        z-index: 10;
+        transition: opacity 140ms ease;
+      }
+      #hud.is-result { opacity: 0; visibility: hidden; }
+      #hud.is-ready .hud-slip {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+      .hud-slip {
+        width: 252px;
+        padding: 14px 18px 13px;
+        color: var(--ink);
+        transition: opacity 150ms ease, transform 150ms ease;
+      }
+      .hud-slip::before {
+        border-width: 9px;
+        border-image: url('/ui/paper-slip.webp') 22 fill / 9px stretch;
+        transform: rotate(-0.7deg);
+      }
+      .hud-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--ink-soft);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+      #hp-pct {
+        font-size: 29px;
+        font-weight: 900;
+        letter-spacing: -0.04em;
+        line-height: 1;
+        color: var(--ink);
+      }
+      #hp-pct.low { color: var(--stamp-red); }
+      /* Course ruler: a printed scale that fills with cheddar */
+      .course-ruler {
+        position: relative;
+        height: 9px;
+        margin: 8px 0 7px;
+        border: 1.5px solid var(--ink);
+        background: rgba(42, 26, 16, 0.14);
+      }
+      .course-ruler::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(42, 26, 16, 0.6) calc(10% - 1px) 10%);
+      }
+      #progress-fill {
+        height: 100%;
+        width: 0%;
+        background: #e59a13;
+      }
+
+      #btn-pause {
+        appearance: none;
+        border: none;
+        padding: 0;
+        width: 58px;
+        height: 57px;
+        flex-shrink: 0;
+        border-radius: 50%;
+        cursor: pointer;
+        pointer-events: auto;
+        background: none;
+        transition: transform 90ms ease;
+      }
+      #btn-pause::before {
+        background: url('/ui/token-pause.webp') no-repeat center / 100% 100%;
+      }
+      #btn-pause:hover { transform: rotate(-6deg); }
+      #btn-pause:active { transform: translateY(2px); }
+
+      #toast {
+        position: fixed;
+        top: 82px;
+        left: 50%;
+        transform: translate(-50%, -8px);
+        color: var(--ink);
+        padding: 11px 22px;
+        font-size: 14px;
+        font-weight: 800;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 150ms ease, transform 150ms ease;
+        z-index: 20;
+        white-space: nowrap;
+      }
+      #toast.show {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+
+      /* Dash gauge: a wax strip set into a small walnut offcut */
+      #play-footer {
+        position: fixed;
+        bottom: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 12px 24px 15px;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--cream);
+        text-shadow: 0 1px 2px rgba(20, 9, 3, 0.85);
+        white-space: nowrap;
+        z-index: 10;
+        pointer-events: none;
+        transition: opacity 150ms ease;
+      }
+      #play-footer.hidden { opacity: 0; }
+      .dash-meter { display: inline-flex; align-items: center; gap: 9px; }
+      .dash-groove {
+        width: 74px;
+        height: 11px;
+        padding: 2px;
+        background: #1b0f08;
+        box-shadow: inset 0 1px 2px #000, 0 1px 0 rgba(255, 226, 180, 0.25);
+      }
+      #dash-fill {
+        display: block;
+        width: 100%;
+        height: 100%;
+        background: #ffbe2e;
+      }
+      .hint-touch { display: none; }
+
+      /* Title */
+      #start-shell {
+        position: fixed;
+        inset: 0;
+        z-index: 9;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 18px 20px;
+      }
+      #start-shell.hidden { display: none; }
+      .title-header { max-width: calc(100vw - 110px); }
+      .hero-title {
+        font-size: clamp(2.05rem, 4.4vw, 3.5rem);
+        font-weight: 900;
+        letter-spacing: -0.045em;
+        line-height: 1.04;
+        color: #ffc53d;
+        text-shadow:
+          -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink), 2px 2px 0 var(--ink),
+          0 5px 0 #6d3c0a, 0 7px 0 var(--ink), 0 14px 20px rgba(0, 0, 0, 0.5);
+      }
+      .hero-sub {
+        display: inline-block;
+        margin-top: 16px;
+        padding: 10px 18px;
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--ink);
+      }
+      .hero-sub::before { transform: rotate(-0.6deg); }
+      #seed-badge {
+        margin-top: 10px;
+        font-size: 12px;
+        font-weight: 700;
+        color: #d9c7ab;
+        text-shadow: 0 1px 2px #000;
+      }
+
+      .stage-shelf {
+        width: min(860px, 100%);
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        pointer-events: auto;
+      }
+      .stage-grid {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 7px;
+      }
+      .stage-plank {
+        min-height: 88px;
+        padding: 11px 14px 15px;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-start;
+        text-align: left;
+        white-space: normal;
+        gap: 3px;
+      }
+      .stage-plank[aria-selected='true'] { transform: translateY(-7px); }
+      .stage-top {
+        display: flex;
+        justify-content: space-between;
+        gap: 4px;
+        font-size: 11.5px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+      .stage-name { font-size: 15px; font-weight: 900; }
+      .stage-sub { font-size: 11.5px; font-weight: 600; line-height: 1.3; letter-spacing: -0.03em; }
+      #btn-start { min-width: 264px; min-height: 62px; padding: 0 34px 5px; font-size: 19px; font-weight: 900; }
+
+      /* Pause: compact wax-paper sheet */
+      #pause-overlay,
+      #result-overlay {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 14px;
+        background: radial-gradient(ellipse at center, rgba(16, 9, 4, 0.22), rgba(12, 7, 3, 0.7));
+      }
+      #pause-overlay { z-index: 35; }
+      #result-overlay { z-index: 30; }
+      #pause-overlay.hidden,
+      #result-overlay.hidden { display: none; }
+      .pause-sheet {
+        width: min(320px, 100%);
+        padding: 66px 32px 34px;
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        color: var(--ink);
+      }
+      .pause-sheet::before,
+      .deli-ticket::before {
+        background: url('/ui/paper-ticket.webp') no-repeat center / 100% 100%;
+        filter: var(--lift-deep);
+      }
+      #pause-title {
+        margin-bottom: 4px;
+        text-align: center;
+        font-size: 22px;
+        font-weight: 900;
+        letter-spacing: -0.03em;
+      }
+      .pause-toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .pause-toggles .slab { padding: 0 6px; min-height: 46px; font-size: 13.5px; }
+
+      /* Result: the deli ticket lies on the cutting board */
+      .result-table {
+        width: min(620px, 100%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+      }
+      .deli-ticket {
+        width: 100%;
+        padding: 54px 44px 36px;
+        color: var(--ink);
+      }
+      .deli-ticket::before { transform: rotate(-0.8deg); }
+      #result-badge {
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--ink-soft);
+        font-variant-numeric: tabular-nums;
+      }
+      .ticket-body {
+        display: grid;
+        grid-template-columns: 172px minmax(0, 1fr);
+        gap: 26px;
+        align-items: center;
+        margin-top: 10px;
+      }
+      #cut-preview { width: 100%; height: auto; display: block; }
+      #result-title { font-size: 27px; font-weight: 900; letter-spacing: -0.04em; line-height: 1.15; }
+      .ticket-weight {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        margin: 6px 0 8px;
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--ink-soft);
+      }
+      #result-pct {
+        font-size: 68px;
+        font-weight: 900;
+        letter-spacing: -0.06em;
+        line-height: 1;
+        color: var(--rind);
+        font-variant-numeric: tabular-nums;
+      }
+      #result-summary { font-size: 14px; font-weight: 600; line-height: 1.45; }
+      .ticket-stats {
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 2px dashed rgba(42, 26, 16, 0.4);
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .ticket-stats div { display: flex; align-items: baseline; gap: 8px; }
+      .ticket-stats dt { font-size: 12.5px; font-weight: 600; color: var(--ink-soft); }
+      .ticket-stats dd { font-size: 16px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+      .deli-stamp {
+        position: absolute;
+        top: 52px;
+        right: 36px;
+        padding: 7px 14px 6px;
+        border: 4px double currentColor;
+        font-size: 21px;
+        font-weight: 900;
+        letter-spacing: 0.02em;
+        line-height: 1;
+        white-space: nowrap;
+        transform: rotate(9deg);
+        -webkit-mask: url('/ui/stamp-mask.webp') center / 100% 100%;
+        mask: url('/ui/stamp-mask.webp') center / 100% 100%;
+        pointer-events: none;
+      }
+      .deli-stamp.escaped { color: var(--stamp-gold); }
+      .deli-stamp.melted { color: var(--stamp-red); }
+
+      .result-actions {
+        width: 100%;
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 7px;
+      }
+      .result-actions .slab { flex: 1 1 auto; min-width: 0; padding: 0 12px 4px; min-height: 54px; }
+      .result-actions .cheddar { flex-grow: 1.8; font-size: 17px; font-weight: 900; }
+      #share-feedback {
+        min-height: 20px;
+        font-size: 13px;
+        font-weight: 700;
+        text-align: center;
+        text-shadow: 0 1px 3px #000;
+      }
+
+      @media (pointer: coarse), (max-width: 640px) {
+        .hint-key { display: none; }
+        .hint-touch { display: inline; }
+      }
+
+      @media (max-width: 640px) {
+        #hud { top: 10px; left: 10px; right: 10px; }
+        .hud-slip { width: 212px; padding: 12px 15px 11px; }
+        #hp-pct { font-size: 25px; }
+        #btn-pause { width: 51px; height: 50px; }
+        #toast { top: 122px; font-size: 13px; padding: 10px 16px; }
+
+        #start-shell { padding: 14px 12px 12px; }
+        .title-header { max-width: calc(100vw - 84px); }
+        .hero-sub { margin-top: 13px; padding: 8px 13px; font-size: 12.5px; }
+        .stage-grid { gap: 4px; }
+        .stage-plank { min-height: 78px; padding: 10px 4px 14px; align-items: center; text-align: center; }
+        .stage-top { flex-direction: column; align-items: center; gap: 0; font-size: 11px; }
+        .stage-top .stage-goal { display: none; }
+        .stage-name { font-size: 13px; line-height: 1.2; }
+        .stage-sub { display: none; }
+        #btn-start { width: 100%; min-width: 0; }
+
+        .result-table { gap: 10px; }
+        .deli-ticket { padding: 42px 26px 26px; }
+        .ticket-body { grid-template-columns: 104px minmax(0, 1fr); gap: 14px; margin-top: 34px; }
+        #result-badge { font-size: 12px; }
+        #result-title { font-size: 20px; }
+        #result-pct { font-size: 50px; }
+        .ticket-weight { font-size: 12.5px; gap: 6px; margin: 4px 0 5px; }
+        #result-summary { font-size: 12.5px; }
+        .deli-stamp { top: 44px; right: 22px; font-size: 17px; padding: 6px 10px 5px; }
+        .ticket-stats { margin-top: 12px; padding-top: 10px; gap: 4px; }
+        .ticket-stats div { flex-direction: column; gap: 1px; }
+        .ticket-stats dt { font-size: 11.5px; }
+        .ticket-stats dd { font-size: 14px; }
+        .result-actions { gap: 4px; }
+        .result-actions .slab { padding: 0 7px 4px; min-height: 50px; font-size: 13px; }
+        .result-actions .cheddar { font-size: 14px; }
+      }
+
+      @media (max-height: 520px) {
+        .deli-ticket { padding-top: 34px; padding-bottom: 20px; }
+        .ticket-body { grid-template-columns: 116px minmax(0, 1fr); margin-top: 2px; }
+        #result-pct { font-size: 42px; }
+        #result-title { font-size: 20px; }
+        .ticket-stats { margin-top: 6px; padding-top: 6px; }
+        .result-table { gap: 6px; }
+        .hero-sub, .stage-sub, #seed-badge { display: none; }
+        .stage-plank { min-height: 62px; }
+        .pause-sheet { padding-top: 46px; padding-bottom: 20px; gap: 4px; }
+        .pause-sheet .slab { min-height: 42px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="hud" class="is-ready">
+      <div class="hud-slip material">
+        <div class="hud-row">
+          <span id="hp-pct">100%</span>
+          <span id="dist-label">0.00 / 3.00m</span>
+        </div>
+        <div class="course-ruler"><div id="progress-fill"></div></div>
+        <div class="hud-row">
+          <span id="phase-label">STAGE 01</span>
+          <span id="min-survival-label">하한 15%</span>
+        </div>
+      </div>
+      <button class="material" id="btn-pause" type="button" aria-label="일시정지"></button>
+    </div>
+
+    <div id="toast" class="material paper" role="status" aria-live="polite"></div>
+
+    <div id="play-footer" class="material walnut hidden">
+      <span class="hint-key">← → 이동</span>
+      <span class="hint-touch">끌어서 이동</span>
+      <span class="dash-meter">
+        <span class="hint-key">Space 대시</span>
+        <span class="hint-touch">두 번 톡 대시</span>
+        <span class="dash-groove"><span id="dash-fill"></span></span>
+      </span>
+    </div>
+
+    <section id="start-shell" aria-label="게임 시작 및 스테이지 선택">
+      <header class="title-header">
+        <h1 class="hero-title">도마 탈출 치즈</h1>
+        <p class="hero-sub material paper">칼이 스치면 그 각도 그대로 썰립니다</p>
+        <p id="seed-badge"></p>
+      </header>
+      <div class="stage-shelf">
+        <div class="stage-grid" id="stage-grid" role="tablist" aria-label="도마 스테이지 목록"></div>
+        <button class="slab material cheddar" id="btn-start" type="button">
+          <span id="btn-start-label">조식 도마 시작</span>
+        </button>
+      </div>
+    </section>
+
+    <div id="pause-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="pause-sheet material">
+        <h2 id="pause-title">잠시 멈춤</h2>
+        <button class="slab material cheddar" id="btn-resume" type="button">계속 달리기</button>
+        <button class="slab material walnut" id="btn-retry-pause" type="button">다시 달리기</button>
+        <button class="slab material walnut" id="btn-stages-pause" type="button">스테이지 고르기</button>
+        <div class="pause-toggles">
+          <button class="slab material walnut" id="btn-mute" type="button" aria-pressed="false">소리 켜짐</button>
+          <button class="slab material walnut" id="btn-motion" type="button" aria-pressed="false">흔들림 켜짐</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="result-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
+      <div class="result-table">
+        <article class="deli-ticket material">
+          <p id="result-badge"></p>
+          <div class="ticket-body">
+            <canvas id="cut-preview" width="344" height="344" aria-label="살아남은 치즈 단면"></canvas>
+            <div>
+              <h2 id="result-title"></h2>
+              <p class="ticket-weight"><span id="result-pct"></span>남은 치즈</p>
+              <p id="result-summary"></p>
+            </div>
+          </div>
+          <dl class="ticket-stats">
+            <div><dt>달린 거리</dt><dd id="stat-distance"></dd></div>
+            <div><dt>썰린 횟수</dt><dd id="stat-slices"></dd></div>
+            <div><dt>아슬아슬 회피</dt><dd id="stat-dodges"></dd></div>
+          </dl>
+          <span class="deli-stamp" id="result-stamp"></span>
+        </article>
+        <div class="result-actions">
+          <button class="slab material cheddar" id="btn-next-stage" type="button" style="display: none">다음 단계</button>
+          <button class="slab material cheddar" id="btn-retry-modal" type="button">다시 달리기</button>
+          <button class="slab material walnut" id="btn-stages-modal" type="button">스테이지</button>
+          <button class="slab material walnut" id="btn-share" type="button">공유</button>
+          <button class="slab material walnut" id="btn-download-png" type="button">저장</button>
+        </div>
+        <div id="share-feedback" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

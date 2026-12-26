@@ -1,0 +1,97 @@
+{
+  "id": "unreal5",
+  "name": "Unreal Engine 5.5–5.9+ (AAA / Photorealistic Native PC & Console)",
+  "category": "native",
+  "engine": "Unreal Engine 5.5–5.9+",
+  "renderer": "Nanite + Lumen (DX12, Vulkan, Metal)",
+  "language": "C++ / Blueprints",
+  "recommendedPhysics": "Chaos Physics",
+  "recommendedNarrative": "Yarn Spinner / Gameplay Tags + OpenGame Quest DAG JSON",
+  "recommendedAudio": "MetaSounds",
+  "recommendedQa": "Unreal Automation System + Gauntlet + UnrealEditor-Cmd",
+  "recommendedUseCases": [
+    "포토리얼리스틱 그래픽·대규모 오픈월드(World Partition)·AAA/AA PC 및 콘솔 게임",
+    "Nanite/Lumen/MetaSounds 기반 시네마틱 액션·RPG"
+  ],
+  "strengths": [
+    "Nanite 가상화 지오메트리, Lumen 동적 전역조명, World Partition 대규모 스트리밍 최강",
+    "PSO Precaching 및 Gauntlet 대규모 자동 QA 오케스트레이션 내장",
+    "게임 총매출 $1M 이하 0% 로열티(초과분 5%, 5.9 EULA 수정 소스 포크 배포 허용)"
+  ],
+  "caveats": [
+    "왼손 Z-up(+Z Up, +X Forward, 1 unit = 1 cm) 좌표계 -> glTF(RH +Y Up, 1m) 변환 시 100배 스케일 및 축 회전 엄격 검증 필수",
+    "UE 5.9(2026-12) 실험적 WASM+WebGPU 타깃은 용량(50~568MB)·모바일 발열 제약으로 일반 웹 배포용이 아닌 데모 단계",
+    "바이너리 .uasset 구조와 무거운 C++ 빌드로 AI 코딩 에이전트 단독 고속 반복 비용이 큼"
+  ],
+  "coordinates": {
+    "handedness": "left",
+    "upAxis": "+Z",
+    "forwardAxis": "+X",
+    "winding": "CW",
+    "unitName": "centimeter",
+    "unitMeters": 0.01,
+    "pivotRule": "bottom_center (0, 0, minZ=0)",
+    "importConversionNote": "OpenGame 표준 IR(미터, RH +Y Up)을 Unreal(cm, LH +Z Up, +X Forward)로 변환 시 ×100 스케일 및 축 매핑을 임포트 파이프라인(Interchange/glTF)에서 1회 고정."
+  },
+  "assetBudget": {
+    "maxAssetMb": 50.0,
+    "maxInitialDownloadMb": 250.0,
+    "maxCharacterTris": 120000,
+    "maxPropTris": 50000,
+    "maxDrawCallsPerAsset": 8,
+    "maxSceneDrawCalls": 2000,
+    "maxTexturePx": 4096,
+    "maxSkinningBonesPerVertex": 8,
+    "requireLod": true,
+    "lodPolicy": "정적 메시는 Nanite 또는 4단 LOD, 스켈레탈 메시는 4단 LOD 필수",
+    "allowedFormats": [".fbx", ".glb", ".gltf", ".png", ".exr", ".wav"],
+    "compression": "Oodle Texture (BC7/ASTC) + Virtual Texturing"
+  },
+  "performanceBudget": {
+    "targetFps": 60,
+    "fixedTimestepHz": 60,
+    "maxSubsteps": 6,
+    "maxRamMb": 6144,
+    "maxUploadMbPerFrame": 64.0,
+    "maxShaderMsPerFrame": 4.0,
+    "maxNewPipelinesPerFrame": 8,
+    "recommendedChunkMeters": 256,
+    "maxChunkMeters": 1024,
+    "maxWorldSlopeDeg": 45.0
+  },
+  "licensePolicy": {
+    "blockedGenerators": [
+      {
+        "id": "hunyuan3d",
+        "aliases": ["hunyuan3d", "hunyuan-3d", "hunyuan3d-2", "hunyuan3d-2.0", "hunyuan3d-2.1", "hunyuan3d-2.5", "hunyuan3d-3.0", "tencent-hunyuan"],
+        "severity": "CRITICAL",
+        "reason": "Tencent Hunyuan Community License는 대한민국(KR), EU, UK 지역 사용을 명시적으로 제외함."
+      },
+      {
+        "id": "triposg-flashvdm",
+        "aliases": ["triposg-flashvdm", "flashvdm"],
+        "severity": "CRITICAL",
+        "reason": "TripoSG 내부 FlashVDM 파생 코드는 Tencent 지역 제한 라이선스 혼재 위험이 있음."
+      }
+    ],
+    "restrictedGenerators": [
+      {
+        "id": "cube3d",
+        "aliases": ["cube3d", "cube-3d", "roblox-cube", "cubepart"],
+        "severity": "CRITICAL",
+        "blockCommercial": true,
+        "reason": "Roblox Cube 3D 가중치는 CUBE3D Research-Only RAIL-MS License(학술/연구 전용)."
+      }
+    ],
+    "recommendedGenerators": ["trellis2", "procedural-manifold", "procedural-bpy", "tripo-api", "meshy-api"]
+  },
+  "requiredSafetyGuards": [
+    "kill_plane",
+    "unstuck_rescue",
+    "boundary_wall",
+    "fixed_timestep",
+    "save_atomicity",
+    "input_debounce",
+    "pso_prewarm"
+  ]
+}

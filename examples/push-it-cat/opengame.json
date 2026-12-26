@@ -1,0 +1,58 @@
+{
+  "schemaVersion": "1.0.0",
+  "title": "Push It, Cat!",
+  "genre": "viral-toy",
+  "dimension": "3d",
+  "distribution": "web",
+  "profile": "threejs-webgl",
+  "profilePath": "profiles/threejs-webgl.json",
+  "modeling": "procedural",
+  "modelingBackend": "procedural",
+  "audio": "procedural-audio",
+  "video": "in-engine-cinematic",
+  "funMode": "viral-mechanic",
+  "worldSource": "fictional-handcrafted",
+  "multiview": false,
+  "commercial": true,
+  "targetRegions": [
+    "KR",
+    "GLOBAL"
+  ],
+  "safetyGuards": {
+    "kill_plane": true,
+    "unstuck_rescue": true,
+    "boundary_wall": true,
+    "fixed_timestep": true,
+    "save_atomicity": true,
+    "input_debounce": true,
+    "ios_vram_guard": true,
+    "webaudio_resume_on_gesture": true,
+    "zero_gc_hot_loop": true
+  },
+  "optimizationStage": {
+    "enabled": true,
+    "chunkSizeMeters": 64,
+    "preloadAheadSeconds": 1.6,
+    "preloadAheadMaxMeters": 36,
+    "maxShaderMsPerFrame": 2.5,
+    "maxNewPipelinesPerFrame": 2,
+    "maxConcurrentPipelineQueue": 12,
+    "maxUploadMbPerFrame": 2.0,
+    "releaseCpuBuffersAfterUpload": true,
+    "atomicChunkSwap": true,
+    "crowdInstancing": true,
+    "expectedNpcCount": 24,
+    "crowdPromoteRadiusM": 28,
+    "crowdDemoteRadiusM": 31,
+    "propLodNearHysteresisM": [
+      14,
+      20
+    ],
+    "propLodFarHysteresisM": [
+      85,
+      135
+    ],
+    "zeroAllocRegressionGate": true,
+    "headlessQaHarness": "starter/qa/playwright-smoke.mjs"
+  }
+}

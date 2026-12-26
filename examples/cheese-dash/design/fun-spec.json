@@ -1,0 +1,84 @@
+{
+  "schemaVersion": "1.0.0",
+  "funMode": "viral-mechanic",
+  "ideaFormula": "당신은 도마 위 통치즈 블록이며, 좌우 이동과 짧은 대시만으로 셰프의 식칼을 피해 5단계 도마 코스를 탈출한다. 칼에 스치면 체력바 대신 치즈 자체가 그 각도 그대로 실제로 썰려 나가고, 생존 하한 미만이면 치즈 퐁듀가 된다.",
+  "silent10sHook": "무음 3초만 봐도 나무 도마 위 통치즈가 바닥 타이밍 레일을 따라 내리치는 식칼을 피해 미끄러지고, 스치면 조각이 실제로 잘려 날아가며 도마에 칼자국이 남는 규칙이 즉시 이해된다.",
+  "coreInputs": [
+    "move_left_right_or_drag",
+    "quick_dash_space_or_tap"
+  ],
+  "tactilePrimitive": "2d_polygon_slice",
+  "diegeticLossVisual": "치즈 폴리곤이 식칼 반평면 그대로 실시간 절단되어 3D 메시가 작아지고, 도마 표면에 칼자국이 누적되며 잘린 조각이 포물선으로 날아간다.",
+  "nearMissMetric": "목표까지 남은 cm (예: '단 18cm 앞에서 치즈 퐁듀!') + 남은 치즈 면적 % + 아슬아슬 회피 횟수",
+  "failureComedyHook": "가짜 페인트 칼질에 속아 스스로 칼날 아래로 대시해 마지막 한 조각까지 썰려 퐁듀가 되는 순간이 짧은 클립 코미디가 된다.",
+  "escalationBeats": [
+    {
+      "atSec": 7,
+      "change": "속도 가속 및 사선·예측 칼질 투입"
+    },
+    {
+      "atSec": 15,
+      "change": "스테이지 고유 패턴(더블 핀셋·X자 교차·횡베기·페인트) 본격 전개"
+    },
+    {
+      "atSec": 24,
+      "change": "파이널 셰프 프렌지 — 최단 예고 타이밍과 연속 콤보 러시"
+    }
+  ],
+  "stageLadder": [
+    {
+      "stage": 1,
+      "name": "조식 도마",
+      "difficulty": "Lv.1",
+      "newMechanic": "수직 찹 + 가벼운 사선 칼질 (3.0m, 생존 하한 15%)"
+    },
+    {
+      "stage": 2,
+      "name": "런치 러시",
+      "difficulty": "Lv.2",
+      "newMechanic": "이동 방향 예측 조준 + 양쪽 협공 더블 핀셋 (4.0m, 생존 하한 15%)"
+    },
+    {
+      "stage": 3,
+      "name": "다이닝 크로스",
+      "difficulty": "Lv.3",
+      "newMechanic": "X자 교차 사선 칼질 + 3연타 스태거드 리듬 콤보 (5.0m, 생존 하한 15%)"
+    },
+    {
+      "stage": 4,
+      "name": "미슐랭 오마카세",
+      "difficulty": "Lv.4",
+      "newMechanic": "횡이동 슬라이드 베기 + 1.06m 좁은 안전폭 핀셋 (6.0m, 생존 하한 18%)"
+    },
+    {
+      "stage": 5,
+      "name": "지옥도마",
+      "difficulty": "Lv.5",
+      "newMechanic": "미끼 페인트 교차타 + 4연타 블리츠 + 20% 생존 하한 (7.5m)"
+    }
+  ],
+  "uiDesignDiscipline": {
+    "noEmojiIcons": true,
+    "noGradientButtons": true,
+    "neutralChrome": true,
+    "canvasVisibleOnStart": true,
+    "diegeticCuesFirst": true
+  },
+  "shareArtifact": {
+    "instantRetrySec": 0.25,
+    "resultLineTemplate": "[도마 탈출 치즈 · STAGE {{STAGE}}] {{TITLE}} — 치즈 {{SCORE}}% 생존! 같은 도마 도전하기: {{CHALLENGE_URL}}",
+    "shareCardPng": true,
+    "challengeUrl": true,
+    "inAppBrowserSwipeGuard": true
+  },
+  "seedAndGhost": {
+    "dailySeedUtc": true,
+    "keyedDeterministicRng": true,
+    "urlGhostReplay": true
+  },
+  "socialLoop": {
+    "phase1": "solo_5stage_daily_seed_share_card",
+    "phase2": "async_url_ghost_challenge",
+    "phase3": "1v1_durable_object_with_ai_backfill_5s_12s"
+  }
+}

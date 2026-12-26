@@ -1,0 +1,71 @@
+{
+  "schemaVersion": "1.0.0",
+  "compatibleWith": "openmodeling-batch-v1",
+  "commercial": true,
+  "targetRegions": ["KR", "GLOBAL"],
+  "defaults": {
+    "format": ".glb",
+    "compression": "meshopt+ktx2",
+    "pivot": "bottom_center",
+    "coordinateSystem": "gltf_rh_yup_meter"
+  },
+  "assets": [
+    {
+      "id": "hero_player_01",
+      "name": "Player Protagonist",
+      "category": "character",
+      "pipeline": "ai_3d_postprocessed",
+      "generator": "trellis2",
+      "license": "MIT",
+      "prompt": "Stylized modern courier protagonist in wide A-pose, clean silhouette, game-ready PBR",
+      "format": ".glb",
+      "fileSizeMb": 1.8,
+      "triangles": 14500,
+      "drawCalls": 1,
+      "texturePx": 1024,
+      "bonesPerVertex": 4,
+      "hasLod": true,
+      "lodLevels": [14500, 8200, 3500],
+      "fallbackProcedural": "capsule_hero_proxy",
+      "outputPath": "assets/characters/hero_player_01.glb"
+    },
+    {
+      "id": "env_fountain_01",
+      "name": "Hub Plaza Stone Fountain",
+      "category": "prop",
+      "pipeline": "procedural_manifold",
+      "generator": "procedural-manifold",
+      "license": "MIT",
+      "prompt": "Parametric octagonal plaza fountain with watertight collision proxy",
+      "format": ".glb",
+      "fileSizeMb": 0.45,
+      "triangles": 1800,
+      "drawCalls": 1,
+      "texturePx": 1024,
+      "bonesPerVertex": 0,
+      "hasLod": true,
+      "lodLevels": [1800, 640],
+      "fallbackProcedural": "cylinder_fountain_proxy",
+      "outputPath": "assets/props/env_fountain_01.glb"
+    },
+    {
+      "id": "env_stall_01",
+      "name": "East Market Stall",
+      "category": "prop",
+      "pipeline": "procedural_bpy",
+      "generator": "procedural-bpy",
+      "license": "MIT",
+      "prompt": "Modular wooden street stall with canvas awning, 2.4m headroom clearance",
+      "format": ".glb",
+      "fileSizeMb": 0.38,
+      "triangles": 1400,
+      "drawCalls": 1,
+      "texturePx": 512,
+      "bonesPerVertex": 0,
+      "hasLod": true,
+      "lodLevels": [1400, 480],
+      "fallbackProcedural": "box_stall_proxy",
+      "outputPath": "assets/props/env_stall_01.glb"
+    }
+  ]
+}

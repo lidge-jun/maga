@@ -1,0 +1,100 @@
+{
+  "id": "threejs-webgpu",
+  "name": "Three.js WebGPU + TSL (WebGL2 Auto-Fallback)",
+  "category": "web",
+  "engine": "Three.js r180+ (three/webgpu + TSL)",
+  "renderer": "WebGPURenderer (TSL -> WGSL / GLSL fallback)",
+  "language": "TypeScript + Rust/WASM (optional sim)",
+  "recommendedPhysics": "Rapier3D WASM (@dimforge/rapier3d-compat) or three-mesh-bvh",
+  "recommendedNarrative": "Ink (inkjs) + OpenGame Quest DAG JSON",
+  "recommendedAudio": "Web Audio API (latencyHint: 'interactive', pre-decoded AudioBuffer)",
+  "recommendedQa": "Deterministic headless core (fast-check) + Playwright CDP WebGPU harness",
+  "recommendedUseCases": [
+    "3D 오픈월드/액션 웹게임 (URL 즉시 실행)",
+    "컴퓨트 셰이더 기반 대량 인스턴싱/파티클/포스트프로세싱",
+    "AI 코딩 에이전트 중심 고속 반복 및 크로스플랫폼(Electron 패키징 포함)"
+  ],
+  "strengths": [
+    "TSL 노드 머티리얼 단일 코드베이스로 WGSL(WebGPU)과 GLSL(WebGL2) 자동 트랜스파일",
+    "빈 번들 151KB(Brotli 122KB) 수준의 압도적 초기 로딩 속도",
+    "koreauni-gta 실전 검증: 3.5ms 셰이더 분할, 4MB/프레임 업로드, Arrival 원자적 청크 스왑"
+  ],
+  "caveats": [
+    "Three.js WebGPURenderer는 공식 experimental 상태이며 개별 메시가 많으면 WebGL보다 CPU가 1.5~2.4배 느릴 수 있음 (InstancedMesh/BatchedMesh 필수)",
+    "iPhone Safari 첫 프레임 셰이더 컴파일(6~13초+) 및 WebGL2 폴백 경로 오브젝트 소실 여부 별도 QA 필수",
+    "로컬 http:// 테스트 시 iOS Safari JIT 비활성화로 Rapier가 75~87배 느려지므로 반드시 https://에서 실기기 측정"
+  ],
+  "coordinates": {
+    "handedness": "right",
+    "upAxis": "+Y",
+    "forwardAxis": "-Z",
+    "winding": "CCW",
+    "unitName": "meter",
+    "unitMeters": 1.0,
+    "pivotRule": "bottom_center (0, minY=0, 0)",
+    "importConversionNote": "glTF 2.0(+Z forward)과 Three.js(-Z forward) 차이는 인제스트/패킹 단계에서 지오메트리·본·콜라이더를 1회 Y축 180도 정규화. 음수 스케일(det < 0) 절대 금지."
+  },
+  "assetBudget": {
+    "maxAssetMb": 4.0,
+    "maxInitialDownloadMb": 15.0,
+    "maxCharacterTris": 25000,
+    "maxPropTris": 3000,
+    "maxDrawCallsPerAsset": 2,
+    "maxSceneDrawCalls": 200,
+    "maxTexturePx": 2048,
+    "maxSkinningBonesPerVertex": 4,
+    "requireLod": true,
+    "lodPolicy": "최소 2~3단 LOD (예: 캐릭터 20k/12k/4.5k, 거리 히스테리시스 적용)",
+    "allowedFormats": [".glb", ".gltf", ".ktx2", ".webp", ".ogg", ".mp3", ".wasm"],
+    "compression": "EXT_meshopt_compression (POSITION/삼각형 순서 불변) + KTX2 (UASTC 노멀 / ETC1S 알베도) + 사전 gzip/Brotli"
+  },
+  "performanceBudget": {
+    "targetFps": 60,
+    "fixedTimestepHz": 60,
+    "maxSubsteps": 5,
+    "maxRamMb": 1024,
+    "maxUploadMbPerFrame": 4.0,
+    "maxShaderMsPerFrame": 3.5,
+    "maxNewPipelinesPerFrame": 2,
+    "recommendedChunkMeters": 128,
+    "maxChunkMeters": 256,
+    "maxWorldSlopeDeg": 35.0
+  },
+  "licensePolicy": {
+    "blockedGenerators": [
+      {
+        "id": "hunyuan3d",
+        "aliases": ["hunyuan3d", "hunyuan-3d", "hunyuan3d-2", "hunyuan3d-2.0", "hunyuan3d-2.1", "hunyuan3d-2.5", "hunyuan3d-3.0", "tencent-hunyuan"],
+        "severity": "CRITICAL",
+        "reason": "Tencent Hunyuan Community License는 대한민국(KR), EU, UK 지역 사용을 명시적으로 제외함. 상업/글로벌 파이프라인 차단."
+      },
+      {
+        "id": "triposg-flashvdm",
+        "aliases": ["triposg-flashvdm", "flashvdm"],
+        "severity": "CRITICAL",
+        "reason": "TripoSG 내부 FlashVDM 파생 코드는 Tencent 지역 제한 라이선스 혼재 위험이 있어 감사/제거 전 사용 차단."
+      }
+    ],
+    "restrictedGenerators": [
+      {
+        "id": "cube3d",
+        "aliases": ["cube3d", "cube-3d", "roblox-cube", "cubepart"],
+        "severity": "CRITICAL",
+        "blockCommercial": true,
+        "reason": "Roblox Cube 3D 가중치는 CUBE3D Research-Only RAIL-MS License(학술/연구 전용). 상업 프로젝트 번들링 및 에셋 출하 금지."
+      }
+    ],
+    "recommendedGenerators": ["trellis2", "procedural-manifold", "procedural-bpy", "tripo-api", "meshy-api"]
+  },
+  "requiredSafetyGuards": [
+    "kill_plane",
+    "unstuck_rescue",
+    "boundary_wall",
+    "fixed_timestep",
+    "save_atomicity",
+    "input_debounce",
+    "webgl2_fallback_tested",
+    "pso_prewarm",
+    "zero_gc_hot_loop"
+  ]
+}

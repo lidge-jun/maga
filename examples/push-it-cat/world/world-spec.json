@@ -1,0 +1,253 @@
+{
+  "schemaVersion": "1.0.0",
+  "topology": "layered_diorama",
+  "coordinates": {
+    "handedness": "right",
+    "upAxis": "+Y",
+    "forwardAxis": "-Z",
+    "unitName": "meter",
+    "unitMeters": 1
+  },
+  "worldId": "push_it_cat_tabletop_diorama",
+  "bounds": {
+    "minX": -6.1,
+    "maxX": 6.1,
+    "minY": -3,
+    "maxY": 3.5,
+    "minZ": -6,
+    "maxZ": 0.9,
+    "marginMeters": 0.1
+  },
+  "playfield": {
+    "description": "Tabletop in a sunlit Seoul apartment, seen by a fixed orthographic camera",
+    "surfaceY": -0.92,
+    "leftX": -5.64,
+    "cliffEdgeX": 1.78,
+    "visibleEdgeX": 1.86,
+    "propStartProgress": 0.14,
+    "propCliffProgress": 1,
+    "propXFormula": "-0.35 + progress * 2.13"
+  },
+  "depthLayers": [
+    {
+      "id": "apartment_room",
+      "z": -6
+    },
+    {
+      "id": "room_dim",
+      "z": -4.2
+    },
+    {
+      "id": "owner",
+      "z": -3.5
+    },
+    {
+      "id": "kitchen_counter_front",
+      "z": -3.2
+    },
+    {
+      "id": "owner_gaze",
+      "z": -2.2
+    },
+    {
+      "id": "sunbeam_dust",
+      "z": -1.2
+    },
+    {
+      "id": "tabletop",
+      "z": 0
+    },
+    {
+      "id": "fragile_prop",
+      "z": 0.4
+    },
+    {
+      "id": "cat",
+      "z": 0.5
+    },
+    {
+      "id": "shards_and_water",
+      "z": 0.8
+    }
+  ],
+  "streaming": {
+    "enabled": false,
+    "chunkSizeMeters": 12.2,
+    "preloadAheadMeters": 0,
+    "atomicSwap": false,
+    "uploadBudgetMbPerFrame": 0,
+    "shaderBudgetMsPerFrame": 2.5
+  },
+  "terrain": {
+    "gridStepMeters": 0,
+    "maxSlopeDeg": 0,
+    "killPlaneY": -25,
+    "rescuePosition": [
+      -1.45,
+      -0.92,
+      0.5
+    ]
+  },
+  "zones": [
+    {
+      "id": "zone_stage_01_breakfast_table",
+      "name": "아침 식탁",
+      "pacing": "calm",
+      "sightlineLandmark": "cliff_edge",
+      "center": [
+        -1.89,
+        -0.92,
+        0
+      ],
+      "radius": 3.75,
+      "stage": 1,
+      "surface": "oak",
+      "friction": 7.5,
+      "propQueue": [
+        "mug",
+        "wineglass",
+        "cactus"
+      ]
+    },
+    {
+      "id": "zone_stage_02_home_office_desk",
+      "name": "재택 책상",
+      "pacing": "build",
+      "sightlineLandmark": "cliff_edge",
+      "center": [
+        -1.89,
+        -0.92,
+        0
+      ],
+      "radius": 3.75,
+      "stage": 2,
+      "surface": "oak",
+      "friction": 6.2,
+      "propQueue": [
+        "mug",
+        "cactus",
+        "wineglass",
+        "vase"
+      ]
+    },
+    {
+      "id": "zone_stage_03_living_room_cabinet",
+      "name": "거실 진열장",
+      "pacing": "build",
+      "sightlineLandmark": "cliff_edge",
+      "center": [
+        -1.89,
+        -0.92,
+        0
+      ],
+      "radius": 3.75,
+      "stage": 3,
+      "surface": "dark-oak",
+      "friction": 5,
+      "propQueue": [
+        "wineglass",
+        "cactus",
+        "vase",
+        "wineglass",
+        "vase"
+      ]
+    },
+    {
+      "id": "zone_stage_04_marble_wine_bar",
+      "name": "대리석 와인바",
+      "pacing": "peak",
+      "sightlineLandmark": "cliff_edge",
+      "center": [
+        -1.89,
+        -0.92,
+        0
+      ],
+      "radius": 3.75,
+      "stage": 4,
+      "surface": "marble",
+      "friction": 2.45,
+      "propQueue": [
+        "wineglass",
+        "vase",
+        "wineglass",
+        "fishbowl",
+        "vase"
+      ]
+    },
+    {
+      "id": "zone_stage_05_collector_shelf",
+      "name": "한정판 선반",
+      "pacing": "peak",
+      "sightlineLandmark": "cliff_edge",
+      "center": [
+        -1.89,
+        -0.92,
+        0
+      ],
+      "radius": 3.75,
+      "stage": 5,
+      "surface": "glass",
+      "friction": 1.85,
+      "propQueue": [
+        "wineglass",
+        "vase",
+        "fishbowl",
+        "figure",
+        "fishbowl",
+        "figure"
+      ]
+    }
+  ],
+  "zoneNote": "All five stages use the same tabletop position. Only the surface art, friction, owner timing and prop queue change.",
+  "spawns": [
+    {
+      "id": "cat_perch",
+      "kind": "player",
+      "zoneId": "zone_stage_01_breakfast_table",
+      "position": [
+        -1.45,
+        -0.92,
+        0.5
+      ],
+      "radius": 0.6,
+      "slopeDeg": 0
+    },
+    {
+      "id": "owner_behind_counter",
+      "kind": "npc",
+      "zoneId": "zone_stage_01_breakfast_table",
+      "position": [
+        1.15,
+        -0.92,
+        -3.5
+      ],
+      "radius": 0.6,
+      "slopeDeg": 0,
+      "portraitPosition": [
+        2.15,
+        -0.92,
+        -3.5
+      ]
+    }
+  ],
+  "props": [
+    {
+      "id": "active_fragile_prop",
+      "assetId": "prop-mug",
+      "position": [
+        -0.05,
+        -0.88,
+        0.4
+      ],
+      "radius": 0.5,
+      "slopeDeg": 0,
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "note": "Replaced by the next item in the stage's propQueue"
+    }
+  ],
+  "worldSource": "fictional-handcrafted"
+}

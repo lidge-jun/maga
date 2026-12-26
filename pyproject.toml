@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "opengame-orchestrator"
+version = "1.3.0"
+description = "Engine-neutral AI game production orchestrator, starter scaffolder, and deterministic pre-ship linter."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "NOTICE.md"]
+authors = [{ name = "Byungjun Kim (lidge-jun)" }]
+keywords = ["game-development", "ai-agents", "claude-code", "codex", "threejs", "phaser", "linter"]
+requires-python = ">=3.8"
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/lidge-jun/opengame"
+Repository = "https://github.com/lidge-jun/opengame"
+Issues = "https://github.com/lidge-jun/opengame/issues"
+Changelog = "https://github.com/lidge-jun/opengame/blob/main/CHANGELOG.md"
+
+[project.scripts]
+opengame = "opengame_cli.scripts.opengame:cli"
+
+# The repository root is installed as the package "opengame_cli", which keeps the same folder layout
+# (bin, scripts, profiles, ...) that scripts/opengame.py expects when it runs from a checkout.
+[tool.setuptools]
+packages = [
+  "opengame_cli",
+  "opengame_cli.adapters",
+  "opengame_cli.bin",
+  "opengame_cli.profiles",
+  "opengame_cli.references",
+  "opengame_cli.scripts",
+  "opengame_cli.templates",
+]
+package-dir = { "opengame_cli" = "." }
+include-package-data = false
+
+[tool.setuptools.package-data]
+"opengame_cli" = ["SKILL.md", "LICENSE"]
+"opengame_cli.adapters" = ["*.md"]
+"opengame_cli.bin" = ["opengame"]
+"opengame_cli.profiles" = ["*.json"]
+"opengame_cli.references" = ["*.md"]
+"opengame_cli.scripts" = ["*.mjs"]
+"opengame_cli.templates" = ["*.json", "*.md"]

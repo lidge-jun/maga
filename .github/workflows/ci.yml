@@ -1,0 +1,133 @@
+name: OpenGame CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  cli:
+    name: CLI and installer (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.9", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check scripts and versions
+        run: |
+          node --check scripts/cdp_probe.mjs
+          bash -n install.sh bin/opengame
+          python3 - <<'PY'
+          import json, re, subprocess
+          cli = subprocess.check_output(["./bin/opengame", "--version"], text=True).split()[1]
+          found = {"pyproject.toml": re.search(r'^version = "(.+)"$', open("pyproject.toml").read(), re.M).group(1)}
+          for client in ("claude", "codex", "cursor"):
+              path = f".{client}-plugin/plugin.json"
+              found[path] = json.load(open(path))["version"]
+          wrong = {path: version for path, version in found.items() if version != cli}
+          assert not wrong, f"CLI is {cli} but found {wrong}"
+          print("All versions are", cli)
+          PY
+
+      - name: Run self-test suite
+        run: ./bin/opengame test
+
+      - name: Installer help
+        run: |
+          ./install.sh --help
+          cat install.sh | bash -s -- --help
+
+      - name: Install, run without the checkout, uninstall
+        run: |
+          export HOME="$RUNNER_TEMP/home"
+          unset XDG_DATA_HOME XDG_CONFIG_HOME CLAUDE_CONFIG_DIR GEMINI_CLI_HOME
+          mkdir -p "$HOME"
+          cp -R "$GITHUB_WORKSPACE" "$RUNNER_TEMP/checkout"
+          "$RUNNER_TEMP/checkout/bin/opengame" setup --client codex --yes
+          rm -rf "$RUNNER_TEMP/checkout"
+          cd /tmp
+          test "$(readlink "$HOME/.local/bin/opengame")" = "$HOME/.local/share/opengame/bin/opengame"
+          "$HOME/.local/bin/opengame" --version
+          "$HOME/.local/bin/opengame" route --genre arcade --dimension 2d --target web-portal --json > /dev/null
+          "$HOME/.local/bin/opengame" doctor --client codex
+          "$HOME/.local/bin/opengame" uninstall --client codex --yes
+          test ! -e "$HOME/.agents/skills/opengame"
+          test ! -e "$HOME/.local/share/opengame"
+          test ! -L "$HOME/.local/bin/opengame"
+
+      - name: Leave files OpenGame did not create alone
+        run: |
+          export HOME="$RUNNER_TEMP/home-with-files"
+          unset XDG_DATA_HOME
+          mkdir -p "$HOME/.agents/skills/opengame" "$HOME/.local/bin"
+          echo mine > "$HOME/.agents/skills/opengame/notes.txt"
+          echo mine > "$HOME/.local/bin/opengame"
+          if ./bin/opengame setup --client codex --yes; then echo "setup should have refused"; exit 1; fi
+          if ./bin/opengame uninstall --client codex --yes; then echo "uninstall should have refused"; exit 1; fi
+          grep -qx mine "$HOME/.agents/skills/opengame/notes.txt"
+          grep -qx mine "$HOME/.local/bin/opengame"
+          test ! -e "$HOME/.local/share/opengame"
+
+      - name: Piped install from a git repository
+        run: |
+          export HOME="$RUNNER_TEMP/home-piped"
+          unset XDG_DATA_HOME
+          mkdir -p "$HOME"
+          export OPENGAME_REPO_URL="file://$GITHUB_WORKSPACE" OPENGAME_REF=HEAD
+          cd /tmp
+          bash -s -- --client codex < "$GITHUB_WORKSPACE/install.sh"
+          "$HOME/.local/bin/opengame" doctor --client codex > /dev/null
+
+      - name: Build the wheel and run it
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet "setuptools>=77" wheel
+          "$RUNNER_TEMP/venv/bin/pip" wheel --no-build-isolation --no-deps --wheel-dir "$RUNNER_TEMP/dist" .
+          "$RUNNER_TEMP/venv/bin/pip" install --no-deps "$RUNNER_TEMP"/dist/*.whl
+          cd /tmp
+          "$RUNNER_TEMP/venv/bin/opengame" --version
+          "$RUNNER_TEMP/venv/bin/opengame" init "$RUNNER_TEMP/wheel-game" --profile phaser4
+          "$RUNNER_TEMP/venv/bin/opengame" lint --project "$RUNNER_TEMP/wheel-game"
+
+  examples:
+    name: Example ${{ matrix.example }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [cheese-dash, push-it-cat]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Typecheck and build
+        working-directory: examples/${{ matrix.example }}/starter
+        run: |
+          npm ci
+          npm run build
+
+      - name: Lint for release
+        run: ./bin/opengame lint --project examples/${{ matrix.example }} --ship
+
+      # ubuntu-latest images include Google Chrome. Exit 3 (no browser found) also fails this step.
+      - name: Verify in a headless browser
+        run: |
+          google-chrome --version
+          ./bin/opengame verify --project examples/${{ matrix.example }} --json

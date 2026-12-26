@@ -1,0 +1,103 @@
+{
+  "id": "phaser4",
+  "name": "Phaser 4 (2D Web & Portal — Beam WebGL + Canvas2D)",
+  "category": "web",
+  "dimension": "2d",
+  "engine": "Phaser 4 (Beam WebGL + Canvas2D)",
+  "renderer": "Phaser Beam WebGL (Canvas2D fallback)",
+  "language": "TypeScript",
+  "recommendedPhysics": "Phaser Arcade Physics (AABB 초경량) or Matter.js (2D 강체)",
+  "recommendedNarrative": "Ink (inkjs) / Yarn + OpenGame Quest DAG JSON",
+  "recommendedAudio": "Phaser WebAudioSoundManager (Web Audio API, pointerdown unlock)",
+  "recommendedQa": "Deterministic headless core + Playwright + iOS Safari HTTPS 모바일 터치/메모리 테스트",
+  "recommendedUseCases": [
+    "Poki / CrazyGames / YouTube Playables / itch.io 2D 포털 배포작",
+    "픽셀아트·플랫포머·로그라이크·탑다운 액션·타일맵 아케이드 웹게임",
+    "초기 로딩 5MB 이하, iPhone 1초대 즉각 진입이 필수인 2D 바이럴 웹게임"
+  ],
+  "strengths": [
+    "SpriteGPULayer·TilemapGPULayer 단일 드로우콜 배치로 수천 개 스프라이트도 60fps 유지",
+    "물리(Arcade/Matter)·입력·타일맵·카메라·오디오·트윈이 기본 내장되어 2D 제작 속도 최상",
+    "MIT 라이선스, 브라우저 99%+ 호환, Three.js 3D 오버헤드 없이 초경량 번들 구성"
+  ],
+  "caveats": [
+    "기본 렌더러가 WebGL/Canvas2D 기반(WebGPU 미채택)이며, 3D 조명·깊이감이 필요하면 Three.js/Godot 권장",
+    "텍스처 아틀라스 패킹 없이 개별 PNG 수백 장 로드 시 드로우콜·iOS VRAM(<=300MB) 급증",
+    "고DPI 모바일에서 캔버스 해상도 무제한 확장 시 필레이트 병목 -> devicePixelRatio <= 2 제한 권장"
+  ],
+  "coordinates": {
+    "handedness": "2d-screen",
+    "upAxis": "-Y",
+    "forwardAxis": "+X",
+    "winding": "CW",
+    "unitName": "meter",
+    "unitMeters": 1.0,
+    "pixelsPerMeter": 64,
+    "pivotRule": "bottom_center (origin 0.5, 1.0) in 2D sprite space",
+    "importConversionNote": "Phaser 4 화면 좌표는 +X 우측, +Y 하단. 설계 IR은 미터 단위로 유지하고 런타임에서 PPU(64px/m)로 변환."
+  },
+  "assetBudget": {
+    "maxAssetMb": 2.0,
+    "maxInitialDownloadMb": 5.0,
+    "maxCharacterTris": 0,
+    "maxPropTris": 0,
+    "maxDrawCallsPerAsset": 1,
+    "maxSceneDrawCalls": 60,
+    "maxTexturePx": 2048,
+    "maxSpriteAtlasPx": 2048,
+    "maxSkinningBonesPerVertex": 0,
+    "requireLod": false,
+    "lodPolicy": "2D 텍스처 아틀라스 패킹(최대 2048x2048) + 픽셀아트 integer scale / 벡터 mipmap",
+    "allowedFormats": [".png", ".webp", ".ktx2", ".json", ".ogg", ".mp3", ".tmj"],
+    "compression": "TexturePacker/FreeTexPacker Atlas + WebP/PNG-8 + Brotli"
+  },
+  "performanceBudget": {
+    "targetFps": 60,
+    "fixedTimestepHz": 60,
+    "maxSubsteps": 4,
+    "maxRamMb": 256,
+    "maxUploadMbPerFrame": 2.0,
+    "maxShaderMsPerFrame": 2.0,
+    "maxNewPipelinesPerFrame": 2,
+    "recommendedChunkMeters": 64,
+    "maxChunkMeters": 128,
+    "maxWorldSlopeDeg": 45.0
+  },
+  "licensePolicy": {
+    "blockedGenerators": [
+      {
+        "id": "hunyuan3d",
+        "aliases": ["hunyuan3d", "hunyuan-3d", "hunyuan3d-2", "hunyuan3d-2.0", "hunyuan3d-2.1", "hunyuan3d-2.5", "hunyuan3d-3.0", "tencent-hunyuan"],
+        "severity": "CRITICAL",
+        "reason": "Tencent Hunyuan Community License는 대한민국(KR), EU, UK 지역 사용을 명시적으로 제외함."
+      },
+      {
+        "id": "triposg-flashvdm",
+        "aliases": ["triposg-flashvdm", "flashvdm"],
+        "severity": "CRITICAL",
+        "reason": "TripoSG 내부 FlashVDM 파생 코드는 Tencent 지역 제한 라이선스 혼재 위험이 있음."
+      }
+    ],
+    "restrictedGenerators": [
+      {
+        "id": "cube3d",
+        "aliases": ["cube3d", "cube-3d", "roblox-cube", "cubepart"],
+        "severity": "CRITICAL",
+        "blockCommercial": true,
+        "reason": "Roblox Cube 3D 가중치는 CUBE3D Research-Only RAIL-MS License(학술/연구 전용)."
+      }
+    ],
+    "recommendedGenerators": ["procedural-2d", "manual-sprite", "pixel-art-pipeline"]
+  },
+  "requiredSafetyGuards": [
+    "kill_plane",
+    "unstuck_rescue",
+    "boundary_wall",
+    "fixed_timestep",
+    "save_atomicity",
+    "input_debounce",
+    "ios_vram_guard",
+    "webaudio_resume_on_gesture",
+    "zero_gc_hot_loop"
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "schemaVersion": "1.0.0",
+  "startQuestId": "q_01_arrival",
+  "facts": {
+    "prologue_done": false,
+    "market_pass_acquired": false,
+    "guide_alive": true,
+    "citadel_unlocked": false
+  },
+  "npcs": [
+    {
+      "id": "npc_guide_01",
+      "name": "Station Guide",
+      "essential": false,
+      "fallbackProxy": "terminal_hub_kiosk",
+      "failForwardQuestId": "q_02b_self_route"
+    }
+  ],
+  "quests": [
+    {
+      "id": "q_01_arrival",
+      "title": "Arrival at Central Plaza",
+      "kind": "main",
+      "zoneId": "zone_hub_plaza",
+      "npcId": "npc_guide_01",
+      "stateBasedTracking": true,
+      "preconditions": [],
+      "nextQuests": ["q_02a_market_dispatch", "q_02b_self_route"],
+      "failForwardQuests": ["q_02b_self_route"],
+      "isTerminal": false,
+      "rewards": ["fact:prologue_done=true"]
+    },
+    {
+      "id": "q_02a_market_dispatch",
+      "title": "Market Permit Dispatch",
+      "kind": "main",
+      "zoneId": "zone_east_market",
+      "npcId": "npc_guide_01",
+      "stateBasedTracking": true,
+      "preconditions": ["q_01_arrival"],
+      "nextQuests": ["q_03_citadel_climax"],
+      "failForwardQuests": ["q_02b_self_route"],
+      "isTerminal": false,
+      "rewards": ["fact:market_pass_acquired=true"]
+    },
+    {
+      "id": "q_02b_self_route",
+      "title": "Alternate Backstreet Route",
+      "kind": "side",
+      "zoneId": "zone_east_market",
+      "npcId": null,
+      "stateBasedTracking": true,
+      "preconditions": ["q_01_arrival"],
+      "nextQuests": ["q_03_citadel_climax"],
+      "failForwardQuests": [],
+      "isTerminal": false,
+      "rewards": ["fact:market_pass_acquired=true"]
+    },
+    {
+      "id": "q_03_citadel_climax",
+      "title": "Citadel Gate Resolution",
+      "kind": "main",
+      "zoneId": "zone_north_citadel",
+      "npcId": null,
+      "stateBasedTracking": true,
+      "preconditions": ["q_02a_market_dispatch"],
+      "nextQuests": [],
+      "failForwardQuests": [],
+      "isTerminal": true,
+      "rewards": ["fact:citadel_unlocked=true"]
+    }
+  ]
+}

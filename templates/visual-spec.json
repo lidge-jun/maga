@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "1.0.0",
+  "status": "draft",
+  "directionDoc": "design/design-direction.md",
+  "coreVerb": "{{CORE_VERB}}",
+  "habitVersionRejected": "{{HABIT_VERSION_AND_DIFFERENCE}}",
+  "valueTargets": {
+    "playerVsGroundMinDeltaL": 25,
+    "hazardVsGroundMinDeltaL": 30
+  },
+  "stateRhythm": {
+    "aftermathHoldMs": 320,
+    "retryAcceptedDuringAftermath": true,
+    "reduceMotionToggle": true,
+    "maxFullScreenFlashesPerSec": 3
+  },
+  "hazards": [
+    {
+      "id": "primary_hazard",
+      "channels": ["color", "shape", "motion", "audio"]
+    }
+  ],
+  "informationTable": [
+    {
+      "item": "player_condition",
+      "layer": "diegetic",
+      "backupChannel": "non-diegetic"
+    },
+    {
+      "item": "incoming_threat_point",
+      "layer": "spatial",
+      "backupChannel": "audio"
+    },
+    {
+      "item": "system_controls",
+      "layer": "non-diegetic",
+      "backupChannel": "keyboard_aria"
+    }
+  ],
+  "uiHygiene": {
+    "noEmojiButtonIcons": true,
+    "noWebAppChrome": true,
+    "buttonCraft": "{{GAME_NATIVE_UI_CRAFT}}"
+  }
+}

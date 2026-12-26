@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "1.0.0",
+  "commercial": true,
+  "targetProfile": "threejs-webgpu",
+  "audioStrategy": "hybrid-varco",
+  "videoStrategy": "in-engine-cinematic",
+  "defaults": {
+    "bgmTargetLufs": -16.0,
+    "sfxTargetLufs": -13.0,
+    "truePeakDb": -1.0,
+    "audioFormat": ".ogg",
+    "videoFormat": ".mp4",
+    "videoCodec": "h264"
+  },
+  "audio": [
+    {
+      "id": "bgm_hub_theme",
+      "name": "Hub Plaza Ambient Theme",
+      "kind": "bgm",
+      "generator": "varco-sound",
+      "license": "Commercial-VARCO-Sound",
+      "prompt": "Warm lo-fi synth and soft acoustic pulse for a calm futuristic plaza, seamless 60s loop",
+      "format": ".ogg",
+      "fileSizeMb": 0.85,
+      "durationSec": 60.0,
+      "sampleRateHz": 48000,
+      "lufs": -16.0,
+      "loop": true,
+      "seamlessLoop": true,
+      "multiTrackStems": ["base", "melody", "combat_drums"],
+      "normalized": true,
+      "fallbackProcedural": "webaudio_pad_drone",
+      "outputPath": "assets/audio/bgm_hub_theme.ogg"
+    },
+    {
+      "id": "sfx_jump_01",
+      "name": "Player Jump Whoosh",
+      "kind": "sfx",
+      "generator": "procedural-webaudio",
+      "license": "MIT",
+      "prompt": "Crisp upward synth whoosh with pitch variation +-6%",
+      "format": ".ogg",
+      "fileSizeMb": 0.04,
+      "durationSec": 0.22,
+      "sampleRateHz": 48000,
+      "lufs": -13.0,
+      "loop": false,
+      "seamlessLoop": false,
+      "normalized": true,
+      "fallbackProcedural": "zzfx_jump_tone",
+      "outputPath": "assets/audio/sfx_jump_01.ogg"
+    },
+    {
+      "id": "sfx_hit_impact_01",
+      "name": "Combat Impact Layer",
+      "kind": "sfx",
+      "generator": "varco-sound",
+      "license": "Commercial-VARCO-Sound",
+      "prompt": "Tight punchy stylized hit impact with metallic transient",
+      "format": ".ogg",
+      "fileSizeMb": 0.08,
+      "durationSec": 0.35,
+      "sampleRateHz": 48000,
+      "lufs": -12.5,
+      "loop": false,
+      "seamlessLoop": false,
+      "normalized": true,
+      "fallbackProcedural": "zzfx_impact_noise",
+      "outputPath": "assets/audio/sfx_hit_impact_01.ogg"
+    }
+  ],
+  "videos": [
+    {
+      "id": "vid_trailer_gameplay",
+      "name": "Store & Social Gameplay Trailer",
+      "kind": "trailer",
+      "generator": "procedural-remotion-playwright",
+      "license": "MIT",
+      "format": ".mp4",
+      "codec": "h264",
+      "resolution": "1920x1080",
+      "fps": 60,
+      "fileSizeMb": 14.0,
+      "durationSec": 30.0,
+      "inInitialBundle": false,
+      "skippable": true,
+      "subtitles": true,
+      "outputPath": "dist/trailer_1080p60.mp4"
+    }
+  ]
+}

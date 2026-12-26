@@ -1,0 +1,165 @@
+{
+  "schemaVersion": "1.0.0",
+  "topology": "single_board",
+  "coordinates": {
+    "handedness": "right",
+    "upAxis": "+Y",
+    "forwardAxis": "-Z",
+    "unitName": "meter",
+    "unitMeters": 1
+  },
+  "worldId": "cheese_dash_butcher_block",
+  "bounds": {
+    "minX": -2.73,
+    "maxX": 2.73,
+    "minY": -0.36,
+    "maxY": 5,
+    "minZ": -14,
+    "maxZ": 6.1,
+    "marginMeters": 0.28
+  },
+  "playfield": {
+    "assetId": "walnut_butcher_block",
+    "center": [
+      0,
+      -0.18,
+      -2.4
+    ],
+    "size": [
+      5.46,
+      0.36,
+      17
+    ],
+    "surfaceY": 0,
+    "playerLimitX": [
+      -2.45,
+      2.45
+    ],
+    "footingOverhangMeters": 0.6,
+    "note": "The block stays at z=0. Forward motion is shown by scrolling the walnut texture, scars and finish plate toward the camera."
+  },
+  "streaming": {
+    "enabled": false,
+    "chunkSizeMeters": 20.1,
+    "preloadAheadMeters": 0,
+    "atomicSwap": false,
+    "uploadBudgetMbPerFrame": 0,
+    "shaderBudgetMsPerFrame": 2.5
+  },
+  "terrain": {
+    "gridStepMeters": 0,
+    "maxSlopeDeg": 0,
+    "killPlaneY": -25,
+    "rescuePosition": [
+      0,
+      0,
+      0
+    ]
+  },
+  "zones": [
+    {
+      "id": "zone_cutting_lane",
+      "name": "Cutting lane",
+      "pacing": "peak",
+      "sightlineLandmark": "walnut_butcher_block",
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "radius": 2.45,
+      "role": "The cheese slides along x here and blades land within 0.13m of z=0"
+    },
+    {
+      "id": "zone_board_approach",
+      "name": "Far board",
+      "pacing": "build",
+      "sightlineLandmark": "stoneware_finish_plate",
+      "center": [
+        0,
+        0,
+        -7
+      ],
+      "radius": 3.9,
+      "role": "Open walnut ahead of the lane"
+    },
+    {
+      "id": "zone_plate_entry",
+      "name": "Finish plate entry",
+      "pacing": "calm",
+      "sightlineLandmark": "stoneware_finish_plate",
+      "center": [
+        0,
+        0.06,
+        -12.8
+      ],
+      "radius": 1.2,
+      "role": "The plate appears here with 1.35m left and slides to z=0"
+    }
+  ],
+  "stageCourses": [
+    {
+      "stage": 1,
+      "name": "조식 도마",
+      "goalDistanceM": 3,
+      "minSurvivalPct": 15
+    },
+    {
+      "stage": 2,
+      "name": "런치 러시",
+      "goalDistanceM": 4,
+      "minSurvivalPct": 15
+    },
+    {
+      "stage": 3,
+      "name": "다이닝 크로스",
+      "goalDistanceM": 5,
+      "minSurvivalPct": 15
+    },
+    {
+      "stage": 4,
+      "name": "미슐랭 오마카세",
+      "goalDistanceM": 6,
+      "minSurvivalPct": 18
+    },
+    {
+      "stage": 5,
+      "name": "지옥도마",
+      "goalDistanceM": 7.5,
+      "minSurvivalPct": 20
+    }
+  ],
+  "spawns": [
+    {
+      "id": "cheddar_start",
+      "kind": "player",
+      "zoneId": "zone_cutting_lane",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "radius": 0.56,
+      "slopeDeg": 0
+    }
+  ],
+  "props": [
+    {
+      "id": "finish_plate",
+      "assetId": "stoneware_finish_plate",
+      "position": [
+        0,
+        0.06,
+        -12.8
+      ],
+      "radius": 1.55,
+      "slopeDeg": 0,
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "worldSource": "fictional-handcrafted"
+}

@@ -1,0 +1,75 @@
+{
+  "schemaVersion": "1.0.0",
+  "funMode": "viral-mechanic",
+  "ideaFormula": "You are X, doing Y with 1-2 inputs, and Z visibly happens to your body/object on every mistake.",
+  "silent10sHook": "A silent 10-second clip immediately shows the goal, the incoming hazard, and visible physical loss on impact.",
+  "coreInputs": ["move_left_right", "primary_action"],
+  "tactilePrimitive": "2d_polygon_slice | surface_paint_camo | spring_weight_ragdoll | precision_timing",
+  "diegeticLossVisual": "Object/body visibly shrinks, slices, cracks, or deforms instead of relying only on an abstract HP bar.",
+  "nearMissMetric": "Remaining % or distance-to-goal (e.g. '3cm before goal -> turned into soup')",
+  "failureComedyHook": "Both skilled clutches and disastrous failures create self-contained funny clips.",
+  "escalationBeats": [
+    {
+      "atSec": 10,
+      "change": "Increase hazard tempo by 25% and narrow safe rhythm"
+    },
+    {
+      "atSec": 22,
+      "change": "Introduce second simultaneous hazard or adaptive pattern feint"
+    },
+    {
+      "atSec": 38,
+      "change": "Climax frenzy with high-value risk-reward near-miss window"
+    }
+  ],
+  "stageLadder": [
+    {
+      "stage": 1,
+      "name": "Warm-up Stage",
+      "difficulty": "Lv.1",
+      "newMechanic": "Core single hazard with clear telegraph timing"
+    },
+    {
+      "stage": 2,
+      "name": "Pressure Stage",
+      "difficulty": "Lv.2",
+      "newMechanic": "Predictive aiming and simultaneous double hazards"
+    },
+    {
+      "stage": 3,
+      "name": "Cross Rhythm Stage",
+      "difficulty": "Lv.3",
+      "newMechanic": "Angled/sweeping hazards and staggered combo beats"
+    },
+    {
+      "stage": 4,
+      "name": "Master Gauntlet",
+      "difficulty": "Lv.4",
+      "newMechanic": "Tight safe-lane gaps, feint baits, and stricter survival threshold"
+    }
+  ],
+  "uiDesignDiscipline": {
+    "noEmojiIcons": true,
+    "noGradientButtons": true,
+    "neutralChrome": true,
+    "canvasVisibleOnStart": true,
+    "diegeticCuesFirst": true
+  },
+  "shareArtifact": {
+    "instantRetrySec": 0.4,
+    "resultLineTemplate": "{{TITLE}} — {{SCORE}}% left! Beat my run: {{CHALLENGE_URL}}",
+    "shareCardPng": true,
+    "challengeUrl": true,
+    "inAppBrowserSwipeGuard": true
+  },
+  "seedAndGhost": {
+    "dailySeedUtc": true,
+    "keyedDeterministicRng": true,
+    "urlGhostReplay": true
+  },
+  "socialLoop": {
+    "phase1": "solo_daily_seed_share_card",
+    "phase2": "async_url_ghost_challenge",
+    "phase3": "1v1_durable_object_with_ai_backfill_5s_12s"
+  }
+}

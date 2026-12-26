@@ -1,0 +1,105 @@
+{
+  "id": "roblox",
+  "name": "Roblox Modern Server-Authoritative Stack (Rojo + Pesde + Lune + Jecs + Blink)",
+  "category": "platform",
+  "engine": "Roblox Engine (2026 Server Authority Live + Parallel Luau + NCG)",
+  "renderer": "Roblox Future/Unified Lighting + SurfaceAppearance PBR (커스텀 셰이더 불가)",
+  "language": "Luau (--!strict, --!native) or TypeScript (roblox-ts)",
+  "recommendedPhysics": "Roblox Physics + Workspace.AuthorityMode = Server (Prediction/Rollback) + Spatial Query",
+  "recommendedNarrative": "OpenGame Quest DAG JSON -> Luau Data Module + ProfileStore State",
+  "recommendedAudio": "Roblox Audio API (AudioPlayer + AudioEmitter + AudioListener)",
+  "recommendedQa": "Selene + StyLua + luau-lsp + Lune Jest-Luau CI + Built-in Studio MCP (34 tools) Playtest",
+  "recommendedUseCases": [
+    "내장 추천 알고리즘·소셜 그래프·무료 자동 스케일링 멀티플레이 서버가 필요한 라이브 서비스 게임",
+    "Battlegrounds PvP, 시뮬레이션/수집, 소셜 타이쿤, 협동 호러, Obby",
+    "2GB 저사양 모바일 + PC/콘솔 동시 타깃 + 즉시 결제/DevEx 정산 생태계"
+  ],
+  "strengths": [
+    "Rojo 7.8.1 + Rokit + Pesde 0.7.6 + Lune 0.11.2 + Asphalt 2.0.2로 완전한 Git/헤드리스 CI 구축 가능",
+    "2026-07-09 정식 출시된 Server Authority + 내장 Studio MCP(34개 도구, 입력/녹화 QA) 제공",
+    "Jecs(ECS) + ProfileStore(세션 락킹) + Blink(버퍼 바이너리 네트워킹)로 고성능 멀티플레이 표준화"
+  ],
+  "caveats": [
+    "단일 MeshPart 하드 상한 20,000 tris, 정점당 최대 4본 영향, 1 stud = 0.28m (임포터 Scale Unit=Meter 필수)",
+    "2GB RAM 저사양 모바일 OOM(Error 292) 방지 위해 클라이언트 총 메모리 600MB 목표 / 800MB 상한 엄수",
+    "Roblox Cube 3D(v0.5/CubePart)는 RAIL-MS 연구 전용 라이선스 -> 가중치 상업 번들링 금지(Studio API/MCP 호출 어댑터만 검토)",
+    "커스텀 셰이더 불가, UnreliableRemoteEvent 1,000B 상한, DataStore 키당 4MB/분 쓰기 스루풋 제한"
+  ],
+  "coordinates": {
+    "handedness": "right",
+    "upAxis": "+Y",
+    "forwardAxis": "-Z",
+    "winding": "CCW",
+    "unitName": "stud",
+    "unitMeters": 0.28,
+    "pivotRule": "bottom_center (0, minY=0, 0)",
+    "importConversionNote": "1 stud = 0.28m (1m ≈ 3.5714 studs). glTF(미터) 임포트 시 3D Importer Scale Unit='Meter' 지정 필수. 본 포함 메시는 Studio 스케일 기즈모로 크기 조절 금지."
+  },
+  "assetBudget": {
+    "maxAssetMb": 20.0,
+    "maxInitialDownloadMb": 20.0,
+    "maxCharacterTris": 20000,
+    "maxPropTris": 2500,
+    "maxDrawCallsPerAsset": 2,
+    "maxSceneDrawCalls": 300,
+    "maxTexturePx": 4096,
+    "mobileTextureFallbackPx": 1024,
+    "maxSkinningBonesPerVertex": 4,
+    "requireLod": true,
+    "lodPolicy": "RenderFidelity=Automatic/Performance, 배경 MeshPart는 CanCollide=false + CollisionFidelity=Box 프록시 분리",
+    "allowedFormats": [".glb", ".fbx", ".png", ".ogg", ".mp3", ".rbxm"],
+    "compression": "Texture Streaming (최대 4K, <3.5GB 기기 1K 이하 자동 폴백) + Asphalt 에셋 동기화"
+  },
+  "performanceBudget": {
+    "targetFps": 60,
+    "fixedTimestepHz": 60,
+    "maxSubsteps": 4,
+    "maxRamMb": 800,
+    "targetMobileRamMb": 600,
+    "maxUploadMbPerFrame": 4.0,
+    "maxShaderMsPerFrame": 3.0,
+    "maxUnreliablePacketBytes": 1000,
+    "recommendedChunkMeters": 64,
+    "maxChunkMeters": 128,
+    "maxWorldSlopeDeg": 40.0
+  },
+  "licensePolicy": {
+    "blockedGenerators": [
+      {
+        "id": "hunyuan3d",
+        "aliases": ["hunyuan3d", "hunyuan-3d", "hunyuan3d-2", "hunyuan3d-2.0", "hunyuan3d-2.1", "hunyuan3d-2.5", "hunyuan3d-3.0", "tencent-hunyuan"],
+        "severity": "CRITICAL",
+        "reason": "Tencent Hunyuan Community License는 대한민국(KR), EU, UK 지역 사용을 명시적으로 제외함."
+      },
+      {
+        "id": "triposg-flashvdm",
+        "aliases": ["triposg-flashvdm", "flashvdm"],
+        "severity": "CRITICAL",
+        "reason": "TripoSG 내부 FlashVDM 파생 코드는 Tencent 지역 제한 라이선스 혼재 위험이 있음."
+      }
+    ],
+    "restrictedGenerators": [
+      {
+        "id": "cube3d",
+        "aliases": ["cube3d", "cube-3d", "roblox-cube", "cubepart"],
+        "severity": "CRITICAL",
+        "blockCommercial": true,
+        "reason": "Roblox/cube 오픈 가중치는 CUBE3D Research-Only RAIL-MS License(학술/연구 전용). 상업 배포 에셋/키트 번들링 차단."
+      }
+    ],
+    "recommendedGenerators": ["trellis2", "procedural-manifold", "procedural-bpy", "tripo-api", "meshy-api"]
+  },
+  "requiredSafetyGuards": [
+    "kill_plane",
+    "unstuck_rescue",
+    "boundary_wall",
+    "fixed_timestep",
+    "save_atomicity",
+    "input_debounce",
+    "server_authority",
+    "datastore_session_lock",
+    "process_receipt_idempotency",
+    "remote_rate_limit",
+    "streaming_enabled"
+  ]
+}

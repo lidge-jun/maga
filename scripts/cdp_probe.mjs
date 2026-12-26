@@ -1,0 +1,482 @@
+#!/usr/bin/env node
+/**
+ * OpenGame Zero-Dependency CDP Probe (Node 22+ built-in WebSocket + fetch)
+ * Launches system Chrome/Edge headless, captures 1440x900 & 390x844 PNG evidence,
+ * intercepts console/page/WebGPU uncaptured errors, detects SwiftShader software renderer,
+ * audits HUD viewport clipping, and reads window.__OPENGAME_QA__ / window.__GAME_DIAGNOSTICS__.
+ *
+ * Prints one JSON object on stdout. Exit codes: 0 = probe completed, 1 = FAIL (see "reason"),
+ * 2 = usage error, 3 = NOT_RUN (this Node.js build has no WebSocket/fetch).
+ */
+
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+function parseArgs(argv) {
+  const out = { browser: '', url: '', captureDir: '', userDataDir: '', timeoutMs: 35000 };
+  for (let i = 0; i < argv.length; i += 1) {
+    const k = argv[i];
+    if (k === '--browser') out.browser = argv[++i] || '';
+    else if (k === '--url') out.url = argv[++i] || '';
+    else if (k === '--capture-dir') out.captureDir = argv[++i] || '';
+    else if (k === '--user-data-dir') out.userDataDir = argv[++i] || '';
+    else if (k === '--timeout-ms') out.timeoutMs = Number(argv[++i]) || out.timeoutMs;
+  }
+  return out;
+}
+
+function sha256Buffer(buf) {
+  return createHash('sha256').update(buf).digest('hex');
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Expected failure with a machine-readable reason (reported as structured JSON, not a stack trace). */
+class ProbeFailure extends Error {
+  constructor(reason, message) {
+    super(message);
+    this.reason = reason;
+  }
+}
+
+// Owned by this process so finally blocks, signals and the watchdog all clean up the same resources.
+const owned = { proc: null, userDataDir: '', ws: null };
+let cleanupPromise = null;
+
+async function doCleanup() {
+  try {
+    owned.ws?.close();
+  } catch {}
+  const { proc, userDataDir } = owned;
+  if (proc && proc.pid && proc.exitCode === null && proc.signalCode === null) {
+    const exited = new Promise((resolve) => proc.once('exit', resolve));
+    proc.kill('SIGTERM');
+    await Promise.race([exited, sleep(2500)]);
+    if (proc.exitCode === null && proc.signalCode === null) {
+      proc.kill('SIGKILL');
+      await Promise.race([exited, sleep(1500)]);
+    }
+  }
+  if (userDataDir) {
+    // Chrome helpers can flush files for a moment after the main process exits
+    for (let i = 0; i < 20 && fs.existsSync(userDataDir); i += 1) {
+      try {
+        fs.rmSync(userDataDir, { recursive: true, force: true });
+      } catch {}
+      if (fs.existsSync(userDataDir)) await sleep(150);
+    }
+  }
+}
+
+function cleanup() {
+  cleanupPromise ??= doCleanup();
+  return cleanupPromise;
+}
+
+async function emitAndExit(result, code) {
+  await cleanup();
+  await new Promise((resolve) => process.stdout.write(JSON.stringify(result, null, 2) + '\n', resolve));
+  process.exit(code);
+}
+
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
+  process.on(signal, () => {
+    void cleanup().finally(() => process.exit(code));
+  });
+}
+
+async function launchChrome(browserPath, requestedUserDataDir) {
+  owned.userDataDir = requestedUserDataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'opengame-cdp-'));
+  const args = [
+    '--headless=new',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${owned.userDataDir}`,
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-background-networking',
+    '--disable-extensions',
+    '--mute-audio',
+    '--autoplay-policy=no-user-gesture-required',
+  ];
+  // Never touch the user's credential store: a fresh or CI HOME would block on a keychain prompt.
+  if (process.platform === 'darwin') args.push('--use-mock-keychain');
+  if (process.platform === 'linux') args.push('--password-store=basic');
+  args.push('about:blank');
+
+  const proc = spawn(browserPath, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+  owned.proc = proc;
+
+  return new Promise((resolve, reject) => {
+    let stderrBuf = '';
+    const fail = (message) => {
+      clearTimeout(timer);
+      reject(new ProbeFailure('BROWSER_LAUNCH_FAILED', `${message} stderr=${stderrBuf.slice(0, 400)}`));
+    };
+    const timer = setTimeout(() => fail('Timed out waiting for Chrome DevTools WS endpoint.'), 15000);
+    proc.stderr.on('data', (chunk) => {
+      stderrBuf = (stderrBuf + chunk.toString('utf8')).slice(-8000);
+      const m = stderrBuf.match(/DevTools listening on (ws:\/\/[^\s]+)/);
+      if (m) {
+        clearTimeout(timer);
+        resolve(m[1]);
+      }
+    });
+    proc.on('error', (err) => fail(`Could not start browser: ${err.message}.`));
+    proc.on('exit', (code) => fail(`Chrome exited early with code ${code}.`));
+  });
+}
+
+class CdpClient {
+  constructor(ws) {
+    this.ws = ws;
+    this.nextId = 1;
+    this.pending = new Map();
+    this.listeners = new Map();
+
+    ws.addEventListener('close', () => {
+      for (const { reject } of this.pending.values()) {
+        reject(new ProbeFailure('BROWSER_DISCONNECTED', 'Browser closed the DevTools connection.'));
+      }
+      this.pending.clear();
+    });
+    ws.addEventListener('message', (event) => {
+      const msg = JSON.parse(String(event.data));
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        if (msg.error) reject(new Error(`${msg.error.code}: ${msg.error.message}`));
+        else resolve(msg.result);
+      } else if (msg.method) {
+        const list = this.listeners.get(msg.method) || [];
+        for (const fn of list) fn(msg.params || {});
+      }
+    });
+  }
+
+  on(method, fn) {
+    const list = this.listeners.get(method) || [];
+    list.push(fn);
+    this.listeners.set(method, list);
+  }
+
+  send(method, params = {}, sessionId = undefined) {
+    const id = this.nextId++;
+    const payload = { id, method, params };
+    if (sessionId) payload.sessionId = sessionId;
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.ws.send(JSON.stringify(payload));
+    });
+  }
+}
+
+async function openWs(wsUrl) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(wsUrl);
+    owned.ws = ws;
+    ws.addEventListener('open', () => resolve(new CdpClient(ws)), { once: true });
+    ws.addEventListener(
+      'error',
+      () => reject(new ProbeFailure('BROWSER_DISCONNECTED', 'Could not connect to the DevTools endpoint.')),
+      { once: true },
+    );
+  });
+}
+
+/** Visible HUD controls that overflow the viewport. Runs inside the page. */
+function auditClipping(vw, vh) {
+  const isVisible = (el) => {
+    // checkVisibility() handles position:fixed, unlike offsetParent which is always null for fixed elements
+    if (!el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  const overflows = (r) => r.left < -1 || r.top < -1 || r.right > vw + 1 || r.bottom > vh + 1;
+  // Items inside a scrollable strip are reachable by scrolling, so the strip itself is what must fit
+  const scrollParent = (el) => {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const cs = getComputedStyle(p);
+      if (/auto|scroll/.test(cs.overflowX) && p.scrollWidth > p.clientWidth + 1) return p;
+      if (/auto|scroll/.test(cs.overflowY) && p.scrollHeight > p.clientHeight + 1) return p;
+    }
+    return null;
+  };
+  const clipped = [];
+  for (const el of document.querySelectorAll('button, [role="button"], #hud, [data-hud]')) {
+    if (!isVisible(el)) continue;
+    const box = scrollParent(el) || el;
+    if (overflows(box.getBoundingClientRect())) {
+      clipped.push(el.id || (el.textContent || '').trim().slice(0, 60) || el.tagName.toLowerCase());
+    }
+  }
+  return clipped;
+}
+
+/** Game surface detection. Runs inside the page. */
+function detectGame() {
+  const hasCanvas = (root) => {
+    if (root.querySelector('canvas')) return true;
+    for (const el of root.querySelectorAll('*')) {
+      if (el.shadowRoot && hasCanvas(el.shadowRoot)) return true;
+    }
+    return false;
+  };
+  return {
+    canvas: hasCanvas(document),
+    diagnostics: Boolean(window.__GAME_DIAGNOSTICS__),
+    qaHook: Boolean(window.__OPENGAME_QA__),
+    href: location.href,
+  };
+}
+
+async function probe(opts) {
+  let target;
+  try {
+    target = new URL(opts.url);
+  } catch {
+    throw new ProbeFailure('INVALID_URL', `Not a valid URL: ${opts.url}`);
+  }
+  if (target.protocol !== 'http:' && target.protocol !== 'https:') {
+    throw new ProbeFailure('INVALID_URL', `Only http(s) game URLs can be verified, got ${target.protocol}`);
+  }
+
+  const wsUrl = await launchChrome(opts.browser, opts.userDataDir);
+  const consoleErrors = [];
+  const pageExceptions = [];
+
+  // Discover page target via HTTP /json/list on the same DevTools port
+  const port = new URL(wsUrl).port;
+  const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const pageTarget = targets.find((t) => t.type === 'page' && t.webSocketDebuggerUrl);
+  if (!pageTarget) throw new ProbeFailure('BROWSER_LAUNCH_FAILED', 'Browser exposed no page target.');
+
+  const page = await openWs(pageTarget.webSocketDebuggerUrl);
+
+  page.on('Runtime.exceptionThrown', (params) => {
+    const ex = params.exceptionDetails || {};
+    pageExceptions.push(ex.exception?.description || ex.text || 'Uncaught exception');
+  });
+  page.on('Runtime.consoleAPICalled', (params) => {
+    if (params.type === 'error') {
+      const txt = (params.args || []).map((a) => a.value ?? a.description ?? '').join(' ');
+      consoleErrors.push(txt || 'console.error');
+    }
+  });
+  page.on('Log.entryAdded', (params) => {
+    if (params.entry?.level === 'error') {
+      consoleErrors.push([params.entry.text || 'log.error', params.entry.url].filter(Boolean).join(' '));
+    }
+  });
+  const documentResponses = [];
+  page.on('Network.responseReceived', (params) => {
+    if (params.type === 'Document') documentResponses.push({ frameId: params.frameId, ...params.response });
+  });
+  let markLoaded;
+  const loaded = new Promise((resolve) => {
+    markLoaded = resolve;
+  });
+
+  await page.send('Page.enable');
+  await page.send('Runtime.enable');
+  await page.send('Log.enable');
+  await page.send('Network.enable');
+
+  // Inject WebGPU uncaptured-error capture hook before any page script executes
+  await page.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `(() => {
+      window.__OPENGAME_WEBGPU_ERRORS__ = [];
+      if (typeof GPUAdapter !== 'undefined' && GPUAdapter.prototype && GPUAdapter.prototype.requestDevice) {
+        const orig = GPUAdapter.prototype.requestDevice;
+        GPUAdapter.prototype.requestDevice = async function(...args) {
+          const dev = await orig.apply(this, args);
+          try {
+            dev.addEventListener('uncapturederror', (ev) => {
+              window.__OPENGAME_WEBGPU_ERRORS__.push(String(ev.error?.message || ev.error || 'webgpu_uncaptured_error'));
+            });
+          } catch {}
+          return dev;
+        };
+      }
+    })();`,
+  });
+
+  const evalJson = async (expr) => {
+    const res = await page.send('Runtime.evaluate', { expression: expr, returnByValue: true, awaitPromise: true });
+    if (res?.exceptionDetails) {
+      const ex = res.exceptionDetails;
+      throw new ProbeFailure('PROBE_EVAL_FAILED', ex.exception?.description || ex.text || 'evaluate failed');
+    }
+    return res?.result?.value;
+  };
+
+  const setViewport = (width, height, mobile) =>
+    page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+
+  const auditViewport = async () => {
+    // Layout viewport size: window.innerWidth grows with overflowing content under mobile emulation
+    const { cssLayoutViewport } = await page.send('Page.getLayoutMetrics');
+    const vw = cssLayoutViewport.clientWidth;
+    const vh = cssLayoutViewport.clientHeight;
+    return { vw, vh, clipped: await evalJson(`(${auditClipping})(${vw}, ${vh})`) };
+  };
+
+  const capture = async (name) => {
+    const shot = await page.send('Page.captureScreenshot', { format: 'png' });
+    const buf = Buffer.from(shot.data, 'base64');
+    fs.writeFileSync(path.join(opts.captureDir, name), buf);
+    return sha256Buffer(buf);
+  };
+
+  await setViewport(1440, 900, false);
+  page.on('Page.loadEventFired', () => markLoaded());
+  const nav = await page.send('Page.navigate', { url: opts.url });
+  if (nav.errorText) {
+    throw new ProbeFailure('NAVIGATION_FAILED', `${opts.url} could not be loaded: ${nav.errorText}`);
+  }
+  await Promise.race([loaded, sleep(8000)]);
+
+  // Main-document HTTP status (last entry covers redirects and client-side navigations)
+  const mainDoc = documentResponses.filter((r) => r.frameId === nav.frameId).at(-1);
+  if (!mainDoc) {
+    throw new ProbeFailure('NAVIGATION_FAILED', `${opts.url} returned no HTTP document response.`);
+  }
+  const httpStatus = mainDoc.status;
+  if (httpStatus < 200 || httpStatus > 299) {
+    throw new ProbeFailure('HTTP_STATUS', `${mainDoc.url} returned HTTP ${httpStatus}.`);
+  }
+
+  // Engines may create their canvas after async WASM/WebGPU init
+  let game = await evalJson(`(${detectGame})()`);
+  for (let i = 0; i < 24 && !(game.canvas || game.diagnostics || game.qaHook); i += 1) {
+    await sleep(250);
+    game = await evalJson(`(${detectGame})()`);
+  }
+  if (!/^https?:/.test(game.href)) {
+    throw new ProbeFailure('NAVIGATION_FAILED', `Page navigated away to ${game.href}.`);
+  }
+  if (!(game.canvas || game.diagnostics || game.qaHook)) {
+    const failure = new ProbeFailure(
+      'NO_GAME_DETECTED',
+      'Page has no <canvas> and exposes neither window.__GAME_DIAGNOSTICS__ nor window.__OPENGAME_QA__.',
+    );
+    failure.details = { httpStatus, consoleErrors, pageExceptions };
+    throw failure;
+  }
+  await sleep(950);
+
+  // 1. Desktop 1440x900 audit & PNG capture
+  const desktop = await auditViewport();
+  const info = await evalJson(`(() => {
+    // Detect WebGL renderer (SwiftShader vs hardware)
+    let rendererString = '';
+    try {
+      const tmp = document.createElement('canvas');
+      const gl = tmp.getContext('webgl2') || tmp.getContext('webgl');
+      if (gl) {
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        rendererString = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER));
+      }
+    } catch {}
+    const d = window.__GAME_DIAGNOSTICS__ || null;
+    return {
+      rendererString,
+      diagnostics: d ? {
+        profile: d.profile,
+        backend: d.backend,
+        status: d.status,
+        fps: d.fps,
+        rescueCount: d.rescueCount,
+        assetsLoaded: d.assetsLoaded,
+        drawCalls: d.render?.drawCalls,
+        triangles: d.render?.triangles,
+      } : null,
+    };
+  })()`);
+  const desktopSha = await capture('desktop-1440.png');
+
+  // 2. Mobile 390x844 audit & PNG capture
+  await setViewport(390, 844, true);
+  await sleep(350);
+  const mobile = await auditViewport();
+  const mobileSha = await capture('mobile-390.png');
+
+  const webgpuErrors = (await evalJson('window.__OPENGAME_WEBGPU_ERRORS__ || []')) || [];
+  const isSoftware = /swiftshader|llvmpipe|software|basic render/i.test(info.rendererString);
+
+  return {
+    ok: true,
+    status: 'OK',
+    url: opts.url,
+    httpStatus,
+    gameDetected: { canvas: game.canvas, diagnostics: game.diagnostics, qaHook: game.qaHook },
+    rendererString: info.rendererString,
+    rendererType: !info.rendererString ? 'unknown' : isSoftware ? 'software' : 'hardware',
+    frameTimeGateExempt: isSoftware,
+    hudClipped: desktop.clipped.length > 0 || mobile.clipped.length > 0,
+    desktop,
+    mobile,
+    consoleErrors,
+    pageExceptions,
+    webgpuErrors,
+    diagnostics: info.diagnostics,
+    hasQaHook: game.qaHook,
+    captures: {
+      'qa/captures/desktop-1440.png': desktopSha,
+      'qa/captures/mobile-390.png': mobileSha,
+    },
+  };
+}
+
+function failureResult(opts, err) {
+  return {
+    ok: false,
+    status: 'FAIL',
+    reason: err?.reason || 'PROBE_ERROR',
+    message: String(err?.message || err),
+    url: opts.url,
+    ...(err?.details || {}),
+  };
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  if (!opts.browser || !opts.url || !opts.captureDir) {
+    console.error('Usage: cdp_probe.mjs --browser <path> --url <url> --capture-dir <dir>');
+    process.exit(2);
+  }
+  if (typeof WebSocket === 'undefined' || typeof fetch === 'undefined') {
+    await emitAndExit(
+      { ok: false, status: 'NOT_RUN', reason: 'NODE_WEBSOCKET_UNAVAILABLE', message: 'Node.js 22+ is required.' },
+      3,
+    );
+  }
+
+  let watchdog;
+  const deadline = new Promise((_, reject) => {
+    watchdog = setTimeout(
+      () => reject(new ProbeFailure('PROBE_TIMEOUT', `Probe exceeded ${opts.timeoutMs}ms.`)),
+      opts.timeoutMs,
+    );
+  });
+  try {
+    fs.mkdirSync(opts.captureDir, { recursive: true });
+    const result = await Promise.race([probe(opts), deadline]);
+    await emitAndExit(result, 0);
+  } catch (err) {
+    await emitAndExit(failureResult(opts, err), 1);
+  } finally {
+    clearTimeout(watchdog);
+    await cleanup();
+  }
+}
+
+main().catch(async (err) => {
+  await cleanup();
+  console.error(String(err?.stack || err));
+  process.exit(1);
+});

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": "1.0.0",
+  "patchType": "HOTFIX",
+  "allowedPatchTypes": ["HOTFIX", "STABILITY", "POLISH", "SUBTRACT", "REWORK", "CONTENT"],
+  "openP0Count": 0,
+  "openP1Count": 0,
+  "addedDecorativeProps": 0,
+  "handEditedGeneratedFiles": [],
+  "justification": "Describe the defect fixed or player-facing mission/story value added (never 'felt empty')."
+}

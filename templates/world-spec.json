@@ -1,0 +1,112 @@
+{
+  "schemaVersion": "1.0.0",
+  "worldId": "starter_world",
+  "topology": "hub_and_spoke",
+  "coordinates": {
+    "handedness": "right",
+    "upAxis": "+Y",
+    "forwardAxis": "-Z",
+    "unitName": "meter",
+    "unitMeters": 1.0
+  },
+  "bounds": {
+    "minX": -256.0,
+    "maxX": 256.0,
+    "minY": -20.0,
+    "maxY": 120.0,
+    "minZ": -256.0,
+    "maxZ": 256.0,
+    "marginMeters": 10.0
+  },
+  "streaming": {
+    "chunkSizeMeters": 128,
+    "preloadAheadMeters": 36,
+    "atomicSwap": true,
+    "uploadBudgetMbPerFrame": 4.0,
+    "shaderBudgetMsPerFrame": 3.5
+  },
+  "terrain": {
+    "gridStepMeters": 4.0,
+    "maxSlopeDeg": 28.0,
+    "killPlaneY": -15.0,
+    "rescueOffsetY": 0.3
+  },
+  "zones": [
+    {
+      "id": "zone_hub_plaza",
+      "name": "Central Hub Plaza",
+      "pacing": "calm",
+      "sightlineLandmark": "landmark_clock_tower",
+      "center": [0.0, 0.0, 0.0],
+      "radius": 40.0
+    },
+    {
+      "id": "zone_east_market",
+      "name": "East Market District",
+      "pacing": "build",
+      "sightlineLandmark": "landmark_clock_tower",
+      "center": [90.0, 0.0, 20.0],
+      "radius": 45.0
+    },
+    {
+      "id": "zone_north_citadel",
+      "name": "North Citadel Courtyard",
+      "pacing": "peak",
+      "sightlineLandmark": "landmark_citadel_gate",
+      "center": [0.0, 4.0, -120.0],
+      "radius": 50.0
+    }
+  ],
+  "spawns": [
+    {
+      "id": "player_start",
+      "kind": "player",
+      "zoneId": "zone_hub_plaza",
+      "position": [0.0, 0.5, 8.0],
+      "radius": 0.6,
+      "slopeDeg": 2.0
+    },
+    {
+      "id": "npc_guide_01",
+      "kind": "npc",
+      "zoneId": "zone_hub_plaza",
+      "position": [4.5, 0.0, 2.0],
+      "radius": 0.6,
+      "slopeDeg": 1.5
+    },
+    {
+      "id": "quest_target_market",
+      "kind": "objective",
+      "zoneId": "zone_east_market",
+      "position": [86.0, 0.0, 18.0],
+      "radius": 1.2,
+      "slopeDeg": 4.0
+    },
+    {
+      "id": "boss_arena_entry",
+      "kind": "objective",
+      "zoneId": "zone_north_citadel",
+      "position": [0.0, 4.0, -110.0],
+      "radius": 2.0,
+      "slopeDeg": 5.0
+    }
+  ],
+  "props": [
+    {
+      "id": "prop_fountain_center",
+      "assetId": "env_fountain_01",
+      "position": [0.0, 0.0, -6.0],
+      "radius": 3.0,
+      "slopeDeg": 0.0,
+      "scale": [1.0, 1.0, 1.0]
+    },
+    {
+      "id": "prop_market_stall_01",
+      "assetId": "env_stall_01",
+      "position": [78.0, 0.0, 12.0],
+      "radius": 2.2,
+      "slopeDeg": 3.0,
+      "scale": [1.0, 1.0, 1.0]
+    }
+  ]
+}

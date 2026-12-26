@@ -1,0 +1,514 @@
+#!/usr/bin/env python3
+"""OpenGame Executable Verification Harness (`opengame verify`).
+
+Provides:
+  1. Deterministic `compute_project_content_hash(project_dir)` shared with `opengame_lint.py`
+     so `qa/*-report.json` cannot silently go stale (`QA_REPORT_STALE`).
+  2. Browser discovery (never auto-installs): `--browser` / `OPENGAME_BROWSER` -> system Chrome/Edge -> Playwright cache.
+     An explicit --browser that does not exist is NOT_RUN, never replaced by another browser.
+  3. Zero-dependency Node CDP probe (`scripts/cdp_probe.mjs`) with automatic ephemeral HTTP serving of `starter/dist`.
+  4. Optional code-level prop placement inventory (`src/places/*/sites.ts`) with honest `opaque` reporting.
+  5. Writes `qa/visual-report.json` with `buildContentSha256`, `probeSha256`, `evidenceHashes`,
+     and `humanVisualSignOff: "pending"` (agents never self-approve; human approval lives in `qa/visual-signoff.json`).
+
+Exit codes: 0 PASS | 1 FAIL | 2 ERROR (bad --project) | 3 NOT_RUN (missing browser, Node.js, WebSocket or bundle).
+"""
+
+from __future__ import annotations
+
+import argparse
+import functools
+import hashlib
+import http.server
+import json
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+SCRIPTS_DIR = Path(__file__).resolve().parent
+CDP_PROBE_PATH = SCRIPTS_DIR / "cdp_probe.mjs"
+
+HASH_EXCLUDED_DIRS = {
+    "node_modules",
+    ".git",
+    "__pycache__",
+    ".vite",
+    "qa",
+    ".venv",
+    "venv",
+}
+# Build output is gitignored, so hashing it would invalidate every report and sign-off after a clean clone.
+# A bundle that lags behind its sources is caught by is_dist_stale() instead.
+HASH_EXCLUDED_PATHS = {"starter/dist"}
+HASH_EXCLUDED_FILES = {".DS_Store", "Thumbs.db"}
+
+PROBE_TIMEOUT_SEC = 50.0  # The probe stops itself after 35s; this only covers a hung Node.js process
+PROBE_SHUTDOWN_GRACE_SEC = 8.0
+
+
+def compute_project_content_hash(project_dir: Path) -> str:
+    """Deterministic SHA-256 over project sources and Design IR (excluding qa/, node_modules/ and starter/dist)."""
+    root = project_dir.resolve()
+    h = hashlib.sha256()
+    file_paths: List[Path] = []
+
+    for dirpath, dirnames, filenames in os.walk(root):
+        rel_dir = Path(dirpath).relative_to(root)
+        dirnames[:] = sorted(
+            d
+            for d in dirnames
+            if d not in HASH_EXCLUDED_DIRS and (rel_dir / d).as_posix() not in HASH_EXCLUDED_PATHS
+        )
+        for fname in sorted(filenames):
+            if fname in HASH_EXCLUDED_FILES or fname.endswith((".pyc", ".log")):
+                continue
+            file_paths.append(Path(dirpath) / fname)
+
+    for fp in file_paths:
+        rel = fp.relative_to(root).as_posix()
+        h.update(rel.encode("utf-8"))
+        h.update(b"\0")
+        try:
+            with fp.open("rb") as fh:
+                while True:
+                    chunk = fh.read(65536)
+                    if not chunk:
+                        break
+                    h.update(chunk)
+        except OSError:
+            h.update(b"<unreadable>")
+        h.update(b"\0")
+
+    return h.hexdigest()
+
+
+def compute_file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        while True:
+            chunk = fh.read(65536)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def is_dist_stale(project_dir: Path) -> bool:
+    """True when any bundle input under starter/ is newer than the newest file in starter/dist."""
+    starter = project_dir / "starter"
+
+    def newest_mtime(*paths: Path) -> float:
+        newest = 0.0
+        for base in paths:
+            files = base.rglob("*") if base.is_dir() else [base]
+            for f in files:
+                if f.is_file() and f.name not in HASH_EXCLUDED_FILES:
+                    newest = max(newest, f.stat().st_mtime)
+        return newest
+
+    built = newest_mtime(starter / "dist")
+    if not built:
+        return False
+    return newest_mtime(starter / "src", starter / "public", starter / "index.html") > built
+
+
+def discover_browser(explicit: Optional[str] = None) -> Optional[str]:
+    if explicit:
+        # The caller chose a browser: use exactly that one or report it missing
+        path = Path(explicit).expanduser()
+        if path.is_file() and os.access(path, os.X_OK):
+            return str(path)
+        return shutil.which(explicit)
+
+    candidates: List[str] = []
+    env_browser = os.environ.get("OPENGAME_BROWSER")
+    if env_browser:
+        candidates.append(env_browser)
+
+    # System Chrome / Edge / Chromium (macOS, Linux, Windows)
+    candidates.extend(
+        [
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+            "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+            "/Applications/Chromium.app/Contents/MacOS/Chromium",
+            "google-chrome",
+            "google-chrome-stable",
+            "chromium",
+            "chromium-browser",
+            "microsoft-edge",
+        ]
+    )
+
+    for c in candidates:
+        p = Path(c)
+        if p.is_file() and os.access(p, os.X_OK):
+            return str(p)
+        resolved = shutil.which(c)
+        if resolved:
+            return resolved
+
+    # Playwright cache fallback (read-only lookup, never auto-install)
+    for cache_root in (Path.home() / "Library" / "Caches" / "ms-playwright", Path.home() / ".cache" / "ms-playwright"):
+        if not cache_root.exists():
+            continue
+        for pat in (
+            "chromium-*/chrome-mac*/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing",
+            "chromium-*/chrome-linux/chrome",
+            "chromium_headless_shell-*/chrome-mac*/chrome-headless-shell",
+            "chromium_headless_shell-*/chrome-linux/headless_shell",
+        ):
+            matches = sorted(cache_root.glob(pat), reverse=True)
+            for m in matches:
+                if m.is_file() and os.access(m, os.X_OK):
+                    return str(m)
+    return None
+
+
+def scan_code_prop_inventory(project_dir: Path) -> Optional[Dict[str, Any]]:
+    """Inspect static placement modules (`src/places/*/sites.ts` or `starter/src/places/*/sites.ts`).
+    Counts static coordinate placements and honestly labels dynamic modules as `opaque` (never hiding them as 0).
+    """
+    roots = [project_dir / "src" / "places", project_dir / "starter" / "src" / "places"]
+    site_files: List[Path] = []
+    for r in roots:
+        if r.exists():
+            site_files.extend(sorted(r.rglob("sites.ts")))
+            site_files.extend(sorted(r.rglob("sites.js")))
+    if not site_files:
+        return None
+
+    total_placements = 0
+    opaque_modules: List[str] = []
+    module_counts: Dict[str, Any] = {}
+
+    coord_re = re.compile(r"\[\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?)?\s*\]")
+    dynamic_re = re.compile(r"\b(for\s*\(|while\s*\(|\.map\(|Math\.random|rng\()")
+
+    for sf in site_files:
+        rel = sf.relative_to(project_dir).as_posix()
+        txt = sf.read_text(encoding="utf-8", errors="ignore")
+        hits = len(coord_re.findall(txt))
+        if hits == 0 and dynamic_re.search(txt):
+            opaque_modules.append(rel)
+            module_counts[rel] = "opaque"
+        else:
+            total_placements += hits
+            module_counts[rel] = hits
+
+    return {
+        "modulesScanned": len(site_files),
+        "staticPlacementsCount": total_placements,
+        "opaqueModules": opaque_modules,
+        "perModule": module_counts,
+    }
+
+
+class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+        return
+
+
+def _start_ephemeral_server(directory: Path) -> Tuple[http.server.ThreadingHTTPServer, str]:
+    handler = functools.partial(_QuietHandler, directory=str(directory))
+    # Threaded: Chrome holds idle preconnect sockets open, which would stall a single-threaded server
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server, f"http://127.0.0.1:{port}/"
+
+
+def _node_has_websocket(node_bin: str) -> bool:
+    try:
+        proc = subprocess.run(
+            [node_bin, "-e", "process.exit(typeof WebSocket === 'function' && typeof fetch === 'function' ? 0 : 1)"],
+            capture_output=True,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+    return proc.returncode == 0
+
+
+def _signal_group(proc: "subprocess.Popen[str]", sig: int) -> None:
+    """Signal the probe together with the browser it spawned."""
+    try:
+        if hasattr(os, "killpg"):
+            os.killpg(proc.pid, sig)
+        else:
+            proc.send_signal(sig)
+    except (ProcessLookupError, PermissionError):
+        pass
+
+
+def _stop_probe(proc: "subprocess.Popen[str]") -> None:
+    if proc.poll() is None:
+        proc.terminate()  # The probe's own handler closes Chrome and removes its profile
+        try:
+            proc.communicate(timeout=PROBE_SHUTDOWN_GRACE_SEC)
+        except subprocess.TimeoutExpired:
+            pass
+    # Whatever is left in the group (hung probe, orphaned Chrome) is killed
+    _signal_group(proc, getattr(signal, "SIGKILL", signal.SIGTERM))
+    try:
+        proc.communicate(timeout=PROBE_SHUTDOWN_GRACE_SEC)
+    except (subprocess.TimeoutExpired, ValueError):
+        pass
+
+
+def _remove_tree(path: Path) -> None:
+    for _ in range(20):
+        shutil.rmtree(path, ignore_errors=True)
+        if not path.exists():
+            return
+        time.sleep(0.15)
+
+
+def _run_probe(cmd: List[str], timeout_sec: float) -> Tuple[int, Dict[str, Any]]:
+    """Run the CDP probe and return (exit code, parsed JSON). Never leaves Chrome or its profile directory behind."""
+    profile_dir = Path(tempfile.mkdtemp(prefix="opengame-cdp-"))
+    proc: Optional["subprocess.Popen[str]"] = None
+    try:
+        proc = subprocess.Popen(
+            [*cmd, "--user-data-dir", str(profile_dir)],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            start_new_session=True,
+        )
+        try:
+            stdout, stderr = proc.communicate(timeout=timeout_sec)
+        except subprocess.TimeoutExpired:
+            return 1, {"status": "FAIL", "reason": "PROBE_TIMEOUT", "message": f"CDP probe exceeded {timeout_sec:g}s."}
+        try:
+            data = json.loads(stdout)
+            if not isinstance(data, dict):
+                raise ValueError("probe output is not an object")
+        except ValueError:
+            return proc.returncode or 1, {
+                "status": "FAIL",
+                "reason": "PROBE_ERROR",
+                "message": f"CDP probe exited with {proc.returncode} without a JSON result. {stderr.strip()[:800]}",
+            }
+        return proc.returncode, data
+    finally:
+        if proc is not None:
+            _stop_probe(proc)
+        _remove_tree(profile_dir)
+
+
+def run_verify(
+    project_dir: Path,
+    url: Optional[str] = None,
+    browser_override: Optional[str] = None,
+    ship: bool = False,
+    timeout_sec: float = PROBE_TIMEOUT_SEC,
+) -> Tuple[int, Dict[str, Any]]:
+    project_dir = project_dir.resolve()
+    if not project_dir.is_dir():
+        return 2, {
+            "status": "ERROR",
+            "reason": f"Project directory does not exist: {project_dir}",
+            "projectDir": str(project_dir),
+        }
+    content_hash = compute_project_content_hash(project_dir)
+    probe_hash = compute_file_sha256(CDP_PROBE_PATH) if CDP_PROBE_PATH.exists() else "missing"
+    code_inventory = scan_code_prop_inventory(project_dir)
+
+    def not_run(reason: str) -> Tuple[int, Dict[str, Any]]:
+        return 3, {
+            "status": "NOT_RUN",
+            "reason": reason,
+            "projectDir": str(project_dir),
+            "buildContentSha256": content_hash,
+            "codePropInventory": code_inventory,
+        }
+
+    browser = discover_browser(browser_override)
+    if not browser:
+        if browser_override:
+            return not_run(f"--browser '{browser_override}' does not exist or is not executable (no fallback browser is used).")
+        return not_run(
+            "No local Chrome/Edge/Chromium browser found (set --browser or OPENGAME_BROWSER; auto-install is disabled)."
+        )
+    node_bin = shutil.which("node")
+    if not node_bin:
+        return not_run("No Node.js binary found on PATH.")
+    if not _node_has_websocket(node_bin):
+        return not_run(f"{node_bin} has no built-in WebSocket/fetch (Node.js 22+ is required).")
+
+    dist_dir = project_dir / "starter" / "dist"
+    server: Optional[http.server.ThreadingHTTPServer] = None
+    target_url = url
+    if not target_url:
+        if (dist_dir / "index.html").exists():
+            server, target_url = _start_ephemeral_server(dist_dir)
+        else:
+            return not_run(
+                f"No --url supplied and built bundle missing at {dist_dir / 'index.html'} (run `npm run build` first)."
+            )
+
+    capture_dir = project_dir / "qa" / "captures"
+    dist_stale = is_dist_stale(project_dir)
+    try:
+        probe_rc, probe_data = _run_probe(
+            [
+                node_bin,
+                str(CDP_PROBE_PATH),
+                "--browser",
+                browser,
+                "--url",
+                target_url,
+                "--capture-dir",
+                str(capture_dir),
+            ],
+            timeout_sec,
+        )
+    finally:
+        if server is not None:
+            server.shutdown()
+            server.server_close()
+
+    if probe_rc == 3:
+        return not_run(str(probe_data.get("message") or "CDP probe could not run."))
+    probe_ok = probe_rc == 0 and probe_data.get("ok") is True
+
+    visual_report: Dict[str, Any] = {
+        "schemaVersion": "1.2.0",
+        "status": "FAIL",
+        "reason": None if probe_ok else probe_data.get("reason", "PROBE_ERROR"),
+        "message": None if probe_ok else probe_data.get("message"),
+        "targetUrl": url or "starter/dist",
+        "httpStatus": probe_data.get("httpStatus"),
+        "gameDetected": probe_data.get("gameDetected"),
+        "distStale": dist_stale,
+        "buildContentSha256": content_hash,
+        "probeSha256": probe_hash,
+        "browserUsed": browser,
+        "rendererString": probe_data.get("rendererString", ""),
+        "rendererType": probe_data.get("rendererType", "unknown"),
+        "frameTimeGateExempt": bool(probe_data.get("frameTimeGateExempt", False)),
+        "hudClipped": bool(probe_data.get("hudClipped", False)),
+        "desktop": probe_data.get("desktop", {}),
+        "mobile": probe_data.get("mobile", {}),
+        "consoleErrors": probe_data.get("consoleErrors", []),
+        "pageExceptions": probe_data.get("pageExceptions", []),
+        "webgpuErrors": probe_data.get("webgpuErrors", []),
+        "diagnostics": probe_data.get("diagnostics"),
+        "evidenceHashes": probe_data.get("captures", {}),
+        "humanVisualSignOff": "pending",
+    }
+    if code_inventory is not None:
+        visual_report["codePropInventory"] = code_inventory
+
+    # Determine pass/fail from runtime probe signals
+    runtime_ok = probe_ok and not (
+        visual_report["consoleErrors"]
+        or visual_report["pageExceptions"]
+        or visual_report["webgpuErrors"]
+        or visual_report["hudClipped"]
+    )
+    visual_report["status"] = "PASS" if runtime_ok else "FAIL"
+
+    # Written on failure too, so an older passing report can never stand in for this run
+    qa_dir = project_dir / "qa"
+    qa_dir.mkdir(parents=True, exist_ok=True)
+    report_path = qa_dir / "visual-report.json"
+    report_path.write_text(json.dumps(visual_report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    lint_report: Optional[Dict[str, Any]] = None
+    if ship:
+        import opengame_lint
+
+        lint_report = opengame_lint.lint_project(project_dir, ship=True)
+
+    passed = runtime_ok and (not ship or (not dist_stale and lint_report is not None and lint_report["status"] == "PASS"))
+    reason = visual_report["reason"]
+    if reason is None and ship and dist_stale:
+        reason = "DIST_STALE"
+    return (0 if passed else 1), {
+        "status": "PASS" if passed else "FAIL",
+        "reason": reason,
+        "message": visual_report["message"],
+        "projectDir": str(project_dir),
+        "distStale": dist_stale,
+        "reportPath": str(report_path),
+        "buildContentSha256": content_hash,
+        "rendererType": visual_report["rendererType"],
+        "hudClipped": visual_report["hudClipped"],
+        "consoleErrorsCount": len(visual_report["consoleErrors"]),
+        "pageExceptionsCount": len(visual_report["pageExceptions"]),
+        "webgpuErrorsCount": len(visual_report["webgpuErrors"]),
+        "evidenceHashes": visual_report["evidenceHashes"],
+        "humanVisualSignOff": "pending",
+        "lintShip": lint_report,
+    }
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="opengame verify",
+        description="Run zero-dependency headless CDP verification and write hash-bound qa/visual-report.json.",
+    )
+    parser.add_argument("--project", required=True, help="Path to OpenGame project directory")
+    parser.add_argument("--url", default=None, help="Optional live URL (defaults to ephemeral server on starter/dist)")
+    parser.add_argument("--browser", default=None, help="Optional explicit Chrome/Edge executable path")
+    parser.add_argument("--ship", action="store_true", help="Also run `opengame lint --ship` after probe")
+    parser.add_argument("--json", action="store_true", help="Emit JSON summary")
+    ns = parser.parse_args(argv)
+
+    def on_sigterm(_signum: int, _frame: Any) -> None:
+        raise SystemExit(143)  # Unwind through finally blocks so Chrome and its profile are cleaned up
+
+    on_main_thread = threading.current_thread() is threading.main_thread()
+    previous_handler = signal.signal(signal.SIGTERM, on_sigterm) if on_main_thread else None
+    try:
+        rc, result = run_verify(
+            project_dir=Path(ns.project),
+            url=ns.url,
+            browser_override=ns.browser,
+            ship=ns.ship,
+        )
+    finally:
+        if on_main_thread:
+            signal.signal(signal.SIGTERM, previous_handler)
+    if ns.json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    else:
+        print(f"[{result['status']}] OpenGame Verify — {result.get('projectDir')}")
+        if result["status"] in ("NOT_RUN", "ERROR"):
+            print(f"  Reason: {result.get('reason')}")
+        elif result["status"] in ("PASS", "FAIL"):
+            if result.get("reportPath"):
+                print(
+                    f"  Report: {result['reportPath']} | renderer={result.get('rendererType')} | "
+                    f"hudClipped={result.get('hudClipped')} | consoleErrors={result.get('consoleErrorsCount')} | "
+                    f"webgpuErrors={result.get('webgpuErrorsCount')}"
+                )
+                print(f"  buildContentSha256: {result.get('buildContentSha256', '')[:16]}... | humanVisualSignOff=pending")
+            if result.get("reason"):
+                print(f"  Error: {result['reason']} {result.get('message') or ''}".rstrip())
+            if result.get("distStale"):
+                print("  Warning: starter/dist is older than the starter sources; rebuild before shipping.")
+            if result.get("lintShip"):
+                ls = result["lintShip"]
+                print(
+                    f"  Lint (--ship): {ls['status']} "
+                    f"(critical={ls['summary']['critical']}, errors={ls['summary']['errors']}, warnings={ls['summary']['warnings']})"
+                )
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())

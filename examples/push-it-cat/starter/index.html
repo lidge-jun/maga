@@ -1,0 +1,917 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <link rel="icon" href="data:," />
+    <title>집사 몰래 밀어 — Push It, Cat!</title>
+    <style>
+      :root {
+        --bg-warm: #2d2118;
+        --paper-cream: #fbf3e4;
+        --ink: #2b1e16;
+        --ink-soft: #5c4333;
+        --terracotta: #d45430;
+        --sage: #2f6b47;
+        --danger-crimson: #b82130;
+        --drop-soft: drop-shadow(0 5px 8px rgba(28, 16, 8, 0.34));
+        --drop-deep: drop-shadow(0 14px 26px rgba(20, 11, 5, 0.48));
+      }
+
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg-warm);
+        color: var(--ink);
+        font-family: 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      canvas#game-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      /* Screen-edge tension vignette (disabled under Reduce Motion) */
+      #gaze-vignette {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 6;
+        box-shadow: inset 0 0 0 0 rgba(184, 33, 48, 0);
+        transition: box-shadow 140ms ease;
+      }
+      #gaze-vignette.warn {
+        box-shadow: inset 0 0 52px 8px rgba(217, 119, 6, 0.30);
+      }
+      #gaze-vignette.watch {
+        box-shadow: inset 0 0 82px 16px rgba(184, 33, 48, 0.44);
+      }
+
+      /* Floating +₩ bill popups on smash */
+      #float-bill-layer {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 15;
+        overflow: hidden;
+      }
+      .float-bill {
+        position: absolute;
+        font-size: 24px;
+        font-weight: 900;
+        letter-spacing: -0.03em;
+        color: var(--paper-cream);
+        text-shadow:
+          -2px -2px 0 var(--ink),
+          2px -2px 0 var(--ink),
+          -2px 2px 0 var(--ink),
+          2px 2px 0 var(--ink),
+          0 5px 10px rgba(43, 30, 22, 0.45);
+        animation: billRise 950ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        white-space: nowrap;
+      }
+      @keyframes billRise {
+        0% { opacity: 0; transform: translate(-50%, 6px) scale(0.84) rotate(-4deg); }
+        18% { opacity: 1; transform: translate(-50%, -14px) scale(1.1) rotate(2deg); }
+        100% { opacity: 0; transform: translate(-50%, -68px) scale(0.96) rotate(-1deg); }
+      }
+
+      /* ================================================================
+         HAND-PAINTED GOUACHE GAME BUTTONS (9-slice / Sprite Plaques)
+         Zero CSS rounded SaaS buttons, zero thin Lucide stroke icons!
+         ================================================================ */
+      .game-btn {
+        position: relative;
+        isolation: isolate;
+        appearance: none;
+        border: none;
+        background-color: transparent;
+        font-family: inherit;
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        cursor: pointer;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: transform 90ms cubic-bezier(0.22, 1, 0.36, 1);
+        touch-action: manipulation;
+      }
+      .game-btn::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: 100% 100%;
+        filter: var(--drop-soft);
+        pointer-events: none;
+        transition: filter 90ms ease;
+      }
+      .game-btn:hover {
+        transform: translateY(-2px) scale(1.03);
+      }
+      .game-btn:hover::before {
+        filter: drop-shadow(0 7px 11px rgba(28, 16, 8, 0.40));
+      }
+      .game-btn:active,
+      .game-btn.active {
+        transform: translateY(3px) scale(0.95);
+      }
+      .game-btn:active::before,
+      .game-btn.active::before {
+        filter: drop-shadow(0 2px 3px rgba(28, 16, 8, 0.35));
+      }
+      .game-btn:focus-visible {
+        outline: 3px solid var(--paper-cream);
+        outline-offset: 2px;
+      }
+
+      .game-btn-terracotta {
+        color: #fffaf0;
+        text-shadow: 0 2px 0 rgba(43, 30, 22, 0.55);
+        min-height: 54px;
+        padding: 0 28px;
+        font-size: 16px;
+      }
+      .game-btn-terracotta::before {
+        background-image: url('/art/ui-btn-terracotta.png');
+      }
+      .game-btn-wood {
+        color: var(--ink);
+        text-shadow: 0 1px 0 rgba(255, 245, 224, 0.55);
+        min-height: 50px;
+        padding: 0 22px;
+        font-size: 14px;
+      }
+      .game-btn-wood::before {
+        background-image: url('/art/ui-btn-wood.png');
+      }
+      .game-btn-kraft {
+        color: var(--ink);
+        min-height: 46px;
+        padding: 0 22px;
+        font-size: 14px;
+      }
+      .game-btn-kraft::before {
+        background-image: url('/art/ui-btn-kraft.png');
+      }
+
+      /* ================================================================
+         TOP HUD: Pinned Watercolor Memo Note (Left) + Round Wooden Pause Coaster (Right)
+         Zero horizontal web toolbar!
+         ================================================================ */
+      #hud {
+        position: fixed;
+        top: 12px;
+        left: 14px;
+        right: 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 10px;
+        pointer-events: none;
+        z-index: 12;
+      }
+      #hud.is-ready .hud-memo {
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(-10px) rotate(-2deg);
+      }
+
+      .hud-memo {
+        position: relative;
+        isolation: isolate;
+        width: 214px;
+        min-height: 118px;
+        padding: 28px 18px 14px;
+        transition: opacity 150ms ease, transform 150ms ease;
+      }
+      .hud-memo::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: url('/art/ui-note-hud.png') no-repeat center / 100% 100%;
+        filter: var(--drop-soft);
+        transform: rotate(-1.2deg);
+        pointer-events: none;
+      }
+      .hud-top-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      #bill-label {
+        font-size: 24px;
+        font-weight: 900;
+        letter-spacing: -0.03em;
+        line-height: 1;
+        color: var(--terracotta);
+        font-variant-numeric: tabular-nums;
+      }
+      #timer-label {
+        font-size: 14px;
+        font-weight: 900;
+        color: var(--ink-soft);
+        font-variant-numeric: tabular-nums;
+      }
+      #timer-label.low {
+        color: var(--danger-crimson);
+      }
+      .hud-mid-row {
+        margin-top: 8px;
+        padding-top: 6px;
+        border-top: 1.5px dashed rgba(43, 30, 22, 0.22);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+      }
+      .hud-meta {
+        font-size: 12px;
+        font-weight: 800;
+        color: var(--ink);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .hearts-row {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        flex-shrink: 0;
+      }
+      .heart-stamp {
+        width: 16px;
+        height: 16px;
+        fill: var(--danger-crimson);
+        stroke: var(--ink);
+        stroke-width: 2.2;
+        transition: opacity 160ms ease, transform 160ms ease;
+      }
+      .heart-stamp.lost {
+        fill: rgba(43, 30, 22, 0.14);
+        stroke: rgba(43, 30, 22, 0.30);
+        transform: scale(0.82);
+      }
+
+      /* Single Round Wooden Coaster Pause Token (zero toolbar clipping ever!) */
+      #btn-pause {
+        pointer-events: auto;
+        width: 56px;
+        height: 56px;
+        padding: 0;
+        flex-shrink: 0;
+      }
+      #btn-pause::before {
+        background-image: url('/art/ui-badge-pause.png');
+      }
+
+      /* ================================================================
+         OWNER GAZE RIBBON BANNER (Hand-Painted Swallowtail Ribbon Sprite)
+         ================================================================ */
+      #owner-banner {
+        position: fixed;
+        isolation: isolate;
+        top: 10px;
+        left: 50%;
+        transform: translateX(-50%);
+        min-width: 280px;
+        max-width: min(410px, calc(100vw - 150px));
+        padding: 15px 40px 21px;
+        font-size: 14px;
+        font-weight: 900;
+        text-align: center;
+        color: var(--ink);
+        z-index: 11;
+        pointer-events: none;
+        white-space: nowrap;
+        transition: opacity 140ms ease, transform 120ms ease;
+      }
+      #owner-banner::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: url('/art/ui-ribbon-banner.png') no-repeat center / 100% 100%;
+        filter: var(--drop-soft);
+        transition: filter 120ms ease;
+      }
+      #owner-banner.hidden { opacity: 0; }
+      #owner-banner.warning {
+        color: #8a3c00;
+        transform: translateX(-50%) scale(1.04);
+      }
+      #owner-banner.warning::before {
+        filter: drop-shadow(0 5px 10px rgba(180, 90, 0, 0.42)) saturate(1.25);
+      }
+      #owner-banner.watching {
+        color: #9e1120;
+        transform: translateX(-50%) scale(1.07);
+      }
+      #owner-banner.watching::before {
+        filter: drop-shadow(0 6px 14px rgba(184, 33, 48, 0.55)) sepia(0.25) saturate(1.45);
+      }
+
+      #toast {
+        position: fixed;
+        isolation: isolate;
+        top: 76px;
+        left: 50%;
+        transform: translateX(-50%) translateY(-6px);
+        color: var(--ink);
+        padding: 10px 26px;
+        font-size: 13px;
+        font-weight: 900;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 140ms ease, transform 140ms ease;
+        z-index: 20;
+        white-space: nowrap;
+      }
+      #toast::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: url('/art/ui-btn-kraft.png') no-repeat center / 100% 100%;
+        filter: var(--drop-soft);
+      }
+      #toast.show {
+        opacity: 1;
+        transform: translateX(-50%) translateY(0);
+      }
+
+      /* ================================================================
+         BOTTOM GAMEPLAY CONTROLS (Terracotta Stamp + Kraft Tape Punch)
+         Zero "(Space)" / "(Shift)" form hints!
+         ================================================================ */
+      #play-controls {
+        position: fixed;
+        bottom: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        z-index: 14;
+        transition: opacity 140ms ease;
+      }
+      #play-controls.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #btn-push {
+        min-height: 62px;
+        min-width: 196px;
+        padding: 0 32px;
+        font-size: 18px;
+        touch-action: none;
+      }
+      #btn-bat {
+        min-height: 54px;
+        min-width: 132px;
+        padding: 0 22px;
+        font-size: 15px;
+        flex-direction: column;
+        gap: 4px;
+        touch-action: none;
+      }
+      .bat-bar {
+        width: 68px;
+        height: 6px;
+        background: rgba(43, 30, 22, 0.22);
+        border: 1.5px solid var(--ink);
+        overflow: hidden;
+      }
+      #bat-fill {
+        display: block;
+        width: 100%;
+        height: 100%;
+        background: var(--terracotta);
+      }
+
+      /* ================================================================
+         TITLE SCREEN (Floating Hand-Lettered Title + Tactile Wood/Kraft Stage Plaques)
+         Zero rounded white dock card, zero DAILY SEED pill!
+         ================================================================ */
+      #start-shell {
+        position: fixed;
+        inset: 0;
+        z-index: 25;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 18px 20px 18px;
+      }
+      #start-shell.hidden { display: none; }
+
+      .title-header {
+        max-width: min(390px, calc(100vw - 96px));
+        pointer-events: auto;
+      }
+      .seed-tape {
+        position: relative;
+        isolation: isolate;
+        display: inline-block;
+        padding: 7px 18px;
+        font-size: 11px;
+        font-weight: 900;
+        letter-spacing: 0.04em;
+        color: var(--ink-soft);
+        margin-bottom: 6px;
+      }
+      .seed-tape::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: url('/art/ui-btn-kraft.png') no-repeat center / 100% 100%;
+        filter: var(--drop-soft);
+        transform: rotate(-1.2deg);
+      }
+      .hero-title {
+        margin: 0;
+        font-size: clamp(2rem, 4.2vw, 3.2rem);
+        font-weight: 900;
+        letter-spacing: -0.04em;
+        line-height: 1.05;
+        color: var(--paper-cream);
+        text-shadow:
+          -3px -3px 0 var(--ink),
+          3px -3px 0 var(--ink),
+          -3px 3px 0 var(--ink),
+          3px 3px 0 var(--ink),
+          0 6px 0 var(--ink),
+          0 12px 18px rgba(24, 14, 7, 0.45);
+      }
+      .hero-sub {
+        position: relative;
+        isolation: isolate;
+        margin: 10px 0 0;
+        display: inline-block;
+        font-size: 13px;
+        font-weight: 800;
+        line-height: 1.4;
+        color: var(--ink);
+        padding: 11px 22px;
+      }
+      .hero-sub::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: url('/art/ui-btn-kraft.png') no-repeat center / 100% 100%;
+        filter: var(--drop-soft);
+      }
+
+      /* Bottom Stage Shelf — directly placed wooden/kraft game plaques, zero outer modal card */
+      .stage-shelf {
+        width: min(820px, 100%);
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        pointer-events: auto;
+      }
+      .stage-grid {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 8px;
+        align-items: end;
+      }
+      .stage-plaque {
+        position: relative;
+        isolation: isolate;
+        appearance: none;
+        border: none;
+        background: transparent;
+        padding: 12px 14px 11px;
+        text-align: left;
+        cursor: pointer;
+        color: var(--ink);
+        font-family: inherit;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .stage-plaque::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: url('/art/ui-btn-kraft.png') no-repeat center / 100% 100%;
+        filter: var(--drop-soft);
+        transition: filter 110ms ease, transform 110ms ease;
+      }
+      .stage-plaque:nth-child(odd)::before { transform: rotate(-0.8deg); }
+      .stage-plaque:nth-child(even)::before { transform: rotate(0.7deg); }
+      .stage-plaque:hover {
+        transform: translateY(-4px) scale(1.03);
+      }
+      .stage-plaque[aria-selected='true'] {
+        transform: translateY(-7px) scale(1.05);
+      }
+      .stage-plaque[aria-selected='true']::before {
+        background-image: url('/art/ui-btn-wood.png');
+        transform: rotate(0deg);
+        filter: drop-shadow(0 9px 14px rgba(24, 13, 5, 0.45));
+      }
+      .stage-card-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 4px;
+      }
+      .stage-lv {
+        font-size: 10.5px;
+        font-weight: 900;
+        color: var(--ink-soft);
+        font-variant-numeric: tabular-nums;
+      }
+      .stage-plaque[aria-selected='true'] .stage-lv {
+        color: #5a220d;
+      }
+      .stage-best {
+        font-size: 10px;
+        font-weight: 900;
+        color: var(--sage);
+      }
+      .stage-name {
+        font-size: 13.5px;
+        font-weight: 900;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .stage-sub {
+        font-size: 10.5px;
+        font-weight: 700;
+        line-height: 1.25;
+        color: var(--ink-soft);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .start-cta-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+      }
+      #btn-start {
+        min-height: 60px;
+        min-width: 224px;
+        padding: 0 36px;
+        font-size: 18px;
+      }
+
+      /* ================================================================
+         PAUSE OVERLAY (Physical Pinned Memo Sheet Directly on Desk)
+         ================================================================ */
+      #pause-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 35;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(26, 17, 10, 0.52);
+        padding: 16px;
+      }
+      #pause-overlay.hidden { display: none; }
+      .pause-memo {
+        position: relative;
+        isolation: isolate;
+        width: min(326px, 92vw);
+        padding: 74px 28px 30px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+      }
+      .pause-memo::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: url('/art/ui-note-hud.png') no-repeat center / 100% 100%;
+        filter: var(--drop-deep);
+        transform: rotate(-0.8deg);
+      }
+      .pause-title {
+        margin: 0 0 4px;
+        font-size: 20px;
+        font-weight: 900;
+        color: var(--ink);
+        letter-spacing: -0.02em;
+      }
+      .pause-memo .game-btn {
+        width: 100%;
+        min-height: 48px;
+      }
+      .pause-toggle-row {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .pause-toggle-row .game-btn {
+        padding: 0 10px;
+        font-size: 13px;
+        min-height: 44px;
+      }
+
+      /* ================================================================
+         RESULT SCREEN — ZERO OUTER WHITE MODAL!
+         The physical thermal receipt & cat card sits DIRECTLY on the sunlit desk
+         with an angled rubber ink stamp + ONE single clean row of gouache buttons!
+         ================================================================ */
+      #result-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(26, 17, 10, 0.56);
+        padding: 14px;
+      }
+      #result-overlay.hidden { display: none; }
+
+      .result-desk-stage {
+        width: min(600px, 100%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .result-headline-strip {
+        text-align: center;
+        max-width: 100%;
+      }
+      #result-title {
+        margin: 0;
+        font-size: clamp(1.45rem, 3vw, 2rem);
+        font-weight: 900;
+        letter-spacing: -0.03em;
+        color: var(--paper-cream);
+        text-shadow:
+          -2.5px -2.5px 0 var(--ink),
+          2.5px -2.5px 0 var(--ink),
+          -2.5px 2.5px 0 var(--ink),
+          2.5px 2.5px 0 var(--ink),
+          0 5px 0 var(--ink);
+      }
+      #result-summary {
+        position: relative;
+        isolation: isolate;
+        margin: 6px auto 0;
+        display: inline-block;
+        padding: 8px 22px;
+        font-size: 13px;
+        font-weight: 800;
+        color: var(--ink);
+      }
+      #result-summary::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: url('/art/ui-btn-kraft.png') no-repeat center / 100% 100%;
+        filter: var(--drop-soft);
+      }
+
+      .receipt-desk-wrap {
+        position: relative;
+        width: min(560px, 100%);
+        transform: rotate(-0.7deg);
+        filter: var(--drop-deep);
+      }
+      #share-preview {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+
+      /* Hand-stamped rubber ink stamp (replaces Tailwind pill badge!) */
+      .ink-stamp {
+        position: absolute;
+        top: 12px;
+        right: 14px;
+        padding: 5px 12px;
+        border: 3px double currentColor;
+        font-size: 13px;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        transform: rotate(9deg);
+        opacity: 0.88;
+        pointer-events: none;
+        background: rgba(251, 243, 228, 0.72);
+      }
+      .ink-stamp.cleared { color: var(--sage); }
+      .ink-stamp.caught { color: var(--danger-crimson); }
+
+      /* ONE crisp single row of hand-painted gouache buttons — NEVER wraps into orphan 2nd row! */
+      .result-actions {
+        width: min(580px, 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        flex-wrap: nowrap;
+      }
+      .result-actions .game-btn {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 0 12px;
+        min-height: 50px;
+        font-size: 14px;
+      }
+      .result-actions .game-btn-terracotta {
+        flex: 1.55 1 0;
+        min-height: 54px;
+        font-size: 15.5px;
+      }
+
+      #share-feedback {
+        font-size: 12.5px;
+        font-weight: 800;
+        color: var(--paper-cream);
+        text-shadow: 0 2px 4px rgba(0, 0, 0, 0.65);
+        min-height: 18px;
+        text-align: center;
+      }
+
+      /* ================================================================
+         MOBILE 390px ZERO-CLIP LAYOUT
+         ================================================================ */
+      @media (max-width: 640px) {
+        #hud { top: 8px; left: 8px; right: 8px; }
+        .hud-memo {
+          width: 174px;
+          min-height: 98px;
+          padding: 23px 14px 11px;
+        }
+        #bill-label { font-size: 19px; }
+        #timer-label { font-size: 12px; }
+        .hud-meta { font-size: 11px; }
+        #btn-pause { width: 48px; height: 48px; }
+
+        #owner-banner {
+          top: 106px;
+          min-width: 220px;
+          max-width: calc(100vw - 24px);
+          padding: 12px 28px 16px;
+          font-size: 12.5px;
+        }
+        #toast { top: 154px; }
+
+        .hero-sub, .stage-sub { display: none; }
+        #start-shell { padding: 12px; }
+        .stage-grid {
+          display: flex;
+          overflow-x: auto;
+          gap: 6px;
+          padding: 8px 2px 4px;
+          scrollbar-width: none;
+        }
+        .stage-grid::-webkit-scrollbar { display: none; }
+        .stage-plaque { flex: 0 0 108px; padding: 10px 10px 9px; }
+        #btn-start { width: 100%; min-width: 0; }
+
+        #play-controls { bottom: 12px; gap: 8px; width: calc(100vw - 24px); justify-content: center; }
+        #btn-push { flex: 1.4 1 0; min-width: 0; padding: 0 16px; font-size: 16px; min-height: 56px; }
+        #btn-bat { flex: 1 1 0; min-width: 0; padding: 0 12px; font-size: 13.5px; min-height: 52px; }
+
+        .result-desk-stage { gap: 8px; }
+        #result-summary { font-size: 11.5px; padding: 7px 14px; }
+        .ink-stamp { top: 8px; right: 10px; font-size: 11px; padding: 3px 8px; }
+        .result-actions { gap: 5px; }
+        .result-actions .game-btn {
+          padding: 0 6px;
+          min-height: 44px;
+          font-size: 12px;
+        }
+        .result-actions .game-btn-terracotta {
+          min-height: 48px;
+          font-size: 13px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="gaze-vignette" aria-hidden="true"></div>
+    <div id="float-bill-layer" aria-hidden="true"></div>
+
+    <!-- Top HUD: Pinned Gouache Memo Note + Single Round Oak Pause Coaster -->
+    <div id="hud" class="is-ready">
+      <div class="hud-memo">
+        <div class="hud-top-row">
+          <span id="bill-label">₩0</span>
+          <span id="timer-label">36.0s</span>
+        </div>
+        <div class="hud-mid-row">
+          <span class="hud-meta" id="prop-label">머그컵 1/3</span>
+          <span class="hearts-row" id="hearts-row" aria-label="남은 의심 기회"></span>
+        </div>
+      </div>
+
+      <button class="game-btn" id="btn-pause" type="button" aria-label="일시정지 및 설정" title="일시정지"></button>
+    </div>
+
+    <div id="owner-banner" class="hidden" role="status" aria-live="polite">집사가 딴짓 중 — 지금 미세요</div>
+    <div id="toast" role="status" aria-live="polite"></div>
+
+    <!-- Bottom Gameplay Controls: Terracotta Stamp + Kraft Tape Punch -->
+    <div id="play-controls" class="hidden">
+      <button class="game-btn game-btn-terracotta" id="btn-push" type="button">꾹 눌러 밀기</button>
+      <button class="game-btn game-btn-kraft" id="btn-bat" type="button">
+        <span>냥펀치</span>
+        <span class="bat-bar"><span id="bat-fill"></span></span>
+      </button>
+    </div>
+
+    <!-- Title Screen: Hand-Lettered Title + Wooden/Kraft Stage Plaques -->
+    <section id="start-shell" aria-label="게임 시작 및 스테이지 선택">
+      <header class="title-header">
+        <div class="seed-tape" id="seed-badge">DAILY SEED</div>
+        <h1 class="hero-title">집사 몰래 밀어</h1>
+        <p class="hero-sub">집사가 등 돌린 틈에 밀어 깨뜨리고, 고개를 돌리면 시치미를 떼세요.</p>
+      </header>
+
+      <div class="stage-shelf">
+        <div class="stage-grid" id="stage-grid" role="tablist" aria-label="스테이지 목록"></div>
+        <div class="start-cta-row">
+          <button class="game-btn game-btn-terracotta" id="btn-start" type="button">
+            <span id="btn-start-label">STAGE 01 시작</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pause Overlay: Physical Pinned Memo Sheet -->
+    <div id="pause-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="pause-memo">
+        <h2 class="pause-title" id="pause-title">잠깐 쉬는 중</h2>
+        <button class="game-btn game-btn-terracotta" id="btn-resume" type="button">계속 밀기</button>
+        <button class="game-btn game-btn-wood" id="btn-retry-pause" type="button">다시 밀기</button>
+        <button class="game-btn game-btn-kraft" id="btn-stages-pause" type="button">스테이지 고르기</button>
+        <div class="pause-toggle-row">
+          <button class="game-btn game-btn-kraft" id="btn-mute" type="button" aria-label="소리 켜기 또는 끄기">
+            <span id="mute-label">소리 켜짐</span>
+          </button>
+          <button class="game-btn game-btn-kraft" id="btn-motion" type="button" aria-pressed="false" aria-label="화면 흔들림 줄이기">
+            <span id="motion-label">흔들림 켜짐</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Result Screen: Physical Receipt Sitting Directly on the Desk (Zero Outer Modal!) -->
+    <div id="result-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
+      <div class="result-desk-stage">
+        <div class="result-headline-strip">
+          <h2 id="result-title">뻔뻔한 천재 파괴묘</h2>
+          <p id="result-summary"></p>
+        </div>
+
+        <div class="receipt-desk-wrap">
+          <canvas id="share-preview" width="640" height="350" aria-label="고양이 파손 영수증 공유 카드"></canvas>
+          <span class="ink-stamp" id="result-stamp">파손 완료</span>
+        </div>
+
+        <div class="result-actions">
+          <button class="game-btn game-btn-terracotta" id="btn-next-stage" type="button" style="display:none;">
+            <span id="btn-next-label">다음 스테이지</span>
+          </button>
+          <button class="game-btn game-btn-terracotta" id="btn-retry-modal" type="button">다시 밀기</button>
+          <button class="game-btn game-btn-wood" id="btn-stages-modal" type="button">스테이지</button>
+          <button class="game-btn game-btn-kraft" id="btn-share" type="button">공유</button>
+          <button class="game-btn game-btn-kraft" id="btn-download-png" type="button">저장</button>
+        </div>
+        <div id="share-feedback" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

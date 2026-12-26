@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "1.0.0",
+  "status": "approved",
+  "directionDoc": "design/design-direction.md",
+  "coreVerb": "Slide and quick-dash a cheddar block across a butcher block while incoming chef knives physically slice off any polygon area they hit.",
+  "habitVersionRejected": "Rejected centered white SaaS modal, tan-on-yellow low-contrast board, gradient CTA buttons, and emoji HUD pills in favor of dark smoked-walnut figure-ground separation, gleaming PMREM steel blades, and UI pieces rendered from the game's own walnut, cheddar, brass and wax paper.",
+  "valueTargets": {
+    "playerVsGroundMinDeltaL": 30,
+    "hazardVsGroundMinDeltaL": 35
+  },
+  "stateRhythm": {
+    "aftermathHoldMs": 350,
+    "retryAcceptedDuringAftermath": true,
+    "reduceMotionToggle": true,
+    "maxFullScreenFlashesPerSec": 2
+  },
+  "hazards": [
+    {
+      "id": "chef_blade",
+      "channels": ["color", "shape", "motion", "value", "audio"]
+    },
+    {
+      "id": "feint_blade",
+      "channels": ["color", "shape", "motion", "value", "audio"]
+    }
+  ],
+  "informationTable": [
+    {
+      "item": "surviving_cheese_mass",
+      "layer": "diegetic",
+      "backupChannel": "non-diegetic"
+    },
+    {
+      "item": "board_cut_scars",
+      "layer": "diegetic",
+      "backupChannel": "none"
+    },
+    {
+      "item": "knife_telegraph_rail",
+      "layer": "spatial",
+      "backupChannel": "audio"
+    },
+    {
+      "item": "exact_percent_and_controls",
+      "layer": "non-diegetic",
+      "backupChannel": "keyboard_aria"
+    }
+  ],
+  "uiHygiene": {
+    "noEmojiButtonIcons": true,
+    "noWebAppChrome": true,
+    "buttonCraft": "9-slice walnut planks and cheddar wax slabs rendered from the in-game materials, a wax-paper weigh-slip HUD, one brass and walnut pause token, and a butcher ticket with an angled deli stamp lying directly on the cutting board. Textures sit on isolated ::before layers so Korean lettering stays sharp."
+  }
+}

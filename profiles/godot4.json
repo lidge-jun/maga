@@ -1,0 +1,98 @@
+{
+  "id": "godot4",
+  "name": "Godot 4.4–4.6+ (MIT Native Desktop/Mobile + Optional Web)",
+  "category": "native",
+  "engine": "Godot 4.4–4.6+ (MIT)",
+  "renderer": "Forward+ / Mobile (Vulkan, D3D12, Metal) / Compatibility (GL/WebGL2)",
+  "language": "GDScript / C# (네이티브 전용) / GDExtension (Rust/C++)",
+  "recommendedPhysics": "Jolt Physics (Godot 4.4+ 내장 통합)",
+  "recommendedNarrative": "Dialogic / Godot Dialogue Manager / Ink + OpenGame Quest DAG",
+  "recommendedAudio": "Godot AudioServer (AudioStreamPlayer3D + Bus Effects)",
+  "recommendedQa": "GdUnit4 / GUT (--headless Docker CI)",
+  "recommendedUseCases": [
+    "Steam/PC/macOS/Linux/모바일 대상 100% 오픈소스(MIT)·로열티 0% 인디 2D/3D 게임",
+    "텍스트 기반 .tscn/.tres 씬 포맷과 --headless CLI로 AI 에이전트/CI 친화성이 중요한 프로젝트",
+    "메트로배니아·RPG·시뮬레이션·액션 등 중견 규모 네이티브 게임"
+  ],
+  "strengths": [
+    "MIT 라이선스(로열티·런타임 수수료·벤더 락인 0%)",
+    "Godot 4.4+ Jolt 물리 내장, 네이티브 --headless 모드, Git diff 친화적 텍스트 씬",
+    "4.3+ 싱글스레드 웹 내보내기로 COOP/COEP 없이 포털 배포 가능(단, 엔진 Brotli ~7.1MB)"
+  ],
+  "caveats": [
+    "C# 프로젝트는 웹 내보내기 미지원(웹 타깃 병행 시 GDScript 필수)",
+    "웹 내보내기 출시 중앙값 ~31.4MB로 Poki 등 초경량 포털에서는 Three.js 대비 불리",
+    "Linux Vulkan 및 macOS Metal 배포 시 파이프라인 캐시 워밍업(셰이더 사전 컴파일) 필요"
+  ],
+  "coordinates": {
+    "handedness": "right",
+    "upAxis": "+Y",
+    "forwardAxis": "-Z",
+    "winding": "CCW",
+    "unitName": "meter",
+    "unitMeters": 1.0,
+    "pivotRule": "bottom_center (0, minY=0, 0)",
+    "importConversionNote": "Three.js와 완전히 동일한 RH +Y Up, -Z Forward, 1m 좌표계. glTF 2.0 임포트 호환성 최상."
+  },
+  "assetBudget": {
+    "maxAssetMb": 15.0,
+    "maxInitialDownloadMb": 30.0,
+    "maxCharacterTris": 40000,
+    "maxPropTris": 8000,
+    "maxDrawCallsPerAsset": 4,
+    "maxSceneDrawCalls": 500,
+    "maxTexturePx": 4096,
+    "maxSkinningBonesPerVertex": 4,
+    "requireLod": true,
+    "lodPolicy": "Godot 자동 Mesh LOD + Visibility Range 히스테리시스 구성",
+    "allowedFormats": [".glb", ".gltf", ".ktx2", ".png", ".webp", ".ogg", ".wav"],
+    "compression": "VRAM Compressed (BC7/ASTC/ETC2) + glTF Meshopt"
+  },
+  "performanceBudget": {
+    "targetFps": 60,
+    "fixedTimestepHz": 60,
+    "maxSubsteps": 8,
+    "maxRamMb": 2048,
+    "maxUploadMbPerFrame": 16.0,
+    "maxShaderMsPerFrame": 4.0,
+    "maxNewPipelinesPerFrame": 4,
+    "recommendedChunkMeters": 128,
+    "maxChunkMeters": 512,
+    "maxWorldSlopeDeg": 40.0
+  },
+  "licensePolicy": {
+    "blockedGenerators": [
+      {
+        "id": "hunyuan3d",
+        "aliases": ["hunyuan3d", "hunyuan-3d", "hunyuan3d-2", "hunyuan3d-2.0", "hunyuan3d-2.1", "hunyuan3d-2.5", "hunyuan3d-3.0", "tencent-hunyuan"],
+        "severity": "CRITICAL",
+        "reason": "Tencent Hunyuan Community License는 대한민국(KR), EU, UK 지역 사용을 명시적으로 제외함."
+      },
+      {
+        "id": "triposg-flashvdm",
+        "aliases": ["triposg-flashvdm", "flashvdm"],
+        "severity": "CRITICAL",
+        "reason": "TripoSG 내부 FlashVDM 파생 코드는 Tencent 지역 제한 라이선스 혼재 위험이 있음."
+      }
+    ],
+    "restrictedGenerators": [
+      {
+        "id": "cube3d",
+        "aliases": ["cube3d", "cube-3d", "roblox-cube", "cubepart"],
+        "severity": "CRITICAL",
+        "blockCommercial": true,
+        "reason": "Roblox Cube 3D 가중치는 CUBE3D Research-Only RAIL-MS License(학술/연구 전용)."
+      }
+    ],
+    "recommendedGenerators": ["trellis2", "procedural-manifold", "procedural-bpy", "tripo-api", "meshy-api"]
+  },
+  "requiredSafetyGuards": [
+    "kill_plane",
+    "unstuck_rescue",
+    "boundary_wall",
+    "fixed_timestep",
+    "save_atomicity",
+    "input_debounce",
+    "pso_prewarm"
+  ]
+}
