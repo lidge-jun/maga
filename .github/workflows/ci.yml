@@ -11,12 +11,18 @@ permissions:
 jobs:
   cli:
     name: CLI and installer (Python ${{ matrix.python }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        # 3.8 is the oldest version OpenGame supports. setup-python still provides it on ubuntu-24.04.
-        python: ["3.8", "3.9", "3.12"]
+        include:
+          # 3.8 & 3.9 prebuilds live on ubuntu-24.04; 3.12 runs on ubuntu-latest (26.04).
+          - python: "3.8"
+            os: ubuntu-24.04
+          - python: "3.9"
+            os: ubuntu-24.04
+          - python: "3.12"
+            os: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
