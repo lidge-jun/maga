@@ -106,7 +106,12 @@ async function launchChrome(browserPath, requestedUserDataDir) {
   ];
   // Never touch the user's credential store: a fresh or CI HOME would block on a keychain prompt.
   if (process.platform === 'darwin') args.push('--use-mock-keychain');
-  if (process.platform === 'linux') args.push('--password-store=basic');
+  if (process.platform === 'linux') {
+    args.push('--password-store=basic', '--enable-unsafe-swiftshader');
+    if (process.env.CI) {
+      args.push('--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=swiftshader');
+    }
+  }
   args.push('about:blank');
 
   const proc = spawn(browserPath, args, { stdio: ['ignore', 'ignore', 'pipe'] });

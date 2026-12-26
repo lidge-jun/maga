@@ -111,6 +111,8 @@
 | `realworld-osm` 또는 `landmarks[]` + `qa/soak-report.json` | 파일 존재 시 `SOAK_MIRROR_INCOMPLETE` / `TRAVERSAL_STUCK_FOUND` / `QA_REPORT_INCOMPLETE` (`ERROR`), 해시 누락·불일치 `QA_REPORT_UNBOUND` / `QA_REPORT_STALE` (`WARNING`) | 미존재 시 `SOAK_REPORT_MISSING` (`ERROR`), 해시 불일치 `ERROR` | 미적용 (0건) |
 | `humanoid: true` 3D 에셋 + `qa/character-metrics.json` | 필수 필드 누락 `QA_REPORT_INCOMPLETE` (`ERROR`), `GAIT_METRIC_OUT_OF_RANGE` / `FACE_QUALITY_DEFECT` / `HUMAN_VISUAL_SIGN_OFF_PENDING` (`WARNING`) | 미존재 시 `CHARACTER_METRICS_MISSING` (`ERROR`), 위 항목 모두 `ERROR` | 미적용 (0건) |
 | `qa/visual-signoff.json` 존재 | PNG 해시 불일치 시 `QA_EVIDENCE_MISMATCH` (`ERROR`) | `ERROR` | 미적용 (0건) |
+| 웹 스타터(`threejs-webgl`/`threejs-webgpu`/`phaser4`) + `qa/visual-report.json` | 미존재 시 통과 (초안) | 미존재·실패·노후 시 `VISUAL_REPORT_MISSING` / `VISUAL_REPORT_FAILED` / `QA_REPORT_STALE` (`ERROR`) | `opengame verify --ship`으로 일괄 통과 |
+| `opengame.json` `optimizationStage` vs `world-spec.json` | 모순 시 `CONFIG_WORLD_CONTRADICTION` (`WARNING`) | `ERROR` | 실설정 일치 시 0건 |
 | `visualTier: "greybox-primitive"` / `pipeline: "primitive-assembly"` | `PRIMITIVE_ASSEMBLY_SHIP_BLOCKED` (`WARNING`) | `ERROR` | 실에셋 완성본 0건 |
 | `quest-graph.json` (`setsFlags` 선언 시) | `QUEST_FLAG_UNREAD` (`WARNING`) | `ERROR` | 미적용 (0건) |
 | `qa/city-visual-report.json` / `cityVisualAudit` 존재 | `CITY_FACADE_OR_SHADOW_DEFECT` (`WARNING`) | `ERROR` | 미적용 (0건) |

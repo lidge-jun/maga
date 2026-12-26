@@ -10,10 +10,10 @@
   - Fixed the `pyproject.toml` wheel build and the Claude Code, Codex and Cursor plugin manifests.
 - **License firewall and `--ship` checks:**
   - The license firewall now checks the `generator`, `model`, `source` and `license` fields, blocks non-commercial 3D assets in commercial projects, and requires `postprocessed: true` on Tripo and Meshy assets.
-  - `--ship` rejects missing or draft visual specs, missing asset files, starter code replaced by comments, recorded runtime errors, and sign-off evidence that is not an image.
+  - `--ship` rejects missing or draft visual specs, missing asset files, starter code replaced by comments, missing/failed `qa/visual-report.json` on web starters (`VISUAL_REPORT_MISSING` / `VISUAL_REPORT_FAILED`), recorded runtime errors, `CONFIG_WORLD_CONTRADICTION`, and sign-off evidence that is not an image.
   - Malformed manifests produce findings instead of Python tracebacks.
 - **Hardened `opengame verify`:**
-  - Blank pages, failed HTTP responses and pages with no detectable game now fail.
+  - Blank or near-uniform frames (`BLANK_OR_UNIFORM_FRAME`), zero draw calls (`ZERO_DRAW_CALLS`), stalled loops, failed HTTP responses, and pages with no detectable game now fail. Linux headless CI automatically enables SwiftShader software WebGL flags.
   - Stale builds fail `--ship`. A missing browser or unsupported Node.js version reports `NOT_RUN` (exit `3`).
   - Content hashes ignore `starter/dist`, so reports stay valid in a clean clone. Temporary browser profiles are always removed.
 - **Starters:** Fixed the `threejs-webgpu` type error, Defold input wiring, Roblox purchase handling, title escaping across engines, and 2D asset seeding.
