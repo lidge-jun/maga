@@ -385,8 +385,8 @@ def find_runtime_defect(
     ticking = ticks is not None and ticks > 0
     frames = liveness.get("rafFrames") or 0
     played = bool(play_loop) and ((play_loop.get("ticksDelta") or 0) > 0 or (play_loop.get("rafDelta") or 0) >= 2)
-    # A worker-rendered canvas is only excused while nothing can be counted. A reported counter that stays at 0 is a stall.
-    uncountable = bool(liveness.get("offscreenCanvas")) and ticks is None
+    # A worker-rendered canvas is only excused while a play_loop probe is present to verify pixel change (a reported counter of 0 or omitted play_loop is a stall).
+    uncountable = bool(liveness.get("offscreenCanvas")) and ticks is None and play_loop is not None
     if frames < 2 and not ticking and not played and not uncountable:
         return (
             "RENDER_LOOP_STALLED",

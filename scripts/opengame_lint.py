@@ -45,15 +45,19 @@ UEFN_CRITICAL_GUARDS = {
 }
 
 # Left-bounded tokens: "tripo3d", "tripo-api" and "trellis2" match, while "tripod" and "hair_cards" do not.
-# It is searched in "generator model source", where each field is a _license_token() and a space separates fields.
+# Ambiguous acronyms/words ("csm", "genie", "shape", "kaedim") only match as standalone/qualified generator tokens,
+# so terms like "csm-shadow", "csm-map", "blender-shape-keys", "genie-lamp-photo" and "kaedim-tutorial-ref" never false-positive.
 AI_MESH_GENERATOR_RE = re.compile(
     r"(?<![a-z0-9])(?:"
     r"tripo(?!ds?(?![a-z0-9]))|meshy|openmodeling|trellis|rodin|hyper-?3d|hunyuan"
-    r"|stable-?fast-?3d|sf3d|spar-?3d|stable-?point-?aware-?3d|sparc-?3d|common-?sense-?machines|kaedim|sloyd"
+    r"|stable-?fast-?3d|sf3d|spar-?3d|stable-?point-?aware-?3d|sparc-?3d|common-?sense-?machines|sloyd"
     r"|instant-?mesh|wonder-?3d|unique-?3d|dream-?fusion|magic-?3d|masterpiece-?(?:studio|x)|neural-?4d|3d-?ai-?studio"
-    r"|(?:csm|lgm|shap-e|point-e|spline-ai)(?![a-z0-9]))"
-    # Everyday words count only as a whole field, so "blender-shape-keys" and "genie-lamp-photo" do not match
-    r"|(?<!\S)(?:(?:luma-?(?:ai-|labs-)?)?genie|(?:openai-)?shape)(?:-(?:e|api|ai|3d|v?\d[\w.]*))*(?!\S)"
+    r"|(?:lgm|shap-e|point-e|spline-ai)(?![a-z0-9]))"
+    r"|(?<!\S)(?:(?:luma-?(?:ai-|labs-)?)?genie|(?:openai-)?shape|csm|kaedim)(?:-(?:e|api|ai|3d|cube|mesh|pro|v?\d[\w.]*))*(?!\S)"
+    r"|(?<![a-z0-9])(?:csm\.ai|kaedim3d(?:\.com)?)(?![a-z0-9])"
+)
+NON_GENERATOR_REF_RE = re.compile(
+    r"(?<![a-z0-9])(?:tutorial|ref|reference|guide|docs?|documentation|notes?|blog|article)(?![a-z0-9])"
 )
 # Generic image/text-to-3D wording, for generators that are not listed above
 AI_3D_MARKER_RE = re.compile(
@@ -567,10 +571,16 @@ def lint_gate_a_assets(
             )
         is_ai_pipeline = bool(AI_PIPELINE_RE.search(_license_token(pipeline)))
         is_procedural = pipeline.startswith("procedural") and not AI_3D_MARKER_RE.search(_license_token(pipeline))
+        gen_model_origin = " ".join(
+            _license_token(provenance[f]) for f in ("generator", "model") if str(provenance[f] or "").strip()
+        )
+        source_tok = _license_token(provenance["source"])
+        source_is_ref_note = bool(NON_GENERATOR_REF_RE.search(source_tok)) and not is_ai_pipeline
+        effective_origin = gen_model_origin if source_is_ref_note else origin
         is_ai_origin = (
             is_ai_pipeline
-            or bool(AI_MESH_GENERATOR_RE.search(origin))
-            or (not is_procedural and bool(AI_3D_MARKER_RE.search(origin)))
+            or bool(AI_MESH_GENERATOR_RE.search(effective_origin))
+            or (not is_procedural and bool(AI_3D_MARKER_RE.search(effective_origin)))
         )
         is_ai_mesh = is_ai_origin and not is_sprite
         if commercial and is_ai_mesh and lic in UNDECLARED_LICENSE_VALUES:

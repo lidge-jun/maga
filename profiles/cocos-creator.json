@@ -3,26 +3,26 @@
   "name": "Cocos Creator 3.8+ (Messenger Mini-Apps & Instant Games)",
   "category": "miniapp",
   "engine": "Cocos Creator 3.8+ (TypeScript)",
-  "renderer": "WebGL2 / WebGPU (실험) / Vulkan / Metal",
+  "renderer": "WebGL2 / WebGPU (experimental) / Vulkan / Metal",
   "language": "TypeScript",
-  "recommendedPhysics": "Builtin AABB / Box2D (2D) / PhysX-Bullet WASM (3D 경량)",
+  "recommendedPhysics": "Builtin AABB / Box2D (2D) / PhysX-Bullet WASM (lightweight 3D)",
   "recommendedNarrative": "OpenGame Quest DAG -> TypeScript Data / Ink (inkjs)",
-  "recommendedAudio": "Cocos AudioSource (미니앱 플랫폼 오디오 컨텍스트 정책 준수)",
-  "recommendedQa": "TypeScript tsc + Jest 로직 테스트 + 미니앱 DevTools(위챗/텔레그램/라인) 실기기 메모리 QA",
+  "recommendedAudio": "Cocos AudioSource (follows mini-app platform audio context rules)",
+  "recommendedQa": "TypeScript tsc + Jest logic tests + mini-app DevTools (WeChat/Telegram/LINE) real-device memory QA",
   "recommendedUseCases": [
-    "위챗(WeChat)·틱톡(Douyin)·라인·카카오·텔레그램 미니앱·Discord Activities 등 메신저 미니게임",
-    "초기 메인 패키지 <=4MB + 서브패키지 스트리밍이 필수인 아시아/모바일 인스턴트 게임",
-    "비주얼 에디터 + TypeScript 워크플로우로 2D/경량 3D 웹·모바일 동시 출시할 때"
+    "Messenger mini-games: WeChat, Douyin, LINE, Kakao, Telegram Mini Apps, and Discord Activities",
+    "Asia/mobile instant games requiring <=4 MB initial main package + subpackage streaming",
+    "Cross-shipping 2D/lightweight 3D web and mobile games with a visual editor + TypeScript workflow"
   ],
   "strengths": [
-    "위챗·틱톡·메타·텔레그램·라인 등 미니게임 플랫폼 원클릭 빌드 파이프라인과 서브패키지 분할이 사실상 업계 표준",
-    "Unity 웹(20~40MB) 대비 훨씬 가벼운 런타임과 모듈 트리셰이킹으로 4MB 초기 패키지 제한 충족 가능",
-    "TypeScript 컴포넌트 구조로 AI 에이전트 코드 생성 및 웹 개발자 온보딩이 쉬움"
+    "De facto standard for one-click mini-game builds and subpackage splitting across WeChat, Douyin, Meta, Telegram, and LINE",
+    "Much lighter runtime and module tree-shaking than Unity Web (20-40 MB), meeting the 4 MB initial package limit",
+    "TypeScript component architecture makes AI code generation and web developer onboarding straightforward"
   ],
   "caveats": [
-    "미니앱 환경은 메인 번들 4MB·전체 캐시·WebView RAM(<=300MB) 제약이 매우 엄격함 -> 원격 에셋 번들 분리 필수",
-    "서구권 콘솔(Switch/PS5/Xbox) 인증 및 AAA 3D 생태계는 Unity 6/Unreal 5 대비 약함",
-    "헤드리스 CLI 빌드는 에디터 바이너리 설치가 필요함"
+    "Mini-app environments strictly enforce 4 MB main bundle, cache caps, and <=300 MB WebView RAM — remote asset bundles are mandatory",
+    "Weaker Western console certification (Switch/PS5/Xbox) and AAA 3D ecosystem compared to Unity 6/Unreal 5",
+    "Headless CLI builds require installing the editor binary"
   ],
   "coordinates": {
     "handedness": "right",
@@ -32,7 +32,7 @@
     "unitName": "meter",
     "unitMeters": 1.0,
     "pivotRule": "bottom_center (0, minY=0, 0)",
-    "importConversionNote": "RH +Y Up, -Z Forward, 1m. glTF 2.0과 직접 호환되며 2D UI 캔버스는 픽셀 단위 별도 레이어 사용."
+    "importConversionNote": "RH +Y Up, -Z Forward, 1m. Directly compatible with glTF 2.0; 2D UI canvas uses a separate pixel-space layer."
   },
   "assetBudget": {
     "maxAssetMb": 2.0,
@@ -44,8 +44,16 @@
     "maxTexturePx": 1024,
     "maxSkinningBonesPerVertex": 4,
     "requireLod": true,
-    "lodPolicy": "메인 패키지 <=4MB 엄수 + 원격 Asset Bundle 스트리밍 + ASTC/ETC2 압축 텍스처",
-    "allowedFormats": [".glb", ".gltf", ".ktx2", ".png", ".webp", ".mp3", ".ogg"],
+    "lodPolicy": "Strict <=4 MB main package + remote Asset Bundle streaming + ASTC/ETC2 compressed textures",
+    "allowedFormats": [
+      ".glb",
+      ".gltf",
+      ".ktx2",
+      ".png",
+      ".webp",
+      ".mp3",
+      ".ogg"
+    ],
     "compression": "Cocos Asset Bundle Subpackaging + ASTC/ETC2/WebP + Meshopt"
   },
   "performanceBudget": {
@@ -64,27 +72,50 @@
     "blockedGenerators": [
       {
         "id": "hunyuan3d",
-        "aliases": ["hunyuan3d", "hunyuan-3d", "hunyuan3d-2", "hunyuan3d-2.0", "hunyuan3d-2.1", "hunyuan3d-2.5", "hunyuan3d-3.0", "tencent-hunyuan"],
+        "aliases": [
+          "hunyuan3d",
+          "hunyuan-3d",
+          "hunyuan3d-2",
+          "hunyuan3d-2.0",
+          "hunyuan3d-2.1",
+          "hunyuan3d-2.5",
+          "hunyuan3d-3.0",
+          "tencent-hunyuan"
+        ],
         "severity": "CRITICAL",
-        "reason": "Tencent Hunyuan Community License는 대한민국(KR), EU, UK 지역 사용을 명시적으로 제외함."
+        "reason": "The Tencent Hunyuan Community License explicitly excludes use in South Korea (KR), the EU, and the UK."
       },
       {
         "id": "triposg-flashvdm",
-        "aliases": ["triposg-flashvdm", "flashvdm"],
+        "aliases": [
+          "triposg-flashvdm",
+          "flashvdm"
+        ],
         "severity": "CRITICAL",
-        "reason": "TripoSG 내부 FlashVDM 파생 코드는 Tencent 지역 제한 라이선스 혼재 위험이 있음."
+        "reason": "FlashVDM-derived code inside TripoSG risks carrying Tencent's region-restricted license."
       }
     ],
     "restrictedGenerators": [
       {
         "id": "cube3d",
-        "aliases": ["cube3d", "cube-3d", "roblox-cube", "cubepart"],
+        "aliases": [
+          "cube3d",
+          "cube-3d",
+          "roblox-cube",
+          "cubepart"
+        ],
         "severity": "CRITICAL",
         "blockCommercial": true,
-        "reason": "Roblox Cube 3D 가중치는 CUBE3D Research-Only RAIL-MS License(학술/연구 전용)."
+        "reason": "Roblox Cube 3D weights use the CUBE3D Research-Only RAIL-MS License (academic/research use only)."
       }
     ],
-    "recommendedGenerators": ["trellis2", "procedural-manifold", "procedural-bpy", "tripo-api", "meshy-api"]
+    "recommendedGenerators": [
+      "trellis2",
+      "procedural-manifold",
+      "procedural-bpy",
+      "tripo-api",
+      "meshy-api"
+    ]
   },
   "requiredSafetyGuards": [
     "kill_plane",

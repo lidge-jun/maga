@@ -5,24 +5,24 @@
   "engine": "Three.js r174+ (WebGLRenderer)",
   "renderer": "WebGL2Renderer",
   "language": "TypeScript",
-  "recommendedPhysics": "three-mesh-bvh / custom AABB-capsule (경량) or Rapier3D WASM (Web Worker)",
+  "recommendedPhysics": "three-mesh-bvh / custom AABB-capsule (lightweight) or Rapier3D WASM (Web Worker)",
   "recommendedNarrative": "Ink (inkjs) + OpenGame Quest DAG JSON",
-  "recommendedAudio": "Web Audio API (HTML <audio> 금지, pointerdown unlock)",
-  "recommendedQa": "Deterministic headless core + Playwright + iOS Safari HTTPS 실기기 메모리 테스트",
+  "recommendedAudio": "Web Audio API (avoid HTML <audio>; unlock on pointerdown)",
+  "recommendedQa": "Deterministic headless core + browser CDP/Playwright verification + iOS Safari HTTPS real-device memory testing",
   "recommendedUseCases": [
-    "Poki / CrazyGames / YouTube Playables / itch.io 포털 배포작",
-    "iOS Safari·구형 Android·4GB 크롬북까지 최광범위 호환이 필요한 3D/2.5D 웹게임",
-    "초기 로딩 5MB 이하, 4초 이내 플레이 진입이 필수인 바이럴 웹게임"
+    "Portal releases for Poki, CrazyGames, YouTube Playables, and itch.io",
+    "3D/2.5D web games requiring broad compatibility across iOS Safari, older Android, and 4 GB Chromebooks",
+    "Viral web games needing <=5 MB initial download and under-4s time to play"
   ],
   "strengths": [
-    "iPhone 첫 프레임 셰이더 컴파일 0.5~3.3초로 WebGPU(6.9~13.5초) 대비 훨씬 빠름",
-    "개별 메시가 많은 장면에서 CPU 오버헤드가 WebGPURenderer보다 1.5~2.4배 낮음",
-    "Poki(초기 <=5MB 권장, +1MB당 이탈률 2~3% 증가) 등 포털 기준 충족에 최적"
+    "iPhone first-frame shader compile (0.5-3.3s) is far faster than WebGPU (6.9-13.5s)",
+    "1.5-2.4x lower CPU overhead than WebGPURenderer in scenes with many separate meshes",
+    "Best fit for strict portal budgets like Poki (<=5 MB recommended; ~2-3% drop-off per extra MB)"
   ],
   "caveats": [
-    "iOS Safari는 ~300MB GPU 메모리 도달 시 webglcontextlost 이벤트 없이 탭을 강제 종료함",
-    "발열 iPhone에서 MSAA는 프레임당 ~10ms 소모 -> FXAA + pixelRatio 1.5~1.8 상한 권장",
-    "WebP 텍스처는 다운로드만 줄이고 VRAM을 줄이지 못함 -> KTX2 압축 필수"
+    "iOS Safari terminates the tab around ~300 MB GPU memory without firing webglcontextlost",
+    "MSAA costs ~10 ms/frame on thermal-throttled iPhones — prefer FXAA and cap pixelRatio at 1.5-1.8",
+    "WebP reduces download size only, not VRAM — use KTX2 GPU texture compression for 3D scenes"
   ],
   "coordinates": {
     "handedness": "right",
@@ -32,7 +32,7 @@
     "unitName": "meter",
     "unitMeters": 1.0,
     "pivotRule": "bottom_center (0, minY=0, 0)",
-    "importConversionNote": "glTF 2.0 기준 RH +Y Up, 1m. 인제스트 단계에서 -Z 정면 정렬 및 양수 스케일 정규화."
+    "importConversionNote": "glTF 2.0 RH +Y Up, 1m. Normalize -Z forward alignment and positive scales at ingest."
   },
   "assetBudget": {
     "maxAssetMb": 2.5,
@@ -44,8 +44,15 @@
     "maxTexturePx": 1024,
     "maxSkinningBonesPerVertex": 4,
     "requireLod": true,
-    "lodPolicy": "캐릭터 2단 이상 LOD + 대량 군중은 VAT(Vertex Animation Texture) + InstancedMesh 1드로우콜",
-    "allowedFormats": [".glb", ".gltf", ".ktx2", ".webp", ".ogg", ".mp3"],
+    "lodPolicy": "At least 2 character LOD tiers + VAT (Vertex Animation Texture) with single-draw-call InstancedMesh for crowds",
+    "allowedFormats": [
+      ".glb",
+      ".gltf",
+      ".ktx2",
+      ".webp",
+      ".ogg",
+      ".mp3"
+    ],
     "compression": "EXT_meshopt_compression + KTX2 (ETC1S/UASTC) + Brotli"
   },
   "performanceBudget": {
@@ -64,27 +71,50 @@
     "blockedGenerators": [
       {
         "id": "hunyuan3d",
-        "aliases": ["hunyuan3d", "hunyuan-3d", "hunyuan3d-2", "hunyuan3d-2.0", "hunyuan3d-2.1", "hunyuan3d-2.5", "hunyuan3d-3.0", "tencent-hunyuan"],
+        "aliases": [
+          "hunyuan3d",
+          "hunyuan-3d",
+          "hunyuan3d-2",
+          "hunyuan3d-2.0",
+          "hunyuan3d-2.1",
+          "hunyuan3d-2.5",
+          "hunyuan3d-3.0",
+          "tencent-hunyuan"
+        ],
         "severity": "CRITICAL",
-        "reason": "Tencent Hunyuan Community License는 대한민국(KR), EU, UK 지역 사용을 명시적으로 제외함."
+        "reason": "The Tencent Hunyuan Community License explicitly excludes use in South Korea (KR), the EU, and the UK."
       },
       {
         "id": "triposg-flashvdm",
-        "aliases": ["triposg-flashvdm", "flashvdm"],
+        "aliases": [
+          "triposg-flashvdm",
+          "flashvdm"
+        ],
         "severity": "CRITICAL",
-        "reason": "TripoSG 내부 FlashVDM 파생 코드는 Tencent 지역 제한 라이선스 혼재 위험이 있음."
+        "reason": "FlashVDM-derived code inside TripoSG risks carrying Tencent's region-restricted license."
       }
     ],
     "restrictedGenerators": [
       {
         "id": "cube3d",
-        "aliases": ["cube3d", "cube-3d", "roblox-cube", "cubepart"],
+        "aliases": [
+          "cube3d",
+          "cube-3d",
+          "roblox-cube",
+          "cubepart"
+        ],
         "severity": "CRITICAL",
         "blockCommercial": true,
-        "reason": "Roblox Cube 3D 가중치는 CUBE3D Research-Only RAIL-MS License(학술/연구 전용)."
+        "reason": "Roblox Cube 3D weights use the CUBE3D Research-Only RAIL-MS License (academic/research use only)."
       }
     ],
-    "recommendedGenerators": ["trellis2", "procedural-manifold", "procedural-bpy", "tripo-api", "meshy-api"]
+    "recommendedGenerators": [
+      "trellis2",
+      "procedural-manifold",
+      "procedural-bpy",
+      "tripo-api",
+      "meshy-api"
+    ]
   },
   "requiredSafetyGuards": [
     "kill_plane",

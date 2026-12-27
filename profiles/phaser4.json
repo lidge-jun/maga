@@ -6,24 +6,24 @@
   "engine": "Phaser 4 (Beam WebGL + Canvas2D)",
   "renderer": "Phaser Beam WebGL (Canvas2D fallback)",
   "language": "TypeScript",
-  "recommendedPhysics": "Phaser Arcade Physics (AABB 초경량) or Matter.js (2D 강체)",
+  "recommendedPhysics": "Phaser Arcade Physics (lightweight AABB) or Matter.js (2D rigid body)",
   "recommendedNarrative": "Ink (inkjs) / Yarn + OpenGame Quest DAG JSON",
   "recommendedAudio": "Phaser WebAudioSoundManager (Web Audio API, pointerdown unlock)",
-  "recommendedQa": "Deterministic headless core + Playwright + iOS Safari HTTPS 모바일 터치/메모리 테스트",
+  "recommendedQa": "Deterministic headless core + browser CDP/Playwright verification + iOS Safari HTTPS mobile touch/memory testing",
   "recommendedUseCases": [
-    "Poki / CrazyGames / YouTube Playables / itch.io 2D 포털 배포작",
-    "픽셀아트·플랫포머·로그라이크·탑다운 액션·타일맵 아케이드 웹게임",
-    "초기 로딩 5MB 이하, iPhone 1초대 즉각 진입이 필수인 2D 바이럴 웹게임"
+    "2D portal releases for Poki, CrazyGames, YouTube Playables, and itch.io",
+    "Pixel-art, platformer, roguelike, top-down action, and tilemap web arcade games",
+    "2D viral web games needing <=5 MB initial download and ~1s mobile entry"
   ],
   "strengths": [
-    "SpriteGPULayer·TilemapGPULayer 단일 드로우콜 배치로 수천 개 스프라이트도 60fps 유지",
-    "물리(Arcade/Matter)·입력·타일맵·카메라·오디오·트윈이 기본 내장되어 2D 제작 속도 최상",
-    "MIT 라이선스, 브라우저 99%+ 호환, Three.js 3D 오버헤드 없이 초경량 번들 구성"
+    "SpriteGPULayer and TilemapGPULayer batch thousands of sprites at 60 fps in minimal draw calls",
+    "Built-in physics (Arcade/Matter), input, tilemaps, camera, audio, and tweens enable rapid 2D iteration",
+    "MIT license, 99%+ browser compatibility, and ultra-light bundles without 3D engine overhead"
   ],
   "caveats": [
-    "기본 렌더러가 WebGL/Canvas2D 기반(WebGPU 미채택)이며, 3D 조명·깊이감이 필요하면 Three.js/Godot 권장",
-    "텍스처 아틀라스 패킹 없이 개별 PNG 수백 장 로드 시 드로우콜·iOS VRAM(<=300MB) 급증",
-    "고DPI 모바일에서 캔버스 해상도 무제한 확장 시 필레이트 병목 -> devicePixelRatio <= 2 제한 권장"
+    "WebGL/Canvas2D renderer (no WebGPU); choose Three.js or Godot if you need 3D lighting and depth",
+    "Loading hundreds of loose PNGs without atlas packing spikes draw calls and iOS Safari VRAM (<=300 MB)",
+    "Unbounded high-DPI canvas resolution causes mobile fill-rate bottlenecks — cap devicePixelRatio <= 2"
   ],
   "coordinates": {
     "handedness": "2d-screen",
@@ -34,7 +34,7 @@
     "unitMeters": 1.0,
     "pixelsPerMeter": 64,
     "pivotRule": "bottom_center (origin 0.5, 1.0) in 2D sprite space",
-    "importConversionNote": "Phaser 4 화면 좌표는 +X 우측, +Y 하단. 설계 IR은 미터 단위로 유지하고 런타임에서 PPU(64px/m)로 변환."
+    "importConversionNote": "Phaser 4 screen space is +X right, +Y down. Keep the Design IR in meters and convert at runtime via PPU (64 px/m)."
   },
   "assetBudget": {
     "maxAssetMb": 2.0,
@@ -47,8 +47,16 @@
     "maxSpriteAtlasPx": 2048,
     "maxSkinningBonesPerVertex": 0,
     "requireLod": false,
-    "lodPolicy": "2D 텍스처 아틀라스 패킹(최대 2048x2048) + 픽셀아트 integer scale / 벡터 mipmap",
-    "allowedFormats": [".png", ".webp", ".ktx2", ".json", ".ogg", ".mp3", ".tmj"],
+    "lodPolicy": "2D texture atlas packing (max 2048x2048) + integer scaling for pixel art or mipmaps for vector art",
+    "allowedFormats": [
+      ".png",
+      ".webp",
+      ".ktx2",
+      ".json",
+      ".ogg",
+      ".mp3",
+      ".tmj"
+    ],
     "compression": "TexturePacker/FreeTexPacker Atlas + WebP/PNG-8 + Brotli"
   },
   "performanceBudget": {
@@ -67,27 +75,48 @@
     "blockedGenerators": [
       {
         "id": "hunyuan3d",
-        "aliases": ["hunyuan3d", "hunyuan-3d", "hunyuan3d-2", "hunyuan3d-2.0", "hunyuan3d-2.1", "hunyuan3d-2.5", "hunyuan3d-3.0", "tencent-hunyuan"],
+        "aliases": [
+          "hunyuan3d",
+          "hunyuan-3d",
+          "hunyuan3d-2",
+          "hunyuan3d-2.0",
+          "hunyuan3d-2.1",
+          "hunyuan3d-2.5",
+          "hunyuan3d-3.0",
+          "tencent-hunyuan"
+        ],
         "severity": "CRITICAL",
-        "reason": "Tencent Hunyuan Community License는 대한민국(KR), EU, UK 지역 사용을 명시적으로 제외함."
+        "reason": "The Tencent Hunyuan Community License explicitly excludes use in South Korea (KR), the EU, and the UK."
       },
       {
         "id": "triposg-flashvdm",
-        "aliases": ["triposg-flashvdm", "flashvdm"],
+        "aliases": [
+          "triposg-flashvdm",
+          "flashvdm"
+        ],
         "severity": "CRITICAL",
-        "reason": "TripoSG 내부 FlashVDM 파생 코드는 Tencent 지역 제한 라이선스 혼재 위험이 있음."
+        "reason": "FlashVDM-derived code inside TripoSG risks carrying Tencent's region-restricted license."
       }
     ],
     "restrictedGenerators": [
       {
         "id": "cube3d",
-        "aliases": ["cube3d", "cube-3d", "roblox-cube", "cubepart"],
+        "aliases": [
+          "cube3d",
+          "cube-3d",
+          "roblox-cube",
+          "cubepart"
+        ],
         "severity": "CRITICAL",
         "blockCommercial": true,
-        "reason": "Roblox Cube 3D 가중치는 CUBE3D Research-Only RAIL-MS License(학술/연구 전용)."
+        "reason": "Roblox Cube 3D weights use the CUBE3D Research-Only RAIL-MS License (academic/research use only)."
       }
     ],
-    "recommendedGenerators": ["procedural-2d", "manual-sprite", "pixel-art-pipeline"]
+    "recommendedGenerators": [
+      "procedural-2d",
+      "manual-sprite",
+      "pixel-art-pipeline"
+    ]
   },
   "requiredSafetyGuards": [
     "kill_plane",

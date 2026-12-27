@@ -2021,9 +2021,23 @@ def test_r2_english_cli_and_ai_mesh(tmp_root: Path) -> List[str]:
         ("tripod", {"generator": "manual", "source": "camera-tripods-pack", "pipeline": "glb"}),
         ("shape keys", {"generator": "blender-shape-keys", "source": "genie-lamp-photo", "pipeline": "mesh"}),
         ("point end", {"generator": "manual", "source": "spline-airfoil point-end", "pipeline": "mesh"}),
+        ("csm shadow gen", {"generator": "csm-shadow", "pipeline": "glb"}),
+        ("csm map source", {"generator": "manual", "source": "csm-map", "pipeline": "glb"}),
+        ("kaedim tutorial gen", {"generator": "kaedim-tutorial-ref", "pipeline": "glb"}),
+        ("kaedim tutorial source", {"generator": "manual", "source": "kaedim-tutorial-ref", "pipeline": "glb"}),
     ):
         assert raw not in codes_of(mesh_report(**changes)), f"{label} is not an AI mesh"
-    results.append(f"PASS [r2:neutral_ai_mesh] {len(required)} generators x {len(neutral)} neutral pipelines, {len(others)} more names & 7 wordings need post-processing; sprites, procedural & manual pass")
+    # Verify all 11 profiles generate zero Hangul in starter & manifest files on init --with-starter
+    for pid in sorted(EXPECTED_STARTER_FILES):
+        p_init_en = tmp_root / f"init_en_{pid}"
+        rc, out, err = run_bin(["init", str(p_init_en), "--profile", pid, "--with-starter"])
+        assert rc == 0 and not hangul.search(out + err), f"init {pid} emitted Korean: {out} {err}"
+        for f in p_init_en.rglob("*"):
+            if f.is_file() and f.suffix in {".json", ".md", ".ts", ".js", ".mjs", ".html", ".lua", ".gd", ".rpy", ".cs", ".h", ".cpp", ".verse"}:
+                txt = f.read_text(encoding="utf-8", errors="ignore")
+                m = hangul.search(txt)
+                assert m is None, f"init {pid} wrote Korean in {f.relative_to(p_init_en)} near {txt[max(0, m.start()-30):m.start()+30]!r}"
+    results.append(f"PASS [r2:neutral_ai_mesh] {len(required)} generators x {len(neutral)} neutral pipelines, {len(others)} more names & 7 wordings need post-processing; false positives & all 11 English init scaffolds pass")
 
     # 3. A worker-rendered canvas is not an excuse for a stalled game
     worker = {"started": True, "ticksDelta": None, "rafDelta": 0, "offscreenCanvas": True, "offscreenCanvasChanged": True}
@@ -2039,6 +2053,8 @@ def test_r2_english_cli_and_ai_mesh(tmp_root: Path) -> List[str]:
     frame = {"distinctBuckets": 40, "lumaStdDev": 30.0}
     waiting = {"sampleMs": 300, "rafFrames": 0, "ticksDelta": 0, "status": "ready", "offscreenCanvas": True}
     assert (opengame_verify.find_runtime_defect(frame, waiting) or [None])[0] == "RENDER_LOOP_STALLED", "0 ticks and 0 frames is a stall"
+    waiting_no_ticks = {"sampleMs": 300, "rafFrames": 0, "ticksDelta": None, "status": "ready", "offscreenCanvas": True}
+    assert (opengame_verify.find_runtime_defect(frame, waiting_no_ticks) or [None])[0] == "RENDER_LOOP_STALLED", "offscreenCanvas without playLoop must not silently pass"
     assert opengame_verify.find_runtime_defect(frame, waiting, {**worker, "ticksDelta": 12}) is None, "A worker game may wait on its title screen"
     paint = "for (let i = 0; i < 48; i += 1) { g.fillStyle = 'hsl(' + (i * 7.5 + t) + ' 80% ' + (20 + i) + '%)'; g.fillRect(i * 30, 0, 30, 900); }"
     draw = "let g, t = 0; const paint = () => { " + paint + " t += 9; };"
