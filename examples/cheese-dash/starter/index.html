@@ -59,15 +59,15 @@
       }
       .walnut::before {
         border-width: 13px 18px 16px;
-        border-image: url('/ui/btn-walnut.webp') 44 60 52 60 fill / 13px 18px 16px 18px stretch;
+        border-image: url('./ui/btn-walnut.webp') 44 60 52 60 fill / 13px 18px 16px 18px stretch;
       }
       .cheddar::before {
         border-width: 13px 18px 16px;
-        border-image: url('/ui/btn-cheddar.webp') 44 60 52 60 fill / 13px 18px 16px 18px stretch;
+        border-image: url('./ui/btn-cheddar.webp') 44 60 52 60 fill / 13px 18px 16px 18px stretch;
       }
       .paper::before {
         border-width: 8px;
-        border-image: url('/ui/paper-label.webp') 20 fill / 8px stretch;
+        border-image: url('./ui/paper-label.webp') 20 fill / 8px stretch;
       }
 
       /* Carved walnut planks and cheddar wax slabs */
@@ -134,7 +134,7 @@
       }
       .hud-slip::before {
         border-width: 9px;
-        border-image: url('/ui/paper-slip.webp') 22 fill / 9px stretch;
+        border-image: url('./ui/paper-slip.webp') 22 fill / 9px stretch;
         transform: rotate(-0.7deg);
       }
       .hud-row {
@@ -190,7 +190,7 @@
         transition: transform 90ms ease;
       }
       #btn-pause::before {
-        background: url('/ui/token-pause.webp') no-repeat center / 100% 100%;
+        background: url('./ui/token-pause.webp') no-repeat center / 100% 100%;
       }
       #btn-pause:hover { transform: rotate(-6deg); }
       #btn-pause:active { transform: translateY(2px); }
@@ -354,7 +354,7 @@
       }
       .pause-sheet::before,
       .deli-ticket::before {
-        background: url('/ui/paper-ticket.webp') no-repeat center / 100% 100%;
+        background: url('./ui/paper-ticket.webp') no-repeat center / 100% 100%;
         filter: var(--lift-deep);
       }
       #pause-title {
@@ -438,8 +438,8 @@
         line-height: 1;
         white-space: nowrap;
         transform: rotate(9deg);
-        -webkit-mask: url('/ui/stamp-mask.webp') center / 100% 100%;
-        mask: url('/ui/stamp-mask.webp') center / 100% 100%;
+        -webkit-mask: url('./ui/stamp-mask.webp') center / 100% 100%;
+        mask: url('./ui/stamp-mask.webp') center / 100% 100%;
         pointer-events: none;
       }
       .deli-stamp.escaped { color: var(--stamp-gold); }
@@ -552,7 +552,7 @@
       </header>
       <div class="stage-shelf">
         <div class="stage-grid" id="stage-grid" role="tablist" aria-label="도마 스테이지 목록"></div>
-        <button class="slab material cheddar" id="btn-start" type="button">
+        <button class="slab material cheddar" id="btn-start" data-testid="start" type="button">
           <span id="btn-start-label">조식 도마 시작</span>
         </button>
       </div>
@@ -601,6 +601,6 @@
       </div>
     </div>
 
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

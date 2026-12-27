@@ -1,5 +1,6 @@
 import {
   createKeyedRng,
+  EscalationDirector,
   decodeGhostInputs,
   encodeGhostInputs,
   getDailySeedUTC,
@@ -250,6 +251,7 @@ export interface GameState {
   status: GameStatus;
   stageId: number;
   stage: StageConfig;
+  director: EscalationDirector;
   seed: string;
   tick: number;
   elapsedSec: number;
@@ -322,7 +324,17 @@ export function loadStageRecords(): Record<number, StageRecord> {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
-    return JSON.parse(raw) as Record<number, StageRecord>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const records: Record<number, StageRecord> = {};
+    for (const { id } of STAGES) {
+      const row = (parsed as Record<number, StageRecord>)[id];
+      if (row && typeof row.cleared === 'boolean' && Number.isFinite(row.bestDamageKrw) &&
+          (row.bestTimeSec === null || Number.isFinite(row.bestTimeSec))) {
+        records[id] = row;
+      }
+    }
+    return records;
   } catch {
     return {};
   }
@@ -391,6 +403,7 @@ export function createInitialState(
     status: 'ready',
     stageId: stage.id,
     stage,
+    director: new EscalationDirector(stage.queue.length),
     seed: resolvedSeed,
     tick: 0,
     elapsedSec: 0,
@@ -564,6 +577,9 @@ export function stepGame(state: GameState, input: PlayerInput, dt = FIXED_DT): S
     return events;
   }
 
+  // Keep one mask per fixed step, including the frozen frames between props.
+  state.recordedInputs.push((input.powerBatPressed ? 1 : 0) | (input.pushHeld ? 2 : 0));
+
   if (state.hitstopTimer > 0) {
     state.hitstopTimer = Math.max(0, state.hitstopTimer - dt);
     return events;
@@ -582,14 +598,6 @@ export function stepGame(state: GameState, input: PlayerInput, dt = FIXED_DT): S
     return events;
   }
 
-  // Record quantized input for URL ghost
-  const qIn = input.powerBatPressed && state.powerBatCooldown <= 0 ? 2 : input.pushHeld ? 1 : 0;
-  state.recordedInputs.push(qIn);
-
-  // Escalation factor as more items get smashed in the stage
-  const stageRatio = state.brokenItems.length / Math.max(1, state.stage.queue.length);
-  const tensionBoost = 1 + stageRatio * 0.28;
-
   // 1. Owner gaze state machine
   state.ownerTimer += dt;
   if (state.ownerPhase === 'away') {
@@ -605,7 +613,7 @@ export function stepGame(state: GameState, input: PlayerInput, dt = FIXED_DT): S
     } else if (state.ownerTimer >= state.ownerPhaseDuration) {
       state.ownerPhase = 'warning';
       state.ownerTimer = 0;
-      state.ownerPhaseDuration = Math.max(0.28, state.stage.warningSec / (1 + stageRatio * 0.18));
+      state.ownerPhaseDuration = Math.max(0.28, state.stage.warningSec * state.director.warningScale);
       events.ownerWarned = true;
     }
   } else if (state.ownerPhase === 'warning') {
@@ -618,8 +626,8 @@ export function stepGame(state: GameState, input: PlayerInput, dt = FIXED_DT): S
       state.ownerTimer = 0;
       state.ownerPhaseDuration =
         (state.stage.watchMinSec +
-          state.rng('watch') * (state.stage.watchMaxSec - state.stage.watchMinSec)) /
-        (1 + stageRatio * 0.12);
+          state.rng('watch') * (state.stage.watchMaxSec - state.stage.watchMinSec)) *
+        state.director.watchScale;
       state.caughtThisWatch = false;
       state.nerveAwardedThisWatch = false;
       events.ownerTurned = true;
@@ -632,10 +640,10 @@ export function stepGame(state: GameState, input: PlayerInput, dt = FIXED_DT): S
       const rawAway =
         state.stage.awayMinSec +
         state.rng('away') * (state.stage.awayMaxSec - state.stage.awayMinSec);
-      state.ownerPhaseDuration = Math.max(0.68, rawAway / tensionBoost);
+      state.ownerPhaseDuration = Math.max(0.68, rawAway * state.director.awayScale);
       // Arm feint double-check right after turning away on Stages 2-5!
       state.feintArmed =
-        state.stage.feintChance > 0 && state.rng('feint') < state.stage.feintChance * (0.8 + stageRatio * 0.4);
+        state.stage.feintChance > 0 && state.rng('feint') < state.stage.feintChance * state.director.feintScale;
     }
   }
 
@@ -651,7 +659,9 @@ export function stepGame(state: GameState, input: PlayerInput, dt = FIXED_DT): S
   }
 
   // 3. Cat paw extension & push / risky Power Bat physics
-  const canAct = !state.propFalling && state.catShockTimer <= 0;
+  // Once caught, the owner guards the prop until they turn away again.
+  const guarded = state.ownerPhase === 'watching' && state.caughtThisWatch;
+  const canAct = !guarded && !state.propFalling && state.catShockTimer <= 0;
   const wasExtending = state.pawExtend > 0.35;
 
   if (canAct && input.powerBatPressed && state.powerBatCooldown <= 0) {
@@ -663,7 +673,9 @@ export function stepGame(state: GameState, input: PlayerInput, dt = FIXED_DT): S
   } else if (canAct && input.pushHeld) {
     state.pawExtend = Math.min(1, state.pawExtend + dt * 11.5);
     const pushAccel = 2.65 / state.prop.weight;
-    state.propVel = Math.min(1.05 / state.prop.weight, state.propVel + pushAccel * dt);
+    // The tutorial gives the owner time to check each item before it reaches the lip.
+    const pushSpeed = state.stageId === 1 ? 0.30 : 1.05;
+    state.propVel = Math.min(pushSpeed / state.prop.weight, state.propVel + pushAccel * dt);
   } else {
     state.pawExtend = Math.max(0, state.pawExtend - dt * 13.5);
     if (wasExtending && state.pawExtend <= 0.35) {
@@ -709,6 +721,7 @@ export function stepGame(state: GameState, input: PlayerInput, dt = FIXED_DT): S
         priceKrw: state.prop.priceKrw,
       };
       state.brokenItems.push(broken);
+      state.director.step(state.brokenItems.length);
       state.totalDamageKrw += broken.priceKrw;
       state.currentIndex += 1;
       state.hitstopTimer = 0.065;

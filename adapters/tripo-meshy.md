@@ -1,6 +1,6 @@
 # Adapter: Tripo API & Meshy API Hybrid 3D Pipeline
 
-> 목적: 로컬 GPU(RTX 16GB+) 없이 **Tripo API (`hybrid-tripo`)** 또는 **Meshy API (`hybrid-meshy`)**로 생성한 3D 원본 GLB를 안전하게 인제스트하고, **Blender + `gltf-transform` 자동 후처리**와 **`opengame_lint.py` 게이트**를 통과시켜 상업 게임에 투입하는 표준 절차입니다.
+> 목적: 로컬 GPU(공식 Microsoft TRELLIS.2 기준 NVIDIA 24GB+ VRAM / Linux 검증) 없이 **Tripo API (`hybrid-tripo`)** 또는 **Meshy API (`hybrid-meshy`)**로 생성한 3D 원본 GLB를 안전하게 인제스트하고, **Blender + `gltf-transform` 자동 후처리**와 **`opengame_lint.py` 게이트**를 통과시켜 상업 게임에 투입하는 표준 절차입니다.
 
 ---
 

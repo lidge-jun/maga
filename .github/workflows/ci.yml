@@ -1,4 +1,4 @@
-name: OpenGame CI
+name: MAGA CI
 
 on:
   push:
@@ -35,10 +35,14 @@ jobs:
       - name: Check scripts and versions
         run: |
           node --check scripts/cdp_probe.mjs
-          bash -n install.sh bin/opengame
+          bash -n install.sh
+          bash -n bin/maga
+          bash -n bin/opengame
+          test "$(./bin/maga --version | cut -d ' ' -f2)" = "$(./bin/opengame --version | cut -d ' ' -f2)"
+          ./bin/maga recipe game-feel
           python3 - <<'PY'
           import json, re, subprocess
-          cli = subprocess.check_output(["./bin/opengame", "--version"], text=True).split()[1]
+          cli = subprocess.check_output(["./bin/maga", "--version"], text=True).split()[1]
           found = {"pyproject.toml": re.search(r'^version = "(.+)"$', open("pyproject.toml").read(), re.M).group(1)}
           for client in ("claude", "codex", "cursor"):
               path = f".{client}-plugin/plugin.json"
@@ -49,12 +53,12 @@ jobs:
           PY
 
       - name: Run self-test suite
-        run: ./bin/opengame test
+        run: ./bin/maga test
 
       - name: Installer help
         run: |
           ./install.sh --help
-          cat install.sh | bash -s -- --help
+          bash -s -- --help < install.sh
 
       - name: Install, run without the checkout, uninstall
         run: |
@@ -62,40 +66,40 @@ jobs:
           unset XDG_DATA_HOME XDG_CONFIG_HOME CLAUDE_CONFIG_DIR GEMINI_CLI_HOME
           mkdir -p "$HOME"
           cp -R "$GITHUB_WORKSPACE" "$RUNNER_TEMP/checkout"
-          "$RUNNER_TEMP/checkout/bin/opengame" setup --client codex --yes
+          "$RUNNER_TEMP/checkout/bin/maga" setup --client codex --yes
           rm -rf "$RUNNER_TEMP/checkout"
           cd /tmp
-          test "$(readlink "$HOME/.local/bin/opengame")" = "$HOME/.local/share/opengame/bin/opengame"
-          "$HOME/.local/bin/opengame" --version
-          "$HOME/.local/bin/opengame" route --genre arcade --dimension 2d --target web-portal --json > /dev/null
-          "$HOME/.local/bin/opengame" doctor --client codex
-          "$HOME/.local/bin/opengame" uninstall --client codex --yes
-          test ! -e "$HOME/.agents/skills/opengame"
-          test ! -e "$HOME/.local/share/opengame"
-          test ! -L "$HOME/.local/bin/opengame"
+          test "$(readlink "$HOME/.local/bin/maga")" = "$HOME/.local/share/maga/bin/maga"
+          "$HOME/.local/bin/maga" --version
+          "$HOME/.local/bin/maga" route --genre arcade --dimension 2d --target web-portal --json > /dev/null
+          "$HOME/.local/bin/maga" doctor --client codex
+          "$HOME/.local/bin/maga" uninstall --client codex --yes
+          test ! -e "$HOME/.agents/skills/maga"
+          test ! -e "$HOME/.local/share/maga"
+          test ! -L "$HOME/.local/bin/maga"
 
-      - name: Leave files OpenGame did not create alone
+      - name: Leave files MAGA did not create alone
         run: |
           export HOME="$RUNNER_TEMP/home-with-files"
           unset XDG_DATA_HOME
-          mkdir -p "$HOME/.agents/skills/opengame" "$HOME/.local/bin"
-          echo mine > "$HOME/.agents/skills/opengame/notes.txt"
-          echo mine > "$HOME/.local/bin/opengame"
-          if ./bin/opengame setup --client codex --yes; then echo "setup should have refused"; exit 1; fi
-          if ./bin/opengame uninstall --client codex --yes; then echo "uninstall should have refused"; exit 1; fi
-          grep -qx mine "$HOME/.agents/skills/opengame/notes.txt"
-          grep -qx mine "$HOME/.local/bin/opengame"
-          test ! -e "$HOME/.local/share/opengame"
+          mkdir -p "$HOME/.agents/skills/maga" "$HOME/.local/bin"
+          echo mine > "$HOME/.agents/skills/maga/notes.txt"
+          echo mine > "$HOME/.local/bin/maga"
+          if ./bin/maga setup --client codex --yes; then echo "setup should have refused"; exit 1; fi
+          if ./bin/maga uninstall --client codex --yes; then echo "uninstall should have refused"; exit 1; fi
+          grep -qx mine "$HOME/.agents/skills/maga/notes.txt"
+          grep -qx mine "$HOME/.local/bin/maga"
+          test ! -e "$HOME/.local/share/maga"
 
       - name: Piped install from a git repository
         run: |
           export HOME="$RUNNER_TEMP/home-piped"
           unset XDG_DATA_HOME
           mkdir -p "$HOME"
-          export OPENGAME_REPO_URL="file://$GITHUB_WORKSPACE" OPENGAME_REF=HEAD
+          export MAGA_REPO_URL="file://$GITHUB_WORKSPACE" MAGA_REF=HEAD
           cd /tmp
           bash -s -- --client codex < "$GITHUB_WORKSPACE/install.sh"
-          "$HOME/.local/bin/opengame" doctor --client codex > /dev/null
+          "$HOME/.local/bin/maga" doctor --client codex > /dev/null
 
       # Building needs setuptools 77 or later, which requires Python 3.9. The CLI itself runs on 3.8.
       - name: Build the wheel and run it
@@ -106,9 +110,9 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" wheel --no-build-isolation --no-deps --wheel-dir "$RUNNER_TEMP/dist" .
           "$RUNNER_TEMP/venv/bin/pip" install --no-deps "$RUNNER_TEMP"/dist/*.whl
           cd /tmp
-          "$RUNNER_TEMP/venv/bin/opengame" --version
-          "$RUNNER_TEMP/venv/bin/opengame" init "$RUNNER_TEMP/wheel-game" --profile phaser4
-          "$RUNNER_TEMP/venv/bin/opengame" lint --project "$RUNNER_TEMP/wheel-game"
+          "$RUNNER_TEMP/venv/bin/maga" --version
+          "$RUNNER_TEMP/venv/bin/maga" init "$RUNNER_TEMP/wheel-game" --profile phaser4
+          "$RUNNER_TEMP/venv/bin/maga" lint --project "$RUNNER_TEMP/wheel-game"
 
   examples:
     name: Example ${{ matrix.example }}
@@ -116,7 +120,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        example: [cheese-dash, push-it-cat]
+        example: [cheese-dash, push-it-cat, dont-nod-off]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -137,4 +141,4 @@ jobs:
       - name: Verify in a headless browser and lint for release
         run: |
           google-chrome --version
-          ./bin/opengame verify --project examples/${{ matrix.example }} --ship --json
+          ./bin/maga verify --project examples/${{ matrix.example }} --ship --json

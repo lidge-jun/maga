@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""OpenGame Project Initializer CLI.
+"""MAGA Project Initializer CLI.
 
-Initializes a new OpenGame project folder (`bible/`, `world/`, `assets/`,
-`narrative/`, `qa/`, `opengame.json`) pre-calibrated to one of the 6 target
+Initializes a new MAGA project folder (`bible/`, `world/`, `assets/`,
+`narrative/`, `qa/`, `maga.json`) pre-calibrated to one of the 11 target
 profiles so it passes `opengame_lint.py` cleanly out of the box.
 """
 
@@ -81,6 +81,8 @@ VALID_FUN_MODES = (
     "viral-mechanic",
     "hybrid",
 )
+# A new project only plans its AI meshes. Set true after the pipeline below has really run on the generated file.
+POSTPROCESS_NOT_RUN = "pending"
 POSTPROCESS_PIPELINE_STEPS = ["weld", "decimate", "lod", "xatlas", "ktx2", "meshopt"]
 
 
@@ -236,11 +238,11 @@ def adapt_asset_manifest(
         }
 
     if not is_2d and backend in ("tripo", "meshy"):
-        manifest["defaults"]["postprocessed"] = True
+        manifest["defaults"]["postprocessed"] = POSTPROCESS_NOT_RUN
         manifest["defaults"]["postprocessPipeline"] = list(POSTPROCESS_PIPELINE_STEPS)
         manifest["defaults"]["apiKeyEnv"] = "TRIPO_API_KEY" if backend == "tripo" else "MESHY_API_KEY"
     elif not is_2d and backend == "openmodeling":
-        manifest["defaults"]["postprocessed"] = True
+        manifest["defaults"]["postprocessed"] = POSTPROCESS_NOT_RUN
         manifest["defaults"]["postprocessPipeline"] = list(POSTPROCESS_PIPELINE_STEPS)
 
     for asset in manifest.get("assets", []):
@@ -292,14 +294,14 @@ def adapt_asset_manifest(
                 asset["generator"] = "openmodeling"
                 asset["model"] = "trellis2"
                 asset["license"] = "MIT"
-                asset["postprocessed"] = True
+                asset["postprocessed"] = POSTPROCESS_NOT_RUN
                 asset["postprocessPipeline"] = list(POSTPROCESS_PIPELINE_STEPS)
         elif canonical_modeling in ("hybrid-tripo", "hybrid-meshy"):
             if is_ai_slot:
                 asset["pipeline"] = "ai_3d_postprocessed"
                 asset["generator"] = backend
                 asset["license"] = "Commercial-API-Tripo" if backend == "tripo" else "Commercial-API-Meshy"
-                asset["postprocessed"] = True
+                asset["postprocessed"] = POSTPROCESS_NOT_RUN
                 asset["postprocessPipeline"] = list(POSTPROCESS_PIPELINE_STEPS)
 
         if use_turnaround and is_ai_slot:
@@ -468,8 +470,13 @@ def init_project(
     world_spec = adapt_world_spec(world_tpl, profile, title, world_source=world_source)
     save_json(project_dir / "world" / "world-spec.json", world_spec)
 
+    # Keep the older file name when --force rewrites a project that already uses it
+    config_name = "maga.json"
+    if (project_dir / "opengame.json").is_file() and not (project_dir / config_name).is_file():
+        config_name = "opengame.json"
+
     created_files = [
-        "opengame.json",
+        config_name,
         "bible/game-bible.md",
         "design/fun-spec.json",
         "world/world-spec.json",
@@ -530,8 +537,8 @@ def init_project(
         ),
     }
 
-    # 1. opengame.json
-    opengame_cfg = {
+    # 1. maga.json
+    project_config = {
         "schemaVersion": "1.0.0",
         "title": title,
         "genre": genre,
@@ -551,7 +558,7 @@ def init_project(
         "safetyGuards": {guard: True for guard in profile["requiredSafetyGuards"]},
         "optimizationStage": optimization_stage,
     }
-    save_json(project_dir / "opengame.json", opengame_cfg)
+    save_json(project_dir / config_name, project_config)
 
     # 2. bible/game-bible.md
     bible_tpl = (TEMPLATES_DIR / "game-bible.md").read_text(encoding="utf-8")
@@ -645,7 +652,7 @@ def init_project(
         "video": video,
         "funMode": fun_mode,
         "worldSource": world_source,
-        "multiview": opengame_cfg["multiview"],
+        "multiview": project_config["multiview"],
         "title": title,
         "hasStarter": with_starter,
         "starterFiles": starter_files,
@@ -656,11 +663,11 @@ def init_project(
 
 def main(argv: List[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Initialize a new OpenGame project scaffold calibrated to a target profile."
+        description="Initialize a new MAGA project scaffold calibrated to a target profile."
     )
     parser.add_argument("project_dir", nargs="?", default=None, help="Target project directory path (positional)")
     parser.add_argument("--dir", dest="dir_opt", default=None, help="Target project directory path")
-    parser.add_argument("--title", "--name", dest="title", default="Untitled OpenGame", help="Game title")
+    parser.add_argument("--title", "--name", dest="title", default="Untitled MAGA", help="Game title")
     parser.add_argument("--profile", required=True, choices=VALID_PROFILES, help="Target profile ID")
     parser.add_argument("--genre", default="open-world-action", help="Game genre")
     parser.add_argument("--dimension", default="3d", choices=("2d", "2.5d", "3d"), help="Game dimension")
@@ -752,13 +759,13 @@ def main(argv: List[str] | None = None) -> int:
     else:
         starter_note = " + starter/" if summary["hasStarter"] else " (IR only)"
         print(
-            f"Initialized OpenGame project '{summary['title']}' "
+            f"Initialized MAGA project '{summary['title']}' "
             f"({summary['profile']}, modeling={summary['modeling']}{starter_note}) "
             f"at {summary['projectDir']}"
         )
         for rel in summary["createdFiles"]:
             print(f"  + {rel}")
-        print(f"\nRun linter:\n  {ROOT_DIR / 'bin' / 'opengame'} lint --project {summary['projectDir']}")
+        print(f"\nRun linter:\n  {ROOT_DIR / 'bin' / 'maga'} lint --project {summary['projectDir']}")
     return 0
 
 

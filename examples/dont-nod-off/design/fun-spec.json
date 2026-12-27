@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "1.0.0",
+  "funMode": "viral-mechanic",
+  "oneLineVerb": "너는 퇴근길 2호선 직장인, 고개가 양옆 이웃 어깨에 닿기 전에 균형을 잡아 버티며 아아 한 모금으로 목적지 역까지 생존한다.",
+  "silent10sHook": "좌우로 고개가 기울면 이웃이 쳐다보고 균형 호의 표시가 어깨 쪽으로 움직인다. 한쪽을 계속 누르면 바로 어깨에 기댄다.",
+  "coreInputs": [
+    "좌우 균형 잡기 (A·D, ←·→, 화면 양쪽 또는 당기기 버튼)",
+    "아아 한 모금 (Space, Shift 또는 커피컵)"
+  ],
+  "diegeticLossVisual": "기울기와 졸음에 따라 눈을 감고, 한계 각도를 넘으면 이웃 어깨에 기대며 표정이 바뀐다.",
+  "nearMissMetric": "목적지 역까지 남은 거리(m)와 이웃 어깨 직전 최소 여유 각도(°)",
+  "failureComedyHook": "도착까지 남은 거리와 어느 쪽 어깨에 기댔는지를 졸음 단속표에 기록한다.",
+  "instantRetrySec": 0.1,
+  "escalationBeats": [
+    {
+      "atSec": 3.46,
+      "change": "1단계 첫 커브 또는 급정거 예고. 첫 예고 시간은 단계별 최소 간격의 72%로 최소 2.4초다."
+    },
+    {
+      "atSec": 11,
+      "change": "1단계 절반 지점의 예시. 다음 이벤트 간격은 기본값의 86%, 충격은 97.5%다."
+    },
+    {
+      "atSec": 19.8,
+      "change": "1단계 90% 지점의 예시. 간격은 74.8%, 충격은 107.5%다. 92%부터 새 일반 이벤트는 멈춘다."
+    }
+  ],
+  "stageLadder": [
+    {
+      "stage": 1,
+      "name": "강남 → 교대",
+      "durationSec": 22,
+      "failAngleDeg": 47,
+      "twist": "기본 균형, 급커브와 급정거",
+      "distanceM": 380
+    },
+    {
+      "stage": 2,
+      "name": "사당 → 신림",
+      "durationSec": 30,
+      "failAngleDeg": 45,
+      "twist": "가짜 방향 전환과 반대쪽 연속 커브 추가",
+      "distanceM": 560
+    },
+    {
+      "stage": 3,
+      "name": "신도림 환승",
+      "durationSec": 36,
+      "failAngleDeg": 43,
+      "twist": "기침 충격 추가, 연속 커브 확률 증가",
+      "distanceM": 740
+    },
+    {
+      "stage": 4,
+      "name": "막차 11:58",
+      "durationSec": 42,
+      "failAngleDeg": 41,
+      "twist": "가짜 정차와 잦은 연속 커브",
+      "distanceM": 920
+    },
+    {
+      "stage": 5,
+      "name": "36시간 무수면",
+      "durationSec": 48,
+      "failAngleDeg": 38,
+      "twist": "38° 한계, 0.5초 기본 예고와 강한 충격",
+      "distanceM": 1120
+    }
+  ],
+  "shareArtifact": {
+    "type": "png-card-and-url",
+    "template": "[지하철 2호선 졸지 마 · {stageCode} {stageName}] {rank} — {resultSummary}",
+    "supportsDailySeed": true,
+    "supportsGhostUrl": true,
+    "instantRetrySec": 0.1,
+    "resultLineTemplate": "[지하철 2호선 졸지 마 · {stageCode} {stageName}] {rank} — {resultSummary}",
+    "queryParams": [
+      "seed",
+      "stage",
+      "ghost"
+    ],
+    "ghostBits": [
+      "left",
+      "right",
+      "coffee"
+    ]
+  },
+  "socialLoop": "daily-seed-and-url-ghost",
+  "ideaFormula": "너는 퇴근길 2호선 직장인, 고개가 양옆 이웃 어깨에 닿기 전에 균형을 잡아 버티며 아아 한 모금으로 목적지 역까지 생존한다.",
+  "escalationModel": "모든 단계에서 경과 시간 비율에 따라 졸음 증가율과 충격이 계속 커지고 다음 이벤트 간격이 줄어든다. 예고 시각과 종류는 단계와 시드에 따라 달라진다."
+}

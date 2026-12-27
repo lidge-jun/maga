@@ -11,6 +11,7 @@ import {
   decodeGhostInputs,
   encodeGhostInputs,
   getDailySeedUTC,
+  EscalationDirector,
   type EscalationBeat,
 } from '../runtime/viralLoop';
 
@@ -244,6 +245,7 @@ export interface GameState {
   distanceM: number;
   boardSpeedMps: number;
   escalationLevel: number;
+  director: EscalationDirector<(typeof PROGRESS_BEATS)[number]>;
   phaseLabel: string;
 
   // Aftermath hold (250-400ms so the lethal/finish frame stays visible before result sheet opens)
@@ -300,7 +302,17 @@ export function loadStageRecords(): Record<number, StageRecord> {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return {};
-    return JSON.parse(raw) as Record<number, StageRecord>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const records: Record<number, StageRecord> = {};
+    for (const { id } of STAGES) {
+      const row = (parsed as Record<number, StageRecord>)[id];
+      if (row && typeof row.cleared === 'boolean' && Number.isFinite(row.bestPct) &&
+          (row.bestTimeSec === null || Number.isFinite(row.bestTimeSec))) {
+        records[id] = row;
+      }
+    }
+    return records;
   } catch {
     return {};
   }
@@ -388,6 +400,7 @@ export function createInitialState(
     distanceM: 0,
     boardSpeedMps: stage.baseSpeedMps,
     escalationLevel: 0,
+    director: new EscalationDirector(PROGRESS_BEATS),
     phaseLabel: `${stage.code} · ${stage.name}`,
     aftermathTimer: 0,
     resultOpened: false,
@@ -681,14 +694,12 @@ export function stepGame(state: GameState, input: PlayerInput, dt = FIXED_DT): S
 
   // Progress-scaled escalation beats so every stage hits all 3 phases reliably
   const progress = state.distanceM / state.stage.goalDistanceM;
-  for (const pb of PROGRESS_BEATS) {
-    if (progress >= pb.atPct && state.escalationLevel < pb.level) {
-      state.escalationLevel = pb.level;
-      state.boardSpeedMps = state.stage.baseSpeedMps * pb.mult;
-      state.phaseLabel = `${state.stage.code} · ${pb.phase}`;
-      events.beatFired = pb.beat;
-      break;
-    }
+  const beat = state.director.step(progress);
+  if (beat) {
+    state.escalationLevel = beat.level;
+    state.boardSpeedMps = state.stage.baseSpeedMps * beat.mult;
+    state.phaseLabel = `${state.stage.code} · ${beat.phase}`;
+    events.beatFired = beat.beat;
   }
 
   state.dashCooldown = Math.max(0, state.dashCooldown - dt);

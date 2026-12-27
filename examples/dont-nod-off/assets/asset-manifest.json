@@ -1,0 +1,255 @@
+{
+  "schemaVersion": "1.0.0",
+  "commercial": true,
+  "assets": [
+    {
+      "id": "bg-subway-car",
+      "role": "backdrop",
+      "pipeline": "i2i-sprite",
+      "generator": "local-i2i",
+      "license": "MIT",
+      "format": ".jpg",
+      "triangles": 2,
+      "texturePx": 1024,
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "outputPath": "starter/public/art/bg-subway-car.jpg",
+      "fileSizeMb": 0.7751,
+      "category": "backdrop",
+      "drawCalls": 1,
+      "usedBy": "starter/src/main.ts"
+    },
+    {
+      "id": "commuter-body",
+      "role": "character",
+      "pipeline": "i2i-sprite",
+      "generator": "local-i2i",
+      "license": "MIT",
+      "format": ".png",
+      "triangles": 2,
+      "texturePx": 405,
+      "dimensions": [
+        299,
+        405
+      ],
+      "outputPath": "starter/public/art/commuter-body.png",
+      "fileSizeMb": 0.1808,
+      "category": "character",
+      "drawCalls": 1,
+      "usedBy": "starter/src/main.ts"
+    },
+    {
+      "id": "commuter-head-awake",
+      "role": "character",
+      "pipeline": "i2i-sprite",
+      "generator": "local-i2i",
+      "license": "MIT",
+      "format": ".png",
+      "triangles": 2,
+      "texturePx": 422,
+      "dimensions": [
+        293,
+        422
+      ],
+      "outputPath": "starter/public/art/commuter-head-awake.png",
+      "fileSizeMb": 0.1538,
+      "category": "character",
+      "drawCalls": 1,
+      "usedBy": "starter/src/main.ts"
+    },
+    {
+      "id": "commuter-head-sleepy",
+      "role": "character",
+      "pipeline": "i2i-sprite",
+      "generator": "local-i2i",
+      "license": "MIT",
+      "format": ".png",
+      "triangles": 2,
+      "texturePx": 423,
+      "dimensions": [
+        293,
+        423
+      ],
+      "outputPath": "starter/public/art/commuter-head-sleepy.png",
+      "fileSizeMb": 0.157,
+      "category": "character",
+      "drawCalls": 1,
+      "usedBy": "starter/src/main.ts"
+    },
+    {
+      "id": "commuter-head-thunk",
+      "role": "character",
+      "pipeline": "i2i-sprite",
+      "generator": "local-i2i",
+      "license": "MIT",
+      "format": ".png",
+      "triangles": 2,
+      "texturePx": 414,
+      "dimensions": [
+        292,
+        414
+      ],
+      "outputPath": "starter/public/art/commuter-head-thunk.png",
+      "fileSizeMb": 0.1542,
+      "category": "character",
+      "drawCalls": 1,
+      "usedBy": "starter/src/main.ts"
+    },
+    {
+      "id": "neighbor-left",
+      "role": "character",
+      "pipeline": "i2i-sprite",
+      "generator": "local-i2i",
+      "license": "MIT",
+      "format": ".png",
+      "triangles": 2,
+      "texturePx": 497,
+      "dimensions": [
+        336,
+        497
+      ],
+      "outputPath": "starter/public/art/neighbor-left.png",
+      "fileSizeMb": 0.1994,
+      "category": "character",
+      "drawCalls": 1,
+      "usedBy": "starter/src/main.ts"
+    },
+    {
+      "id": "neighbor-right",
+      "role": "character",
+      "pipeline": "i2i-sprite",
+      "generator": "local-i2i",
+      "license": "MIT",
+      "format": ".png",
+      "triangles": 2,
+      "texturePx": 476,
+      "dimensions": [
+        274,
+        476
+      ],
+      "outputPath": "starter/public/art/neighbor-right.png",
+      "fileSizeMb": 0.1701,
+      "category": "character",
+      "drawCalls": 1,
+      "usedBy": "starter/src/main.ts"
+    },
+    {
+      "id": "ui-btn-amber",
+      "role": "ui",
+      "pipeline": "i2i-sprite",
+      "generator": "local-i2i",
+      "license": "MIT",
+      "format": ".png",
+      "triangles": 0,
+      "texturePx": 285,
+      "dimensions": [
+        285,
+        152
+      ],
+      "outputPath": "starter/public/art/ui-btn-amber.png",
+      "fileSizeMb": 0.0697,
+      "category": "ui",
+      "drawCalls": 0,
+      "usedBy": "starter/index.html"
+    },
+    {
+      "id": "ui-btn-emerald",
+      "role": "ui",
+      "pipeline": "i2i-sprite",
+      "generator": "local-i2i",
+      "license": "MIT",
+      "format": ".png",
+      "triangles": 0,
+      "texturePx": 284,
+      "dimensions": [
+        284,
+        152
+      ],
+      "outputPath": "starter/public/art/ui-btn-emerald.png",
+      "fileSizeMb": 0.0672,
+      "category": "ui",
+      "drawCalls": 0,
+      "usedBy": "starter/index.html"
+    },
+    {
+      "id": "ui-btn-ticket",
+      "role": "ui",
+      "pipeline": "i2i-sprite",
+      "generator": "local-i2i",
+      "license": "MIT",
+      "format": ".png",
+      "triangles": 0,
+      "texturePx": 280,
+      "dimensions": [
+        280,
+        140
+      ],
+      "outputPath": "starter/public/art/ui-btn-ticket.png",
+      "fileSizeMb": 0.0518,
+      "category": "ui",
+      "drawCalls": 0,
+      "usedBy": "starter/index.html"
+    },
+    {
+      "id": "ui-coffee-cup",
+      "role": "ui",
+      "pipeline": "i2i-sprite",
+      "generator": "local-i2i",
+      "license": "MIT",
+      "format": ".png",
+      "triangles": 0,
+      "texturePx": 297,
+      "dimensions": [
+        168,
+        297
+      ],
+      "outputPath": "starter/public/art/ui-coffee-cup.png",
+      "fileSizeMb": 0.0668,
+      "category": "ui",
+      "drawCalls": 0,
+      "usedBy": "starter/index.html"
+    },
+    {
+      "id": "ui-hud-sign",
+      "role": "ui",
+      "pipeline": "i2i-sprite",
+      "generator": "local-i2i",
+      "license": "MIT",
+      "format": ".png",
+      "triangles": 0,
+      "texturePx": 284,
+      "dimensions": [
+        284,
+        166
+      ],
+      "outputPath": "starter/public/art/ui-hud-sign.png",
+      "fileSizeMb": 0.0618,
+      "category": "ui",
+      "drawCalls": 0,
+      "usedBy": "starter/index.html"
+    },
+    {
+      "id": "ui-token-pause",
+      "role": "ui",
+      "pipeline": "i2i-sprite",
+      "generator": "local-i2i",
+      "license": "MIT",
+      "format": ".png",
+      "triangles": 0,
+      "texturePx": 238,
+      "dimensions": [
+        238,
+        238
+      ],
+      "outputPath": "starter/public/art/ui-token-pause.png",
+      "fileSizeMb": 0.0813,
+      "category": "ui",
+      "drawCalls": 0,
+      "usedBy": "starter/index.html"
+    }
+  ],
+  "targetProfile": "threejs-webgl",
+  "note": "Seven scene textures and six HTML/CSS images. The three expressions share one head plane. Straps, the balance arc, night streaks and coffee particles are drawn in code. Model version, prompts and source images were not recorded here."
+}

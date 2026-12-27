@@ -1,119 +1,254 @@
-# Reference 13 — Viral Fun Architecture & Idea-to-Playable Implementation Kit
+# Reference 13 — Viral Fun Architecture and Idea-to-Playable Kit
 
-> **핵심 통찰:** 게임의 본질은 재미이며, **시나리오·퀘스트형 재미**(*“다음에 무슨 일이 생기지?”*)와 **바이럴 메커닉형 재미**(*“방금 그거 봤어? 한 판만 더!”*)는 설계 공식과 구현 구조가 완전히 다릅니다.  
-> 이 문서는 유저가 **한 줄 게임 아이디어**를 줬을 때 메뉴·로어·고급 아트보다 먼저 **“30초 안에 웃고 재도전하게 만드는 플레이 가능한 코어 토이 + 공유/확산 루프”**를 즉시 구현하는 실전 청사진입니다.
+> Korean mirror: [13-viral-fun-and-idea-to-playable.ko.md](./13-viral-fun-and-idea-to-playable.ko.md)
+>
+> **Purpose.** Turn a one-line idea into a playable toy that makes people laugh and retry within 30 seconds, then add sharing. Quest-driven fun (*"What happens next?"*) and mechanic-driven fun (*"Did you see that? One more round!"*) need different structures.
+>
+> **Evidence.** Player counts, views and match totals below come from earlier internal research. They were not re-checked for v1.4.0. Several game names are romanized from Korean. Values without a source are MAGA defaults. Research on motivation, difficulty and near-misses is in [Reference 16](./16-science-of-fun-and-player-psychology.md).
+
+Run `maga recipe fun-loop` for the short checklist and `maga choices --topic fun` to compare modes.
 
 ---
 
-## 1. 시나리오형 vs 바이럴 메커닉형 재미 비교 (2024~2026 실측 사례)
+## 1. Quest-driven and mechanic-driven fun
 
-| 축 | `narrative-quest` (시나리오·Quest DAG) | `viral-mechanic` (비서사·메커닉 우선) | 대표 바이럴 사례 |
+| Axis | `narrative-quest` (story and Quest DAG) | `viral-mechanic` (one strong action) | Examples of the second |
 |---|---|---|---|
-| **핵심 동력** | "다음에 무슨 일이 생기지?" | **"방금 그거 봤어? 한 판만 더!"** | 참격두부, 메챠 카멜레온, PEAK |
-| **콘텐츠 단위** | 퀘스트 · 챕터 · 엔딩 | **웃기거나 아까운 실패 장면 1개** | 3cm 남기고 된장국, 들킨 "벽"이 도망감 |
-| **규칙 이해** | 세계관·배경 설명 필요 | **무음 3~10초 클립만 봐도 바로 이해** | 참격두부(X 2,880만 조회), 사과게임 |
-| **체력 / 손실** | 추상적인 HP 숫자·게이지 | **몸/물체 자체가 실제로 잘리거나 망가짐** | 잘려 나가는 두부, 떨어뜨리면 가격 깎이는 R.E.P.O. |
-| **조작 vs 깊이** | 복합 스킬·시스템 | **입력 1~2개**, 대신 10~20초마다 위협 변주 | 두부: 9초 가속, 21초 두 번째 칼 |
-| **실력 양극단** | 초보는 금방 이탈 | **고수 = 묘기 감탄 / 초보 = 대참사 웃음** (둘 다 클립) | 메챠 카멜레온(개발 2명·동접 34만) |
-| **공유 루프** | "스토리 좋더라" (스포일러 제약) | **"나 73% 남김, 넌?" + 바로 플레이 링크** | 참격두부 %, 샴푸 원푸시 칭호 |
-| **리플레이 원천** | 분기·2회차 | **짧은 판 + 일일 시드 / 고스트 / 1대1 / 사람** | 참격두부 1대1(5시간 10만 판), PEAK, MIMESIS |
+| **Drive** | "What happens next?" | **"Did you see that? One more round!"** | *Chamgyeok Dubu* (a tofu-slicing game), *Mecha Chameleon*, PEAK |
+| **Content unit** | Quest, chapter, ending | **One funny or painfully close failure** | Turned into soup with 3 cm left. A discovered "wall" runs away |
+| **Learning the rules** | Needs context and story | **A silent 3–10 s clip explains it** | *Chamgyeok Dubu* (28.8M views on X), the apple number puzzle |
+| **Health and loss** | Abstract HP number or bar | **The body or object is visibly cut or broken** | Tofu that gets sliced away, R.E.P.O. loot that loses value when dropped |
+| **Input and depth** | Several skills and systems | **1–2 inputs**, with a new threat every 10–20 s | Tofu speeds up at 9 s and adds a second blade at 21 s |
+| **Skill extremes** | Beginners leave early | **Experts impress and beginners fail comically**, and both make good clips | *Mecha Chameleon* (2 developers, 340K concurrent players) |
+| **Sharing** | "The story was good", limited by spoilers | **"I kept 73%. You?" with a play link** | Tofu percentage, one-push shampoo titles |
+| **Replay source** | Branches and second playthroughs | **Short rounds, daily seed, ghost, 1v1, other people** | Tofu 1v1 (100K matches in 5 hours), PEAK, MIMESIS |
 
-> **현실 체크:** 바이럴/협동 히트작은 매출의 약 60%가 첫 3개월에 집중되고 생존자 편향이 큽니다. 반대로 *Infinite Craft*·*Worldcraft*처럼 “무한 생성”만으로는 클릭 미끼는 되지만 유지력이 약합니다. **핵심 동사(Verb)의 손맛 + 빠른 후속 업데이트(참격두부: 3일 뒤 1대1, 5일 뒤 새 셰프)**가 확산 수명을 결정합니다.
-
----
-
-## 2. 아이디어를 받자마자 실행하는 "Toy-First" 5단계 구현 규율
-
-1. **한 줄 동사 공식으로 압축:** `"너는 X이고, Y를 하며, 실수/행동하면 Z가 눈에 보이게 변한다."`  
-   *(예: "너는 두부고, 칼을 좌우로 피하며, 맞으면 몸이 실제로 잘려 나가다 10% 미만이면 된장국이 된다.")*
-2. **순수 시뮬레이션 코어 분리 (`step(state, input)` @ 60Hz):** 렌더링과 완전히 분리된 순수 TS/로직 모듈 1개가 3D/2D 화면·결과 카드·고스트 리플레이·서버 검증·웨이브 공정성 단위 테스트("모든 웨이브에 도달 가능한 안전 경로가 있는가")를 동시에 구동합니다.
-3. **그레이박스 토이 먼저 검증 (메뉴·스토리·고급 3D 금지):** 도형(박스/캡슐/폴리곤) + 입력 1~2개 + 눈에 보이는 물리 변화 + 숫자 1개 + 1초 미만 즉시 재도전(`state = createInitialState(seed)`, 페이지 리로드 금지).
-4. **최소 손맛(Juice)은 첫날부터 포함:** 타격/피격 효과음 1개 + 짧은 히트스톱(35~80ms) + 미세 카메라 셰이크. 메뉴는 빼되 **손맛은 첫 테스트에 포함**합니다.
-5. **무설명 테스트:** 설명 없이 남에게 넘겨 **스스로 재도전을 누르거나 실패에 웃는지** 확인합니다. 안 먹히면 아트를 바꾸지 말고 **동사(Verb)를 바꿉니다.**
+> **Reality check.** Viral and co-op hits earn roughly 60% of revenue in their first three months, and the known examples carry survivorship bias. Endless generation alone, as in *Infinite Craft* or *Worldcraft*, attracts clicks and holds attention poorly. **A satisfying verb and fast updates** extend the life of a hit. *Chamgyeok Dubu* added 1v1 after 3 days and a new chef after 5.
 
 ---
 
-## 3. 바로 갖다 쓰는 촉각·물리 메커닉 프리미티브 3종
+## 2. Toy-first in five steps
 
-### 3-A. 실시간 절단 · 파괴 ("몸이 곧 체력바" — 참격두부·과일/빵 자르기류)
-| 상황 | 권장 구현 (가장 싼 방식부터 선택) | 실전 함정 & 해결 |
+1. **Compress the idea into one sentence.** `"You are X, you do Y, and Z visibly changes when you act or make a mistake."`
+   *(Example. "You are tofu, you dodge a knife left and right, and each hit slices your body until less than 10% remains and you become soup.")*
+2. **Separate a pure simulation core (`step(state, input)` at 60 Hz).** One rendering-free module then drives the 2D or 3D view, result card, ghost replay, server validation and fairness tests such as "every wave has a reachable safe path".
+3. **Test a greybox toy first.** Use boxes, capsules or polygons, 1–2 inputs, a visible physical change, one number and a retry under 1 s (`state = createInitialState(seed)`, with no page reload). Leave out menus, story and finished 3D.
+4. **Include basic feedback on day one.** Add one hit sound, a short hitstop (35–80 ms) and slight camera shake. Feel is part of the first test.
+5. **Hand it over without instructions.** See whether people **retry on their own or laugh when they fail**. If they do not, **change the verb** before you touch the art.
+
+### 2.1 A complete toy core
+
+This example has no renderer. The same function can run the game, a replay and a Node test.
+
+```ts
+export type Status = 'playing' | 'failed' | 'cleared';
+export interface Input { dir: -1 | 0 | 1 }
+export interface State {
+  tick: number; x: number; bladeX: number; bladeIn: number;
+  remaining: number; status: Status; missBy: number; rng: number;
+}
+
+export const TICKS = 60;
+const CLEAR_TICKS = 30 * TICKS;
+const HALF_BODY = 0.5;
+
+export function createInitialState(seed: number): State {
+  return { tick: 0, x: 0, bladeX: 0, bladeIn: 1.2, remaining: 1, status: 'playing', missBy: 0, rng: seed >>> 0 };
+}
+
+// Deterministic. Keep one stream for gameplay and another for decoration.
+function nextRandom(s: State): number {
+  s.rng = (s.rng + 0x6d2b79f5) >>> 0;
+  let t = Math.imul(s.rng ^ (s.rng >>> 15), 1 | s.rng);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+export function step(s: State, input: Input): void {
+  if (s.status !== 'playing') return;
+  const dt = 1 / TICKS;
+  s.tick += 1;
+  s.x = Math.max(-3, Math.min(3, s.x + input.dir * 4 * dt));
+  s.bladeIn -= dt;
+  if (s.bladeIn <= 0) {
+    const gap = Math.abs(s.x - s.bladeX) - HALF_BODY;
+    if (gap < 0) s.remaining = Math.max(0, s.remaining + gap);   // cut depth, measured
+    else s.missBy = gap;                                          // real distance for the result line
+    // Escalation is real gameplay code. Tempo rises at 10 s and 20 s.
+    const tier = s.tick < 10 * TICKS ? 0 : s.tick < 20 * TICKS ? 1 : 2;
+    s.bladeIn = [1.2, 0.9, 0.7][tier];
+    // Aim reaches the walls. A narrower range would let a player hide in a corner.
+    s.bladeX = Math.max(-3, Math.min(3, s.x + (nextRandom(s) - 0.5)));
+  }
+  if (s.remaining < 0.1) s.status = 'failed';
+  else if (s.tick >= CLEAR_TICKS) s.status = 'cleared';
+}
+
+// Retry rebuilds state in memory. Textures, shaders and audio stay loaded.
+export const retry = (seed: number): State => createInitialState(seed);
+```
+
+Test the core before you add art. Confirm that standing still fails, that holding one direction fails, that a dodging bot clears, and that the same seed and inputs give the same final state.
+
+---
+
+## 3. Tactile primitives
+
+### 3-A. Real-time cutting (the body is the health bar)
+
+| Case | Cheapest suitable method | Trap and fix |
 |---|---|---|
-| **납작한 블록·탑다운 절단** *(두부류 최적)* | **2D 볼록 폴리곤 반평면 클리핑 + Three.js `ExtrudeGeometry`** | 큰 조각이 생존·작은 조각이 굴러떨어짐. 짧은 스와이프는 전체 직선으로 연장 후 절단, 극소 파편(면적 임계치 미만) 제거, 교체된 `geometry.dispose()` 필수 |
-| **임의 3D 메시 절단** | `three-pinata` (단면 재질·자동 UV) 또는 `ConvexObjectBreaker.cutByPlane` | 파편 10~50개 상한, `ConvexObjectBreaker`는 플랫 노멀 필요 |
-| **구멍 뚫기 / 불리언** | `three-bvh-csg` | 입력 메시 수밀(watertight) 필수 |
-| **2D (Phaser / Canvas)** | `PolyK.Slice` + Planck.js (또는 Matter.js + `poly-decomp`) | Matter.js는 절단 후 무게중심으로 정점을 자동 재정렬해 조각이 튀므로 **오프셋 보정 필수** |
+| **Flat blocks and top-down cutting** *(best for tofu-style games)* | **2D convex polygon half-plane clipping with Three.js `ExtrudeGeometry`** | Keep the larger piece and let the smaller one fall. Extend short swipes to a full line, drop pieces below an area threshold, and call `geometry.dispose()` on replaced geometry |
+| **Arbitrary 3D meshes** | `three-pinata` (section material and automatic UVs) or `ConvexObjectBreaker.cutByPlane` | Limit pieces to 10–50. `ConvexObjectBreaker` needs flat normals |
+| **Holes and booleans** | `three-bvh-csg` | Input must be watertight |
+| **2D (Phaser or Canvas)** | `PolyK.Slice` with Planck.js, or Matter.js with `poly-decomp` | Matter.js recenters vertices on the center of mass and makes pieces jump, so **correct the offset** |
 
-### 3-B. 표면 페인팅 · 위장 매칭 (메챠 카멜레온류)
-- **빠른 구현:** 레이캐스트 UV → **512~1024px `CanvasTexture`**에 그리기 *(너무 큰 캔버스 매 프레임 업로드는 스터터 유발)*.
-- **고급 구현:** GPU RenderTarget 페인팅 + UV 심(seam) 숨김용 dilation 패스.
-- **멀티플레이 동기화 함정:** 텍스처 전체를 보내지 말고 **브러시 스트로크 `(UV, color, radius)`만 전송**해야 동시 페인팅 끊김 방지.
-- **위장률 채점(솔로·AI·결과 카드용):** 숨은 상태/안 숨은 상태 + 마스크를 저해상도로 렌더 → `readRenderTargetPixelsAsync`(비블로킹) → **CIELAB 색차(6px·16px 2중 스케일)** + 이동/실루엣 경계 페널티. *(단색 평균만 쓰면 엉성한 단색 칠에도 20~80% 점수가 나오는 함정 주의!)*
+### 3-B. Surface painting and camouflage
 
-### 3-C. 무게 · 관성 · 래그돌 코미디 (R.E.P.O. · PEAK류)
-- **무게감 있는 잡기 공식:** `F = clamp(k * (target - grabPoint) - c * velocity, maxF)` — **힘 상한(`clamp`)**을 걸어야 무거운 물체가 처지고 끌리며, 2명이 잡으면 힘이 합쳐져 들리는 물리 코미디가 자연 발생합니다.
-- **파손=가치 하락:** 충돌 임펄스가 임계치를 넘을 때마다 물건의 남은 가치/가격을 실시간 차감(*R.E.P.O.* 패턴).
-- **액티브 래그돌:** Rapier `configureMotorPosition(target, stiffness, damping)` — 다리는 강하게, 팔은 `0.04배` 이하로 헐렁하게 설정해 허우적거리는 코미디 연출. *(Godot + Jolt에서는 `PinJoint3D` 감쇠 미지원 → 직접 스프링 힘 적용)*
+- **Fast version.** Draw at the raycast UV on a **512–1024 px `CanvasTexture`**. Uploading a larger canvas every frame causes stutter.
+- **Advanced version.** Paint into a GPU RenderTarget and add a dilation pass to hide UV seams.
+- **Multiplayer.** Send only **brush strokes `(UV, color, radius)`**. Sending the whole texture stalls simultaneous painting.
+- **Camouflage score.** Render hidden and visible states with a mask at low resolution, read them with `readRenderTargetPixelsAsync`, compare **CIELAB distance at 6 px and 16 px scales**, and penalize movement and silhouette edges. An average color alone gives a crude flat fill 20–80%.
 
----
+### 3-C. Weight, inertia and ragdoll comedy
 
-## 4. 바이럴 리텐션 · 공유 · 무사고 멀티플레이 단계 전략
-
-### 4-A. 즉시 재도전 & 결과 공유 카드 (`starter/src/runtime/viralLoop.ts` 기본 내장)
-- **즉시 재도전 (`instantRetrySec <= 1.5`):** 에셋·셰이더·오디오를 유지한 채 `state = createInitialState(seed)`로만 초기화(절대 `location.reload()` 금지). 사망 연출 중에도 재도전 입력 수락.
-- **결과 카드 3종 세트 (게임오버 직후 탭 전에 미리 그려두기):**
-  1. **PNG 카드 이미지** (남은 % / 아까운 거리 "3cm 앞에서 된장국" / 칭호)
-  2. **텍스트·이모지 요약** (Wordle식 복붙 공유)
-  3. **도전 URL (`?seed=...#ghost=...`)**
-- **모바일 브라우저 함정 2가지:**
-  - **Safari `ClipboardItem`:** `await`를 먼저 호출하면 사용자 제스처가 만료됨 → `new ClipboardItem({ 'image/png': blobPromise })`처럼 **Promise를 내부에 전달**해야 동작.
-  - **X · LINE · 카카오톡 인앱 브라우저 스와이프 "뒤로가기":** 캔버스에 `touch-action: none` 및 가장자리 스와이프 `preventDefault()` 가드 필수 (`guardInAppSwipe()`).
-
-### 4-B. 키 분리 결정론 PRNG · 일일 시드 · URL 고스트 리플레이
-- **Balatro식 키 분리 난수 (`createKeyedRng`):** `mulberry32(hash32(version:dateUTC:streamKey))`로 웨이브·보상·장식 스트림을 분리해 한 시스템 수정이 다른 난수를 깨지 않게 유지.
-- **URL 고스트 (서버 0원으로 대전 느낌 구현):** 고정 60Hz 틱의 양자화된 입력을 RLE 압축하면 **1분 플레이가 수백 바이트** → `#ghost=...` URL 프래그먼트에 그대로 실어 친구에게 도전장 전송.
-
-### 4-C. 서버 폭발 & 빈 로비 방지 — 3단계 출시 공식
-1. **1단계 (Day 1 출시):** 정적 호스팅 + 솔로 + 일일 시드 + 결과 공유 카드 + 도전 URL *(트래픽이 100배 터져도 서버 비용 0원, 다운 0건)*.
-2. **2단계:** URL 고스트 링크로 비동기 경쟁 추가.
-3. **3단계 (실시간 1대1/파티):**
-   - **Cloudflare Durable Objects / PartyServer:** 매치당 오브젝트 1개(절대 전 세계 공용 방 1개 금지 — *Worldcraft*식 100명 서버에 수만 명 몰려 0.6 TPS 붕괴 방지).
-   - **무료 한도 함정:** Durable Objects 무료 티어(일 10만 요청, WS 20:1)는 30Hz 1분 1대1 기준 **하루 약 555판**에서 막힘 → 바이럴 시 유료 플랜 전환(10만 판 ≈ $12 수준) + 빈 방 타이머(`setInterval`) 정리로 휴면(Hibernation) 활성화.
-   - **빈 로비 이탈 방어:** 매칭 대기 중 **5초 경과 시 AI 대전 제안, 12초 경과 시 자동 AI 매칭**으로 초기 대기 이탈(60%+) 차단.
+- **Heavy grab.** `F = clamp(k * (target - grabPoint) - c * velocity, maxF)`. The **force cap** makes heavy objects sag and drag, and two players can lift them together.
+- **Damage as lost value.** Reduce an item's price each time collision impulse passes a threshold, as in *R.E.P.O.*
+- **Active ragdoll.** Use Rapier `configureMotorPosition(target, stiffness, damping)` with strong legs and arms at `0.04x` or less. In Godot with Jolt, `PinJoint3D` damping is unsupported, so apply a spring force yourself.
 
 ---
 
-## 5. 8대 바이럴 재미 체크리스트 (`design/fun-spec.json` · Gate F 자동 검증)
-1. **무음 10초 이해 (`silent10sHook`):** 소리 없이 10초만 봐도 목표와 위험이 즉시 보이는가?
-2. **입력 1~4개 (`coreInputs`):** 조작은 단순하고 깊이는 상황 변화에서 나오는가?
-3. **눈에 보이는 손실 (`diegeticLossVisual`):** 숫자보다 먼저 물체/캐릭터 형태가 변하는가?
-4. **아까운 실패 (`nearMissMetric`):** "3cm 남기고"처럼 거의 성공한 거리를 보여주는가?
-5. **10~20초 에스컬레이션 (`escalationBeats`):** 한 판 안에서 최소 2회 이상 새 위협/가속이 투입되는가?
-6. **실패 코미디 (`failureComedyHook`):** 못해서 망하는 순간 자체가 웃긴 클립이 되는가?
-7. **1초대 즉시 재도전 + 결과 한 줄 (`shareArtifact`):** `instantRetrySec <= 2.0` + 자동 결과 문구/도전 링크가 있는가?
-8. **사람/공유 리플레이 (`socialLoop`):** 일일 시드·고스트·1대1(AI 봇 백필 포함) 중 최소 1개가 설계되어 있는가?
+## 4. Retry, sharing and multiplayer
+
+### 4-A. Instant retry and result card (`starter/src/runtime/viralLoop.ts`)
+
+- **Instant retry (`instantRetrySec <= 1.5`).** Keep assets, shaders and audio, and reset with `state = createInitialState(seed)`. Never call `location.reload()`. Accept retry input during the failure animation. Gate F rejects anything above 2.0 s.
+- **Prepare three result formats before the player taps.**
+  1. **PNG card** with the percentage left, the measured miss ("soup with 3 cm to go") and a title
+  2. **Text or emoji summary** that can be pasted without revealing the answer
+  3. **Challenge URL** (`?seed=...&stage=...#ghost=...`)
+- **Two mobile traps**
+  - **Safari `ClipboardItem`.** An early `await` loses the user gesture. Pass the **Promise itself**, as in `new ClipboardItem({ 'image/png': blobPromise })`.
+  - **Back swipe in X, LINE and KakaoTalk browsers.** Set `touch-action: none` on the canvas and call `preventDefault()` on edge swipes (`guardInAppSwipe()`).
+
+Keep `seed` and `stage` as separate parameters. Packing `&stage=4` inside the seed encodes it as `%26stage%3D4`, and the link opens Stage 1.
+
+```ts
+export interface Challenge { seed: string; stage: number; ghost?: string }
+
+export function buildShareUrl(base: string, c: Challenge): string {
+  const url = new URL(base);
+  url.search = '';
+  url.searchParams.set('seed', c.seed);
+  url.searchParams.set('stage', String(c.stage));
+  url.hash = c.ghost ? `ghost=${encodeURIComponent(c.ghost)}` : '';
+  return url.toString();
+}
+
+export function parseShareUrl(href: string, stageCount: number): Challenge {
+  const url = new URL(href);
+  const stage = Number(url.searchParams.get('stage') ?? 1);
+  const ghost = new URLSearchParams(url.hash.replace(/^#/, '')).get('ghost') ?? undefined;
+  return {
+    seed: url.searchParams.get('seed') ?? 'daily',
+    stage: Number.isInteger(stage) && stage >= 1 && stage <= stageCount ? stage : 1,
+    ghost,
+  };
+}
+
+// One bit per button. Values such as power=2 and hold=2 would make replays ambiguous.
+export const BTN = { left: 1, right: 2, action: 4 } as const;
+export const encodeInput = (i: { left: boolean; right: boolean; action: boolean }): number =>
+  (i.left ? BTN.left : 0) | (i.right ? BTN.right : 0) | (i.action ? BTN.action : 0);
+export const decodeInput = (bits: number) => ({
+  left: (bits & BTN.left) !== 0, right: (bits & BTN.right) !== 0, action: (bits & BTN.action) !== 0,
+});
+```
+
+### 4-B. Keyed random numbers, daily seed and URL ghosts
+
+- **Keyed RNG (`createKeyedRng`).** Use `mulberry32(hash32(version:dateUTC:streamKey))` to separate waves, rewards and decoration. A change in one system then leaves the others alone.
+- **URL ghosts with no server.** Quantized 60 Hz inputs compressed with RLE store **a one-minute run in a few hundred bytes**, which fits in the `#ghost=...` fragment.
+- **Test the round trip.** Encode a run, decode it, replay it, and compare the final state on every stage and every button combination.
+
+### 4-C. Release in three steps
+
+1. **Day 1.** Static hosting, solo play, daily seed, result card and challenge URL. Traffic can grow 100x with no game server.
+2. **Next.** Add asynchronous competition through URL ghosts.
+3. **Real-time 1v1 or party play.**
+   - **Cloudflare Durable Objects or PartyServer.** Use one object per match. A single worldwide room fails quickly. *Worldcraft* dropped to 0.6 TPS when tens of thousands of players reached a server built for 100.
+   - **Free-tier limit.** At 100K requests per day and a 20:1 WebSocket ratio, one-minute 1v1 matches at 30 Hz reach the limit after **about 555 matches per day**. Plan for a paid tier (about $12 per 100K matches) and clear `setInterval` in empty rooms so they can hibernate. Check current pricing.
+   - **Empty lobbies.** Offer an AI match after **5 s** and start one automatically after **12 s**. This reduces the 60%+ early queue drop-off. Tell players when the opponent is an AI.
 
 ---
 
-## 6. 스테이지·난이도 곡선 설계 (`stageLadder` — "너무 쉽고 한 판으로 끝" 방지)
+## 5. Fun checklist (`design/fun-spec.json`, Gate F)
 
-한 번 깨고 끝나는 단일 30초 모드는 초기 클릭은 끌지만 도전 욕구와 재플레이 수명이 짧습니다. `design/fun-spec.json`의 `stageLadder`에 **최소 3~5단계의 뚜렷한 스테이지 사다리**를 설계합니다.
+1. **Silent 10-second read (`silent10sHook`).** Are the goal and danger clear without sound?
+2. **1–4 inputs (`coreInputs`).** Does depth come from changing situations?
+3. **Visible loss (`diegeticLossVisual`).** Does the object or character change before a number does?
+4. **Honest close failure (`nearMissMetric`).** Does the game show the real simulated distance? **Never create or move a result to look close.** The evidence for near-miss effects is mixed, see [Reference 16](./16-science-of-fun-and-player-psychology.md).
+5. **Escalation every 10–20 s (`escalationBeats`).** Does one round add at least two new threats or tempo changes? Core or runtime code must run them. Listing them in JSON is not enough.
+6. **Funny failure (`failureComedyHook`).** Is the losing moment worth sharing?
+7. **Fast retry and one-line result (`shareArtifact`).** Is `instantRetrySec <= 2.0`, with a result line and challenge link?
+8. **People or sharing (`socialLoop`).** Is there at least one of daily seed, ghost, or 1v1 with AI backfill?
 
-| 단계 | 역할 | 핵심 설계 규칙 |
+Gate F uses `FUN_HOOK_MISSING`, `FUN_TOO_MANY_INPUTS`, `FUN_NEAR_MISS_MISSING`, `FUN_ESCALATION_MISSING`, `FUN_ESCALATION_NOT_WIRED`, `FUN_SLOW_RETRY`, `FUN_SHARE_ARTIFACT_MISSING` and `FUN_STAGE_LADDER_SHALLOW`. A pass confirms that the design covers these points. It cannot tell you whether the game is fun.
+
+---
+
+## 6. Stage ladder (`stageLadder`)
+
+A single 30-second mode gets a first click and runs out of challenge. Plan **at least 3–5 distinct stages**.
+
+| Stage | Role | Design rule |
 |---|---|---|
-| **Stage 1 (입문 · 20~30초)** | 규칙 체득 & 첫 성공 | 단일 패턴 위주, 넉넉한 예고(0.65~0.75s), 실수 시 가벼운 손실로 "할 만하다"는 감각 제공 |
-| **Stage 2~3 (변주 · 30~45초)** | 습관 깨기 & 새 기믹 | 플레이어 이동 방향 **선행 예측 조준**, **이중 협공(더블 패턴)**, **사선/횡이동 패턴** 투입 — 단순 좌우 흔들기로는 통과 불가 |
-| **Stage 4 (숙련 · 40~55초)** | 리듬 콤보 & 압박 | 3연타 스태거드 리듬, **좁아진 안전 폭**, 대시/회피 쿨다운 관리가 필수인 패턴 조합 |
-| **Stage 5 (엔드게임 · 마스터)** | 고수 전용 도전 목표 | **가짜 페인트(미끼 예고 후 교차타)**, 4연타 블리츠, 짧은 예고(0.38~0.45s), **더 가혹한 생존 하한(예: 20%)** — 단, 모든 웨이브는 여전히 **수학적으로 피할 수 있는 안전 경로**를 보장 |
+| **Stage 1 (20–30 s)** | Learn one rule and win | One pattern, long telegraph (0.65–0.75 s), light penalties. Make it easier than feels right to the developer |
+| **Stages 2–3 (30–45 s)** | Break habits with new twists | Predictive aim, **double patterns**, diagonal or sweeping threats. Simple back-and-forth movement no longer works |
+| **Stage 4 (40–55 s)** | Rhythm and pressure | Staggered triple hits, **narrower safe space**, patterns that require dash or dodge timing |
+| **Stage 5 (mastery)** | Voluntary expert goal | **Fake telegraphs followed by a cross hit**, four-hit bursts, short telegraph (0.38–0.45 s), **stricter survival floor such as 20%**. Every wave still has a **mathematically reachable safe path** |
 
-- **진행 UX:** 클리어 즉시 1클릭 `"다음 스테이지"` 흐름을 제공하고, 스테이지별 최고 기록(`%`)을 저장합니다. 초반부터 난이도를 체험하고 싶은 플레이어를 위해 스테이지 선택 바를 노출하되, 난이도 배지(`Lv.1 ~ Lv.5`)와 미클리어/클리어 상태를 명확히 구분합니다.
+- **Progression.** After a clear, offer `Next stage` in one click and save the best result (`%`) per stage. Show stage selection with difficulty badges (`Lv.1`–`Lv.5`) and clear status, so experienced players can start higher.
+- **Add one new rule per stage**, then combine it with a known rule. Raising only speed or health gets repetitive.
+- **Test lazy strategies.** Holding one button or standing still must not clear Stage 1.
 
 ---
 
-## 7. 게임 UI·시각 가독성 연계 (`references/14-game-art-and-ui-direction.md`)
+## 7. Onboarding, flow, difficulty and telemetry checklist
 
-웹 대시보드/SaaS 규칙(흰 둥근 카드, 중립 단색 크롬, 중앙 설명 모달)을 게임 위에 그대로 얹으면 오히려 이질적인 템플릿처럼 보입니다. 게임 UI·비주얼 디렉션과 Gate G 검증 기준의 정본은 **`references/14-game-art-and-ui-direction.md`**입니다. 핵심 요약만 짚으면:
+**Onboarding**
+- [ ] The first input works within 3 s, and the first success arrives within 15 s. [Default]
+- [ ] Rules are shown through the level. No text box blocks the first round.
+- [ ] A new player can state the goal after one failure.
 
-1. **첫 화면은 살아 있는 게임 월드 자체:** 데스크톱·390px 모바일 모두에서 플레이어와 핵심 동사가 가려지지 않아야 합니다.
-2. **UI보다 위협이 먼저 읽히게(3계층 명도 분리):** 바닥(플레이필드)을 차분하게 두고 플레이어(`ΔL* ≥ 25`)·활성 위협(`ΔL* ≥ 30`)이 먼저 튀게 하며, HUD는 위협보다 조용한 게임 재질 톤을 유지합니다.
-3. **4계층 정보 배치:** 물체 자체 변화는 **다이이제틱**, 바닥 예고 타이밍 바는 **스페이셜**, 화면 가장자리 압박은 **메타**, 정확한 수치·시스템 조작(음소거·흔들림 줄이기)만 **HUD**에 둡니다. 버튼 아이콘에 이모지 대신 모노크롬 SVG를 씁니다.
-4. **여운(Aftermath) 250~400ms 확보:** 마지막 타격·파괴 순간에 결과 모달을 같은 틱에 덮어 버리지 않고 250~400ms 여운을 보여 주되, 재도전 입력은 여운 중에도 즉시 수락합니다.
+**Flow**
+- [ ] The game shows the cause of every failure.
+- [ ] Safe and risky routes appear inside the same wave, so players choose difficulty through play.
+- [ ] No difficulty dialog interrupts a run.
+- [ ] After a failure, the next attempt starts in under 1 s.
+
+**Difficulty**
+- [ ] Every wave has a reachable safe path, confirmed by a bot.
+- [ ] Each stage adds no more than one new rule.
+- [ ] Standing still and holding one input both fail on Stage 1.
+- [ ] First-try clear rates are compared with the targets in [Reference 16](./16-science-of-fun-and-player-psychology.md).
+
+**Telemetry**
+- [ ] `run_start` with stage, seed type and attempt number
+- [ ] `run_end` with result, duration, cause and measured miss distance
+- [ ] `retry` with delay after failure
+- [ ] `stage_unlock`, `stage_select` and `quit` with the last failure count
+- [ ] `share_open`, `share_done` and `challenge_opened` with stage match
+
+Watch voluntary second runs, retry delay and quits after repeated failure. Playtest notes explain the numbers.
+
+---
+
+## 8. Game UI and readability
+
+SaaS conventions such as white rounded cards, neutral chrome and centered explanation dialogs look foreign on top of a game. **[Reference 14](./14-game-art-and-ui-direction.md)** is the main guide for Gate G. The essentials are below.
+
+1. **Open on the live game world.** The player and core verb stay visible on desktop and 390 px mobile.
+2. **Make threats read before UI.** Keep the floor calm, then separate the player (`ΔL* ≥ 25`) and active threats (`ΔL* ≥ 30`). The HUD stays quieter than any threat.
+3. **Place information in the right layer.** Object changes are **diegetic**, floor telegraphs are **spatial**, screen-edge pressure is **meta**, and exact numbers and system controls belong in the **HUD**. Use game-style SVG or sprite icons instead of emoji.
+4. **Leave 250–400 ms of aftermath.** Show the final hit before the result appears, and accept retry input during that time.

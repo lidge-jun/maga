@@ -1,22 +1,25 @@
 #!/usr/bin/env python3
-"""OpenGame Unified CLI (REA-style orchestrator entrypoint).
+"""MAGA (Make Any Game Advanced, formerly OpenGame) unified CLI.
 
 Subcommands:
   setup    Install the self-contained CLI + skill bundle for coding agent clients
-  update   Re-sync installations that OpenGame already manages
-  uninstall  Remove only what OpenGame installed
+  update   Re-sync installations that MAGA already manages
+  uninstall  Remove only what MAGA installed
   doctor   Inspect local game-dev toolchain & report readiness per target profile
   choices  Display the 7 core user decision matrices & tradeoffs (incl. WebGL vs WebGPU, OSM World, Multi-View i2i, Optimization)
   route    Recommend optimal stack, tradeoffs, and copy-pasteable init command
   init     Scaffold Design IR + runnable target-specific starter code (+ optimization runtime modules)
   lint     Run deterministic 5-gate + starter integrity pre-ship linter
-  verify   Run the headless browser check and write qa/visual-report.json
-  test     Run full OpenGame self-test & regression suite
+  verify   Run the headless browser check, play the game briefly and write qa/visual-report.json
+  playtest Alias of verify
+  recipe   Print a copy-paste game-quality recipe with concrete numbers
+  test     Run full MAGA self-test & regression suite
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
 import contextlib
 import json
 import os
@@ -27,6 +30,7 @@ import sys
 import tempfile
 import time
 import traceback
+import warnings as python_warnings
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -41,11 +45,12 @@ import opengame_verify
 import route_stack
 
 ROOT_DIR = SCRIPTS_DIR.parent
-VERSION = "1.3.0"
+VERSION = "1.4.0"
 
 SUPPORTED_CLIENTS = ("claude_code", "codex", "cursor", "antigravity", "gemini_cli", "opencode")
 BUNDLE_ENTRIES = (
     "SKILL.md",
+    "SKILL.ko.md",
     "LICENSE",
     "bin",
     "scripts",
@@ -57,6 +62,7 @@ BUNDLE_ENTRIES = (
 # Files an installed bundle needs before the CLI and the skill can work at all.
 REQUIRED_BUNDLE_FILES = (
     "SKILL.md",
+    "bin/maga",
     "bin/opengame",
     "scripts/opengame.py",
     "scripts/init_game.py",
@@ -67,8 +73,20 @@ REQUIRED_BUNDLE_FILES = (
     "scripts/cdp_probe.mjs",
     "profiles/threejs-webgl.json",
 )
-MANAGED_MARKER = ".opengame-managed.json"
-MANAGED_BY = "opengame"
+# Python files that must also parse, because a truncated or damaged copy still exists and is not empty.
+RUNTIME_PYTHON_FILES = (
+    "scripts/opengame.py",
+    "scripts/opengame_lint.py",
+    "scripts/opengame_verify.py",
+    "scripts/init_game.py",
+    "scripts/route_stack.py",
+    "scripts/starter_templates.py",
+)
+MANAGED_MARKER = ".maga-managed.json"
+MANAGED_BY = "maga"
+# Installs made before the rename use their own names and marker. MAGA reports them and never deletes them.
+LEGACY_NAME = "opengame"
+LEGACY_MARKER = ".opengame-managed.json"
 
 
 class CliError(Exception):
@@ -94,27 +112,27 @@ def resolve_client_skill_dir(client: str) -> Path:
     home = Path.home()
     if client == "claude_code":
         base = Path(os.environ.get("CLAUDE_CONFIG_DIR") or (home / ".claude"))
-        return base / "skills" / "opengame"
+        return base / "skills" / "maga"
     if client in ("codex", "cursor", "opencode"):
-        return home / ".agents" / "skills" / "opengame"
+        return home / ".agents" / "skills" / "maga"
     if client == "gemini_cli":
         base = Path(os.environ.get("GEMINI_CLI_HOME") or home)
-        return base / ".agents" / "skills" / "opengame"
+        return base / ".agents" / "skills" / "maga"
     if client == "antigravity":
-        return home / ".gemini" / "config" / "skills" / "opengame"
+        return home / ".gemini" / "config" / "skills" / "maga"
     raise ValueError(f"Unsupported client '{client}'. Expected one of: {', '.join(SUPPORTED_CLIENTS)} or 'all'")
 
 
 def resolve_runtime_dir() -> Path:
-    """Stable per-user home of the CLI, independent of where OpenGame was installed from."""
+    """Stable per-user home of the CLI, independent of where MAGA was installed from."""
     data_home = os.environ.get("XDG_DATA_HOME") or ""
     # The XDG spec says relative values must be ignored.
     base = Path(data_home) if os.path.isabs(data_home) else Path.home() / ".local" / "share"
-    return base / "opengame"
+    return base / "maga"
 
 
 def resolve_bin_link() -> Path:
-    return Path.home() / ".local" / "bin" / "opengame"
+    return Path.home() / ".local" / "bin" / "maga"
 
 
 def _same_path(a: Path, b: Path) -> bool:
@@ -122,7 +140,7 @@ def _same_path(a: Path, b: Path) -> bool:
 
 
 def read_managed_marker(path: Path) -> Optional[Dict[str, Any]]:
-    """Return the ownership marker, or None when OpenGame did not create this directory."""
+    """Return the ownership marker, or None when MAGA did not create this directory."""
     marker = path / MANAGED_MARKER
     if os.path.islink(str(path)) or os.path.islink(str(marker)) or not os.path.isfile(str(marker)):
         return None
@@ -152,11 +170,11 @@ def _path_state(path: Path) -> str:
 
 
 def _link_runtime_root(link: Path) -> Optional[Path]:
-    """Directory that <root>/bin/opengame belongs to when link is a symlink of that shape."""
+    """Directory that <root>/bin/maga belongs to when link is a symlink of that shape."""
     if not os.path.islink(str(link)):
         return None
     target = Path(os.path.normpath(os.path.join(str(link.parent), os.readlink(str(link)))))
-    if target.name != "opengame" or target.parent.name != "bin":
+    if target.name != "maga" or target.parent.name != "bin":
         return None
     return target.parent.parent
 
@@ -180,9 +198,28 @@ def missing_bundle_files(path: Path) -> List[str]:
     expected += [f"profiles/{pid}.json" for pid in TARGET_REQUIREMENTS if f"profiles/{pid}.json" not in expected]
     # An empty file is as broken as a missing one (interrupted copy, full disk)
     missing = [rel for rel in expected if not os.path.isfile(str(path / rel)) or os.path.getsize(str(path / rel)) == 0]
-    if "bin/opengame" not in missing and not os.access(str(path / "bin" / "opengame"), os.X_OK):
-        missing.append("bin/opengame (not executable)")
+    for rel in ("bin/maga", "bin/opengame"):
+        if rel not in missing and not os.access(str(path / rel), os.X_OK):
+            missing.append(f"{rel} (not executable)")
     return missing
+
+
+def invalid_bundle_files(path: Path) -> List[str]:
+    """Runtime Python files that exist but do not parse. Missing files belong to missing_bundle_files()."""
+    invalid: List[str] = []
+    for rel in RUNTIME_PYTHON_FILES:
+        try:
+            source = (path / rel).read_bytes()
+        except OSError:
+            continue
+        try:
+            with python_warnings.catch_warnings():
+                python_warnings.simplefilter("ignore")
+                ast.parse(source, filename=rel)
+        except (SyntaxError, ValueError) as exc:  # ValueError covers null bytes
+            line = getattr(exc, "lineno", None)
+            invalid.append(f"{rel} (syntax error{f' at line {line}' if line else ''})")
+    return invalid
 
 
 def _clients_for(client: str) -> List[str]:
@@ -205,18 +242,20 @@ def inspect_client_registrations(client_filter: Optional[str] = None) -> List[Di
         dest = resolve_client_skill_dir(cid)
         present = os.path.lexists(str(dest))
         missing = missing_bundle_files(dest) if present else []
+        invalid = invalid_bundle_files(dest) if present else []
         marker = read_managed_marker(dest)
-        status = "NOT_INSTALLED" if not present else ("CORRUPT" if missing else "INSTALLED")
+        status = "NOT_INSTALLED" if not present else ("CORRUPT" if missing or invalid else "INSTALLED")
         rows.append(
             {
                 "client": cid,
                 "skillDir": str(dest),
                 "status": status,
                 "skillFileExists": os.path.isfile(str(dest / "SKILL.md")),
-                "runtimeCliExists": os.path.isfile(str(dest / "bin" / "opengame")),
+                "runtimeCliExists": os.path.isfile(str(dest / "bin" / "maga")),
                 "managed": marker is not None,
                 "installedVersion": (marker or {}).get("version"),
                 "missing": missing,
+                "invalid": invalid,
             }
         )
     return rows
@@ -227,16 +266,18 @@ def inspect_runtime() -> Dict[str, Any]:
     link = resolve_bin_link()
     present = os.path.lexists(str(runtime_dir))
     missing = missing_bundle_files(runtime_dir) if present else []
+    invalid = invalid_bundle_files(runtime_dir) if present else []
     marker = read_managed_marker(runtime_dir)
     link_state = _bin_link_state(link, runtime_dir)
     if link_state == "managed" and not os.path.exists(str(link)):
         link_state = "broken"
     return {
         "path": str(runtime_dir),
-        "status": "NOT_INSTALLED" if not present else ("CORRUPT" if missing else "INSTALLED"),
+        "status": "NOT_INSTALLED" if not present else ("CORRUPT" if missing or invalid else "INSTALLED"),
         "managed": marker is not None,
         "installedVersion": (marker or {}).get("version"),
         "missing": missing,
+        "invalid": invalid,
         "binLink": str(link),
         "binLinkState": link_state,
         # False only after `setup --no-bin`, where a missing command is the user's choice
@@ -244,18 +285,50 @@ def inspect_runtime() -> Dict[str, Any]:
     }
 
 
+def _damage_note(row: Dict[str, Any]) -> str:
+    """' (missing: a; damaged: b)' for a runtime or client row, or an empty string when its files are intact."""
+    parts = [f"{label}: {', '.join(row[key])}" for key, label in (("missing", "missing"), ("invalid", "damaged")) if row[key]]
+    return f" ({'; '.join(parts)})" if parts else ""
+
+
+def find_legacy_installs() -> List[str]:
+    """Folders that OpenGame (the name before 1.4.0) installed and still manages. Read-only lookup."""
+    candidates = [resolve_runtime_dir().with_name(LEGACY_NAME)]
+    candidates += [dest.with_name(LEGACY_NAME) for dest, _ in _skill_dir_groups("all")]
+    found: List[str] = []
+    for path in candidates:
+        try:
+            data = json.loads((path / LEGACY_MARKER).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(data, dict) and data.get("managedBy") == LEGACY_NAME:
+            found.append(str(path))
+    return found
+
+
+def _legacy_warnings() -> List[str]:
+    legacy = find_legacy_installs()
+    if not legacy:
+        return []
+    old_cli = resolve_runtime_dir().with_name(LEGACY_NAME) / "bin" / LEGACY_NAME
+    if old_cli.is_file():
+        how = f"Remove it with: {old_cli} uninstall --client all --yes"
+    else:
+        how = "Delete these folders if you no longer need them."
+    return [f"An install from before the rename to MAGA is still present at {', '.join(legacy)}. {how}"]
+
+
 def find_runtime_problems(runtime: Dict[str, Any]) -> List[str]:
-    """Reasons why the shared runtime or the opengame command would not work. Empty when both are intact."""
+    """Reasons why the shared runtime or the maga command would not work. Empty when both are intact."""
     problems: List[str] = []
     if runtime["status"] != "INSTALLED":
-        missing = f" (missing: {', '.join(runtime['missing'])})" if runtime["missing"] else ""
-        problems.append(f"shared runtime is {runtime['status']} at {runtime['path']}{missing}")
+        problems.append(f"shared runtime is {runtime['status']} at {runtime['path']}{_damage_note(runtime)}")
     link_state = runtime["binLinkState"]
     if link_state == "broken" or (link_state != "managed" and runtime["binLinkExpected"]):
         detail = {
             "absent": "is missing",
             "broken": "points to a file that does not exist",
-        }.get(link_state, "is not a link to the OpenGame runtime")
+        }.get(link_state, "is not a link to the MAGA runtime")
         problems.append(f"command {runtime['binLink']} {detail}")
     return problems
 
@@ -276,9 +349,9 @@ def _plan_destination(path: Path, force: bool, backup: bool) -> Dict[str, Any]:
         source = os.path.realpath(str(ROOT_DIR))
         if source.startswith(os.path.realpath(str(path)) + os.sep):
             row["action"] = "refuse"
-            row["reason"] = "It contains the OpenGame copy that is running this command, so it cannot be replaced."
+            row["reason"] = "It contains the MAGA copy that is running this command, so it cannot be replaced."
     if row["action"] == "refuse":
-        row.setdefault("reason", "It already exists and was not created by OpenGame.")
+        row.setdefault("reason", "It already exists and was not created by MAGA.")
     elif backup and row["action"] in ("replace", "overwrite"):
         row["backup"] = True
     return row
@@ -314,7 +387,7 @@ def plan_setup(client: str, install_bin: bool = True, force: bool = False, backu
     bin_info: Dict[str, Any] = {
         "enabled": install_bin,
         "path": str(link),
-        "target": str(runtime_dir / "bin" / "opengame"),
+        "target": str(runtime_dir / "bin" / "maga"),
         "exists": os.path.lexists(str(link)),
         "state": _bin_link_state(link, runtime_dir),
     }
@@ -322,7 +395,7 @@ def plan_setup(client: str, install_bin: bool = True, force: bool = False, backu
         bin_info["action"] = "skip"
     elif bin_info["state"] == "unmanaged" and not force:
         bin_info["action"] = "refuse"
-        bin_info["reason"] = "It already exists and does not link into OpenGame's managed directory."
+        bin_info["reason"] = "It already exists and does not link into MAGA's managed directory."
     else:
         bin_info["action"] = "link"
         if backup and bin_info["state"] == "unmanaged":
@@ -334,18 +407,18 @@ def plan_setup(client: str, install_bin: bool = True, force: bool = False, backu
         "sourceRoot": str(ROOT_DIR),
         "client": client,
         "mcpServers": None,
-        "note": "OpenGame installs a self-contained skill + CLI bundle (no MCP server registration required).",
+        "note": "MAGA installs a self-contained skill + CLI bundle (no MCP server registration required).",
         "runtime": {"path": str(runtime_dir), **_plan_destination(runtime_dir, force, backup)},
         "targets": targets,
         "binLink": bin_info,
-        "warnings": [],
+        "warnings": _legacy_warnings(),
     }
     plan["conflicts"] = _collect_conflicts(plan)
     return plan
 
 
 def plan_update(client: str) -> Dict[str, Any]:
-    """Re-sync installations that OpenGame already manages. Never creates a new client registration."""
+    """Re-sync installations that MAGA already manages. Never creates a new client registration."""
     plan = plan_setup(client)
     plan["command"] = "update"
     installed = False
@@ -354,18 +427,18 @@ def plan_update(client: str) -> Dict[str, Any]:
             installed = True
         elif client == "all":
             tgt["action"] = "skip"
-            tgt["reason"] = "Not installed." if tgt["state"] == "absent" else "Not created by OpenGame."
+            tgt["reason"] = "Not installed." if tgt["state"] == "absent" else "Not created by MAGA."
             if tgt["state"] == "unmanaged":
-                plan["warnings"].append(f"Left {tgt['skillDir']} unchanged because OpenGame did not create it.")
+                plan["warnings"].append(f"Left {tgt['skillDir']} unchanged because MAGA did not create it.")
         elif tgt["state"] == "absent":
             raise CliError(
-                f"OpenGame is not installed for '{client}' ({tgt['skillDir']}). "
-                f"Run: opengame setup --client {client} --yes",
+                f"MAGA is not installed for '{client}' ({tgt['skillDir']}). "
+                f"Run: maga setup --client {client} --yes",
                 code="NOT_INSTALLED",
             )
     if client == "all" and not installed and plan["runtime"]["state"] != "managed":
         raise CliError(
-            "No managed OpenGame installation was found. Run: opengame setup --client <client> --yes",
+            " ".join(["No managed MAGA installation was found. Run: maga setup --client <client> --yes"] + _legacy_warnings()),
             code="NOT_INSTALLED",
         )
 
@@ -407,10 +480,10 @@ def plan_uninstall(client: str, purge_runtime: bool = False) -> Dict[str, Any]:
             row["action"] = "skip"
             row["reason"] = "Not installed."
         else:
-            row["reason"] = f"It has no valid {MANAGED_MARKER}, so OpenGame will not delete it."
+            row["reason"] = f"It has no valid {MANAGED_MARKER}, so MAGA will not delete it."
             if client == "all":
                 row["action"] = "skip"
-                warnings.append(f"Left {dest} in place because OpenGame did not create it.")
+                warnings.append(f"Left {dest} in place because MAGA did not create it.")
             else:
                 row["action"] = "refuse"
                 conflicts.append({"kind": "skill", "path": str(dest), "reason": row["reason"]})
@@ -429,8 +502,8 @@ def plan_uninstall(client: str, purge_runtime: bool = False) -> Dict[str, Any]:
     if runtime_state == "absent":
         runtime.update(action="skip", reason="Not installed.")
     elif runtime_state != "managed":
-        runtime.update(action="skip", reason=f"It has no valid {MANAGED_MARKER}, so OpenGame will not delete it.")
-        warnings.append(f"Left {runtime_dir} in place because OpenGame did not create it.")
+        runtime.update(action="skip", reason=f"It has no valid {MANAGED_MARKER}, so MAGA will not delete it.")
+        warnings.append(f"Left {runtime_dir} in place because MAGA did not create it.")
     elif drop_runtime:
         runtime["action"] = "remove"
     else:
@@ -447,8 +520,8 @@ def plan_uninstall(client: str, purge_runtime: bool = False) -> Dict[str, Any]:
     if not link_exists:
         bin_info.update(action="skip", reason="Not installed.")
     elif not link_is_ours:
-        bin_info.update(action="skip", reason="It does not link into OpenGame's managed directory.")
-        warnings.append(f"Left {link} in place because it does not link into OpenGame's managed directory.")
+        bin_info.update(action="skip", reason="It does not link into MAGA's managed directory.")
+        warnings.append(f"Left {link} in place because it does not link into MAGA's managed directory.")
     elif drop_runtime:
         bin_info["action"] = "remove"
     else:
@@ -475,7 +548,7 @@ class _FileTransaction:
 
     def work_dir(self, dest: Path) -> Path:
         dest.parent.mkdir(parents=True, exist_ok=True)
-        work = Path(tempfile.mkdtemp(prefix=".opengame-tmp-", dir=str(dest.parent)))
+        work = Path(tempfile.mkdtemp(prefix=".maga-tmp-", dir=str(dest.parent)))
         self._work_dirs.append(work)
         return work
 
@@ -566,13 +639,21 @@ def _stage_bundle(work: Path, kind: str, clients: List[str], bin_link: Optional[
             shutil.copytree(str(src), str(staged / entry), ignore=ignore)
         elif src.is_file():
             shutil.copy2(str(src), str(staged / entry))
-    cli = staged / "bin" / "opengame"
-    if cli.is_file():
-        os.chmod(str(cli), 0o755)
+    for name in ("maga", "opengame"):
+        cli = staged / "bin" / name
+        if cli.is_file():
+            os.chmod(str(cli), 0o755)
+    invalid = invalid_bundle_files(staged)
+    if invalid:
+        raise CliError(
+            f"The MAGA copy at {ROOT_DIR} is damaged: {', '.join(invalid)}. Nothing was installed.",
+            code="SOURCE_DAMAGED",
+            details={"invalid": invalid},
+        )
     missing = missing_bundle_files(staged)
     if missing:
         raise CliError(
-            f"The OpenGame copy at {ROOT_DIR} is incomplete. Missing: {', '.join(missing)}. Nothing was installed.",
+            f"The MAGA copy at {ROOT_DIR} is incomplete. Missing: {', '.join(missing)}. Nothing was installed.",
             code="SOURCE_INCOMPLETE",
             details={"missing": missing},
         )
@@ -584,14 +665,14 @@ def _raise_on_conflicts(plan: Dict[str, Any]) -> None:
     conflicts = plan["conflicts"]
     if not conflicts:
         return
-    lines = ["Nothing was changed, because these paths do not belong to OpenGame:"]
+    lines = ["Nothing was changed, because these paths do not belong to MAGA:"]
     lines += [f"  - {c['path']}: {c['reason']}" for c in conflicts]
     if plan["command"] == "setup":
         lines.append("Move them yourself, or re-run with --force --backup to keep a copy (--force alone deletes them).")
         if any(c["kind"] == "bin" for c in conflicts):
-            lines.append("Use --no-bin to leave the existing opengame command alone.")
+            lines.append("Use --no-bin to leave the existing maga command alone.")
     elif plan["command"] == "update":
-        lines.append("Run opengame setup with --force --backup if you want OpenGame to take over these paths.")
+        lines.append("Run maga setup with --force --backup if you want MAGA to take over these paths.")
     else:
         lines.append("Delete them yourself if you no longer need them.")
     raise CliError("\n".join(lines), code="UNMANAGED_PATH", details={"conflicts": conflicts})
@@ -656,11 +737,11 @@ def apply_install(plan: Dict[str, Any]) -> Dict[str, Any]:
     result["warnings"] = plan["warnings"] + _FileTransaction().run(steps)
     result["applied"] = True
     if result["binLink"]["result"] == "linked":
-        found = shutil.which("opengame")
+        found = shutil.which("maga")
         if found is None:
-            result["warnings"].append(f"{Path(result['binLink']['path']).parent} is not on your PATH. Add it to run opengame.")
+            result["warnings"].append(f"{Path(result['binLink']['path']).parent} is not on your PATH. Add it to run maga.")
         elif not _same_path(Path(found), Path(result["binLink"]["path"])):
-            result["warnings"].append(f"Another opengame command comes first on your PATH: {found}")
+            result["warnings"].append(f"Another maga command comes first on your PATH: {found}")
     return result
 
 
@@ -703,7 +784,7 @@ TOOL_SPECS: List[Dict[str, Any]] = [
         "id": "python3",
         "binaries": ["python3"],
         "versionArgs": ["--version"],
-        "role": "OpenGame CLI / Linter / Blender bpy",
+        "role": "MAGA CLI / Linter / Blender bpy",
         "targets": ["all"],
         "installHint": "brew install python3",
     },
@@ -1064,7 +1145,7 @@ def run_doctor(client: Optional[str] = None) -> Dict[str, Any]:
             "toolInstalled": installed_map.get("openmodeling", False),
             "apiKeyEnv": None,
             "apiKeySet": None,
-            "note": "Local GPU batch factory (TRELLIS.2 MIT + SkinTokens + auto LOD/KTX2/Meshopt; API cost 0, RTX 16GB+).",
+            "note": "Local GPU batch factory (TRELLIS.2 MIT + SkinTokens + auto LOD/KTX2/Meshopt; API cost 0). TRELLIS.2 needs NVIDIA >=24GB VRAM, Linux verified (official Microsoft repo; lower-VRAM/Windows ports are community/unverified).",
         },
         "hybrid-tripo": {
             "status": "READY" if tripo_key_set else "UNSET",
@@ -1153,7 +1234,9 @@ def run_doctor(client: Optional[str] = None) -> Dict[str, Any]:
             "missing": len(tools) - installed_count,
             "total": len(tools),
         },
+        "magaOnPath": shutil.which("maga"),
         "opengameOnPath": shutil.which("opengame"),
+        "legacyInstalls": find_legacy_installs(),
         "runtime": inspect_runtime(),
         "clientRegistrations": inspect_client_registrations(client),
         "tools": tools,
@@ -1167,7 +1250,7 @@ def run_doctor(client: Optional[str] = None) -> Dict[str, Any]:
 def _print_doctor(report: Dict[str, Any]) -> None:
     plat = report["platform"]
     summ = report["summary"]
-    print("=== OpenGame Doctor — Toolchain & Target Readiness ===")
+    print("=== MAGA Doctor — Toolchain & Target Readiness ===")
     print(
         f"Host: {plat['system']} {plat['release']} ({plat['machine']}) | "
         f"Python {plat['python']} | Tools: {summ['installed']}/{summ['total']} ready\n"
@@ -1215,7 +1298,7 @@ def _print_doctor(report: Dict[str, Any]) -> None:
         print(f"  Optional Cloud API Keys: {summary_pairs} (values are never printed)")
 
     if report.get("clientRegistrations"):
-        print("\nAgent Client Skill Registrations (opengame setup --client <id> --yes):")
+        print("\nAgent Client Skill Registrations (maga setup --client <id> --yes):")
         print(f"{'CLIENT':<15} {'STATUS':<20} {'SKILL PATH'}")
         print("-" * 92)
         for row in report["clientRegistrations"]:
@@ -1223,7 +1306,9 @@ def _print_doctor(report: Dict[str, Any]) -> None:
         runtime = report["runtime"]
         print(f"{'(runtime)':<15} {runtime['status']:<20} {runtime['path']}")
         print(f"{'(command)':<15} {runtime['binLinkState'].upper():<20} {runtime['binLink']}")
-        print(f"CLI on PATH: {report.get('opengameOnPath') or 'NOT_FOUND (run ./install.sh or add ~/.local/bin to PATH)'}")
+        for path in report.get("legacyInstalls") or []:
+            print(f"{'(old name)':<15} {'OPENGAME < 1.4':<20} {path}")
+        print(f"CLI on PATH: {report.get('magaOnPath') or 'NOT_FOUND (run ./install.sh or add ~/.local/bin to PATH)'}")
 
     missing_tools = [t for t in report["tools"] if not t["installed"]]
     if missing_tools:
@@ -1455,12 +1540,12 @@ CHOICES_DATA: Dict[str, Any] = {
             {
                 "id": "hybrid-openmodeling",
                 "label": "hybrid-openmodeling — 로컬 GPU openmodeling 배치 공장 + 프로시저럴 폴백 [로컬 GPU 권장]",
-                "localGpu": "필요 (RTX 16GB+)",
+                "localGpu": "필요 — NVIDIA >=24GB VRAM, Linux verified (official Microsoft repo; lower-VRAM/Windows ports are community/unverified)",
                 "apiCost": "0원 (로컬 오픈가중치)",
                 "autoPacking": "내장 (TRELLIS.2 MIT + SkinTokens + 자동 LOD/KTX2/Meshopt)",
                 "postprocessing": "배치 파이프라인 자동 내장",
                 "pros": "API 비용 0원, TRELLIS.2(MIT) 상업 안전, 배치 자동 패킹 + 프로시저럴 폴백",
-                "cons": "RTX 16GB+ 로컬 GPU 및 openmodeling 설치 필요",
+                "cons": "openmodeling 설치 필요. TRELLIS.2 로컬 실행 조건은 NVIDIA >=24GB VRAM, Linux verified (official Microsoft repo; lower-VRAM/Windows ports are community/unverified)",
                 "bestFor": "로컬 GPU 보유 시 대량 에셋 무료 배치 생산 (기존 --modeling hybrid 매핑)",
                 "recommended": True,
             },
@@ -1941,7 +2026,7 @@ def get_choices(topic: str) -> Dict[str, Any]:
 
 def _print_choices(payload: Dict[str, Any]) -> None:
     sections = payload["sections"]
-    print("=== OpenGame User Decision Matrix (references/00-user-decision-guide.md) ===\n")
+    print("=== MAGA User Decision Matrix (references/00-user-decision-guide.md) ===\n")
 
     if "web" in sections:
         sec = sections["web"]
@@ -2019,7 +2104,7 @@ def _print_choices(payload: Dict[str, Any]) -> None:
             print(f"      장점: {opt['pros']}")
             print(f"      단점: {opt['cons']}")
             print(f"      적합: {opt['bestFor']}")
-        print("  [OpenGame 기본 내장 가드레일]")
+        print("  [MAGA 기본 내장 가드레일]")
         for g in sec["defaultGuardrails"]:
             print(f"    * {g}")
         print()
@@ -2118,15 +2203,463 @@ def _print_choices(payload: Dict[str, Any]) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 3. Unified CLI Dispatcher
+# 3. Recipes: copy-paste game quality starting points (English only)
 # ---------------------------------------------------------------------------
+_GAME_FEEL_TS = """
+export interface JumpInput {
+  pressed: boolean; // true only on the tick the button went down
+  held: boolean;
+}
+
+const COYOTE_SEC = 0.1;
+const JUMP_BUFFER_SEC = 0.11;
+const VAR_JUMP_SEC = 0.2;
+const SCALE_RETURN_PER_SEC = 1.75;
+
+const approach = (value: number, target: number, step: number): number =>
+  value < target ? Math.min(target, value + step) : Math.max(target, value - step);
+
+/** Vertical jump feel. +y is up. Call step() once per fixed tick. */
+export class JumpFeel {
+  vy = 0;
+  scaleX = 1;
+  scaleY = 1;
+  private coyote = 0;
+  private buffer = 0;
+  private varJump = 0;
+  private freeze = 0;
+  private readonly jumpSpeed: number;
+  private readonly gravity: number;
+
+  constructor(jumpSpeed = 8.5, gravity = 30) {
+    this.jumpSpeed = jumpSpeed;
+    this.gravity = gravity;
+  }
+
+  /** 0.05 for a normal hit, 0.1 for a heavy one. */
+  hitstop(seconds: number): void {
+    this.freeze = Math.max(this.freeze, seconds);
+  }
+
+  /** Returns false while hitstop freezes the simulation. Skip movement on that tick. */
+  step(dt: number, grounded: boolean, input: JumpInput): boolean {
+    // A press during hitstop is still remembered
+    if (input.pressed) this.buffer = JUMP_BUFFER_SEC;
+    if (this.freeze > 0) {
+      this.freeze -= dt;
+      return false;
+    }
+    this.coyote = grounded ? COYOTE_SEC : Math.max(0, this.coyote - dt);
+    this.scaleX = approach(this.scaleX, 1, SCALE_RETURN_PER_SEC * dt);
+    this.scaleY = approach(this.scaleY, 1, SCALE_RETURN_PER_SEC * dt);
+
+    if (this.buffer > 0 && this.coyote > 0) {
+      this.buffer = 0;
+      this.coyote = 0;
+      this.varJump = VAR_JUMP_SEC;
+      this.vy = this.jumpSpeed;
+      this.scaleX = 0.6;
+      this.scaleY = 1.4;
+      return true;
+    }
+    this.buffer = Math.max(0, this.buffer - dt);
+
+    if (this.varJump > 0 && input.held) {
+      this.varJump -= dt;
+      this.vy = this.jumpSpeed; // holding the button keeps the rise for up to 200 ms
+    } else {
+      this.varJump = 0;
+      this.vy = grounded && this.vy <= 0 ? 0 : this.vy - this.gravity * dt;
+    }
+    return true;
+  }
+}
+"""
+
+_JUICE_CAMERA_TS = """
+const FOLLOW_RATE = 6.32; // = -60 * ln(0.9), so it matches lerp(0.1) at 60 fps on every frame rate
+const TRAUMA_DECAY_PER_SEC = 1.2;
+const NOISE_HZ = 15;
+const MAX_YAW = 0.05; // radians
+const MAX_PITCH = 0.05;
+const MAX_ROLL = 0.09;
+
+const hash = (n: number): number => {
+  const s = Math.sin(n * 127.1) * 43758.5453;
+  return (s - Math.floor(s)) * 2 - 1;
+};
+
+/** Smooth noise in [-1, 1]. Random per-frame offsets look like jitter, so sample a curve instead. */
+const noise = (seed: number, t: number): number => {
+  const i = Math.floor(t);
+  const f = t - i;
+  const u = f * f * (3 - 2 * f);
+  return hash(seed + i) * (1 - u) + hash(seed + i + 1) * u;
+};
+
+export class JuiceCamera {
+  x = 0;
+  y = 0;
+  z = 0;
+  /** Add these to the camera rotation after lookAt(). Never offset the position in 3D. */
+  yaw = 0;
+  pitch = 0;
+  roll = 0;
+  private trauma = 0;
+  private time = 0;
+
+  /** 0.2 for a light hit, 0.5 for a heavy hit, 1.0 for an explosion. */
+  addTrauma(amount: number): void {
+    this.trauma = Math.min(1, this.trauma + amount);
+  }
+
+  update(dt: number, target: { x: number; y: number; z: number }, reducedMotion = false): void {
+    const k = 1 - Math.exp(-FOLLOW_RATE * dt);
+    this.x += (target.x - this.x) * k;
+    this.y += (target.y - this.y) * k;
+    this.z += (target.z - this.z) * k;
+
+    this.time += dt;
+    this.trauma = Math.max(0, this.trauma - TRAUMA_DECAY_PER_SEC * dt);
+    const shake = reducedMotion ? 0 : this.trauma ** 2; // use ** 3 for a sharper difference between hits
+    const t = this.time * NOISE_HZ;
+    this.yaw = MAX_YAW * shake * noise(1000, t);
+    this.pitch = MAX_PITCH * shake * noise(2000, t);
+    this.roll = MAX_ROLL * shake * noise(3000, t);
+  }
+}
+"""
+
+_SPRITE_UI_TS = """
+/**
+ * Cut a sprite out of a flat white background, in place.
+ * Only white that is connected to the image border is removed, so white eyes and highlights survive.
+ */
+export function matteWhiteBackground(img: ImageData, threshold = 240): void {
+  const { width: w, height: h, data } = img;
+  const minChannel = (p: number): number => Math.min(data[p * 4]!, data[p * 4 + 1]!, data[p * 4 + 2]!);
+  const background = new Uint8Array(w * h);
+  const stack: number[] = [];
+  const visit = (p: number): void => {
+    if (background[p] === 0 && minChannel(p) >= threshold) {
+      background[p] = 1;
+      stack.push(p);
+    }
+  };
+  for (let x = 0; x < w; x += 1) {
+    visit(x);
+    visit((h - 1) * w + x);
+  }
+  for (let y = 0; y < h; y += 1) {
+    visit(y * w);
+    visit(y * w + w - 1);
+  }
+  const forEachNeighbour = (p: number, fn: (q: number) => void): void => {
+    const x = p % w;
+    if (x > 0) fn(p - 1);
+    if (x < w - 1) fn(p + 1);
+    if (p >= w) fn(p - w);
+    if (p < w * (h - 1)) fn(p + w);
+  };
+  while (stack.length > 0) forEachNeighbour(stack.pop()!, visit);
+
+  for (let p = 0; p < w * h; p += 1) if (background[p] === 1) data[p * 4 + 3] = 0;
+
+  // A pixel next to the background is a mix C = a * F + (1 - a) * white. Take a from the most solid neighbour,
+  // then solve for the real color F. A pixel as solid as its neighbours keeps a = 1 and does not change.
+  const source = data.slice();
+  const ink = (p: number, c: number): number => 1 - source[p * 4 + c]! / 255; // distance from white
+  const inkSum = (p: number): number => ink(p, 0) + ink(p, 1) + ink(p, 2);
+  for (let p = 0; p < w * h; p += 1) {
+    if (background[p] === 1) continue;
+    let touchesBackground = false;
+    let solid = p;
+    forEachNeighbour(p, (q) => {
+      if (background[q] === 1) touchesBackground = true;
+      else if (inkSum(q) > inkSum(solid)) solid = q;
+    });
+    if (!touchesBackground || solid === p) continue;
+    let dot = 0;
+    let length = 0;
+    for (let c = 0; c < 3; c += 1) {
+      dot += ink(p, c) * ink(solid, c);
+      length += ink(solid, c) ** 2;
+    }
+    const a = Math.min(1, Math.max(dot / length, 1 / 255));
+    for (let c = 0; c < 3; c += 1) data[p * 4 + c] = Math.round(((source[p * 4 + c]! / 255 - (1 - a)) / a) * 255);
+    data[p * 4 + 3] = Math.round(a * 255);
+  }
+}
+"""
+
+_SPRITE_UI_CSS = """
+/* The art sits on ::before, so filters and masks never re-rasterize the label text. */
+.game-btn {
+  position: relative;
+  isolation: isolate; /* keeps z-index: -1 inside the button */
+  border: 0;
+  background: none;
+  padding: 14px 28px;
+}
+.game-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('./ui/btn-wood.webp') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 3px 0 rgb(0 0 0 / 0.35));
+  transition: transform 80ms ease-out; /* animate transform and opacity only */
+}
+.game-btn:active::before {
+  transform: translateY(3px) scale(0.98);
+}
+"""
+
+_STYLIZED_GLSL = """
+// Runs right before three.js writes outgoingLight. normal and vViewPosition are in view space.
+float magaRim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 4.0);
+float magaUp = saturate(inverseTransformDirection(normal, viewMatrix).y);
+float magaLuma = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
+outgoingLight *= mix(uShadowTint, vec3(1.0), smoothstep(0.0, 0.35, magaLuma));
+outgoingLight += uRimColor * magaRim * magaUp * uRimStrength;
+"""
+
+_STYLIZED_TS = """
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+export function setupStylizedLook(renderer: THREE.WebGLRenderer, scene: THREE.Scene): void {
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.NeutralToneMapping; // Khronos PBR Neutral, three.js r162 or later
+  renderer.toneMappingExposure = 1.0;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+}
+
+/** Pass the GLSL block of this recipe as glsl. */
+export function stylize(material: THREE.MeshStandardMaterial, glsl: string): void {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uShadowTint = { value: new THREE.Color(0.72, 0.8, 1.15) }; // cool, never black
+    shader.uniforms.uRimColor = { value: new THREE.Color(1.0, 0.93, 0.8) };
+    shader.uniforms.uRimStrength = { value: 0.6 };
+    shader.fragmentShader =
+      'uniform vec3 uShadowTint;\\nuniform vec3 uRimColor;\\nuniform float uRimStrength;\\n' +
+      shader.fragmentShader.replace('#include <opaque_fragment>', glsl + '\\n#include <opaque_fragment>');
+  };
+  material.customProgramCacheKey = () => 'maga-stylized';
+}
+"""
+
+_AUDIO_TS = """
+let noiseBuffer: AudioBuffer | null = null;
+
+function getNoise(ctx: AudioContext): AudioBuffer {
+  if (noiseBuffer === null) {
+    noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const samples = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i += 1) samples[i] = Math.random() * 2 - 1;
+  }
+  return noiseBuffer;
+}
+
+function envelope(ctx: AudioContext, out: AudioNode, at: number, peak: number, decaySec: number): GainNode {
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(peak, at);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + decaySec);
+  gain.connect(out);
+  return gain;
+}
+
+function noiseLayer(
+  ctx: AudioContext, out: AudioNode, at: number,
+  type: BiquadFilterType, hz: number, peak: number, decaySec: number,
+): void {
+  const source = ctx.createBufferSource();
+  source.buffer = getNoise(ctx);
+  const filter = ctx.createBiquadFilter();
+  filter.type = type;
+  filter.frequency.value = hz;
+  source.connect(filter).connect(envelope(ctx, out, at, peak, decaySec));
+  source.start(at, Math.random() * 0.5, decaySec);
+}
+
+/** combo 0 is the base pitch. Each combo step is one semitone, up to one octave. */
+export function playHit(ctx: AudioContext, out: AudioNode, combo = 0): void {
+  const at = ctx.currentTime;
+  const semitones = Math.min(12, Math.max(0, combo));
+  const pitch = 2 ** (semitones / 12) * (0.95 + Math.random() * 0.1); // +/-5% so repeats do not sound identical
+
+  noiseLayer(ctx, out, at, 'highpass', 3000, 0.5, 0.012); // click: tells the ear when
+  const body = ctx.createOscillator(); // body: tells the ear how heavy
+  body.type = 'sine';
+  body.frequency.setValueAtTime(180 * pitch, at);
+  body.frequency.exponentialRampToValueAtTime(60 * pitch, at + 0.12);
+  body.connect(envelope(ctx, out, at, 0.8, 0.14));
+  body.start(at);
+  body.stop(at + 0.15);
+  noiseLayer(ctx, out, at, 'bandpass', 900 * pitch, 0.18, 0.22); // air: tells the ear where
+}
+"""
+
+_FUN_LOOP_TS = """
+/** Signed gap to the goal in real units. Negative means short of the goal. Never adjust the number. */
+export function nearMissLine(reached: number, goal: number, unit: string, closeRatio = 0.1): string | null {
+  const gap = reached - goal;
+  if (gap >= 0 || -gap > goal * closeRatio) return null; // a win, or not close enough to call it a near miss
+  return gap.toFixed(1) + unit + ' from the goal';
+}
+"""
+
+RECIPES: Dict[str, Dict[str, Any]] = {
+    "game-feel": {
+        "title": "Game feel: forgiving jumps, hitstop and squash/stretch",
+        "summary": "Celeste-measured jump timing with input buffering, hitstop and squash/stretch.",
+        "numbers": [
+            ("Coyote time", "100 ms", "Celeste Player.cs JumpGraceTime = 0.1f"),
+            ("Variable jump", "200 ms of held rise", "Celeste Player.cs VarJumpTime = .2f"),
+            ("Hitstop", "50 ms normal, 100 ms heavy", "Celeste Player.cs Celeste.Freeze(.05f) and Celeste.Freeze(.1f)"),
+            ("Jump stretch", "(0.6, 1.4), returning at 1.75 per second", "Celeste Player.cs Sprite.Scale"),
+            ("Jump buffer", "100-130 ms", "MAGA tuning range. Player.cs does not define this value"),
+        ],
+        "snippets": [("ts", _GAME_FEEL_TS)],
+        "checklist": [
+            "Run every timer on the fixed step (1/60 s), never on the render frame.",
+            "Freeze the simulation during hitstop, and keep reading input.",
+            "Scale from the feet pivot, so a stretched character stays on the ground.",
+        ],
+    },
+    "juice-camera": {
+        "title": "Camera juice: trauma shake and frame-rate-independent follow",
+        "summary": "Trauma-based rotational shake plus an exponential follow that behaves the same at 30 and 144 fps.",
+        "numbers": [
+            ("Shake amount", "trauma^2 or trauma^3, trauma clamped to 0..1", "Squirrel Eiserloh, GDC 2016, Juicing Your Cameras With Math"),
+            ("3D shake axes", "rotation only (yaw, pitch, roll)", "Eiserloh, GDC 2016. Moving a 3D camera can push it through walls"),
+            ("Follow factor", "1 - exp(-6.32 * dt)", "6.32 = -60 * ln(0.9), equal to lerp 0.1 at 60 fps"),
+            ("Trauma per event", "0.2 light, 0.5 heavy, 1.0 explosion", "MAGA starting values, tune by eye"),
+            ("Trauma decay", "1.2 per second, linear", "MAGA starting value. Linear decay is from Eiserloh"),
+        ],
+        "snippets": [("ts", _JUICE_CAMERA_TS)],
+        "checklist": [
+            "Add trauma on events. Never set the shake amount directly.",
+            "Honor prefers-reduced-motion by passing reducedMotion = true.",
+            "Keep the HUD outside the shaken camera.",
+        ],
+    },
+    "i2i-sprite-ui": {
+        "title": "Image-to-image sprites and UI: one anchor, clean edges, crisp text",
+        "summary": "Single-anchor i2i chain, border flood-fill matting, color decontamination and a layered CSS button.",
+        "numbers": [
+            ("Anchor", "1 approved image is the reference for every later i2i call", "Chaining output to output drifts in style"),
+            ("Background", "flat #FFFFFF, or a key color that is not in the art", "Needed by the matting step"),
+            ("Border flood fill", "min(r, g, b) >= 240, 4-connected from the image border", "MAGA starting value"),
+            ("Color decontamination", "F = (C - (1 - a)) / a", "Solves C = a * F + (1 - a) * B for a white background, B = 1"),
+            ("Edge band", "1 px next to the removed background", "Alpha comes from the most solid neighbour pixel"),
+        ],
+        "snippets": [("ts", _SPRITE_UI_TS), ("css", _SPRITE_UI_CSS)],
+        "checklist": [
+            "Generate the hero or main prop first and get it approved. Use it as the anchor.",
+            "For every new sprite send the anchor, not the previous output. Keep light direction and line weight in the prompt.",
+            "Matte, decontaminate, then downscale. Check the result on black, white and the real game background.",
+            "For pale or white art use a key color background instead, because white matting cannot tell it from the background.",
+            "Put button art on ::before and keep the label as live text.",
+        ],
+    },
+    "3d-stylized": {
+        "title": "Stylized 3D: cool shadows, Fresnel rim, neutral tone mapping",
+        "summary": "TF2-style shading on MeshStandardMaterial with image-based light and Khronos PBR Neutral.",
+        "numbers": [
+            ("Rim light", "(1 - n.v)^4, masked by how far the normal points up", "Valve, Illustrative Rendering in Team Fortress 2, NPAR 2007"),
+            ("Shadow color", "shift to cool hues instead of black", "Valve, NPAR 2007"),
+            ("Shadow tint", "multiply by (0.72, 0.80, 1.15) below luma 0.35", "MAGA starting value"),
+            ("Environment light", "PMREMGenerator.fromScene(RoomEnvironment, 0.04)", "three.js examples"),
+            ("Tone mapping", "THREE.NeutralToneMapping, exposure 1.0", "Khronos PBR Neutral, keeps base colors true"),
+        ],
+        "snippets": [("glsl", _STYLIZED_GLSL), ("ts", _STYLIZED_TS)],
+        "checklist": [
+            "Set scene.environment before judging materials. Metals render almost black without it.",
+            "Use stylize() on characters and props. On flat ground the rim term turns the far floor white.",
+            "Use 1 warm key light and let the environment fill the shadows.",
+            "Check the silhouette in grayscale: the player must separate from the ground.",
+        ],
+    },
+    "audio-layering": {
+        "title": "Layered hit sounds: click, body, air",
+        "summary": "A 3-layer WebAudio hit with semitone combo pitch and small random variation.",
+        "numbers": [
+            ("Click", "12 ms noise, highpass 3000 Hz", "MAGA starting value"),
+            ("Body", "sine 180 to 60 Hz in 120 ms", "MAGA starting value"),
+            ("Air", "220 ms noise, bandpass 900 Hz", "MAGA starting value"),
+            ("Combo pitch", "2^(n / 12), 1 semitone per hit, capped at 12", "Equal temperament"),
+            ("Random pitch", "+/-5% per hit", "MAGA starting value, hides repetition"),
+        ],
+        "snippets": [("ts", _AUDIO_TS)],
+        "checklist": [
+            "Resume the AudioContext on the first tap or key press.",
+            "Start the sound on the same tick as the hitstop, not after it.",
+            "Reset the combo pitch when the combo breaks, so the player hears the loss.",
+            "Route everything through one master gain and limit it to about 8 voices.",
+        ],
+    },
+    "fun-loop": {
+        "title": "Fun loop: a checklist from research to first playable",
+        "summary": "Pick few aesthetics, start easy, show honest near misses and retry in under 500 ms.",
+        "numbers": [
+            ("Core aesthetics", "1-3 of the 8 MDA aesthetics", "Hunicke, LeBlanc and Zubek 2004. The limit of 3 is a MAGA rule"),
+            ("Stage 1 difficulty", "easier than feels right to you", "Lomas et al., CHI 2013: easier settings kept players longer"),
+            ("Near miss", "signed real distance, shown within 10% of the goal", "Clark et al., Neuron 2009. The 10% window is a MAGA rule"),
+            ("Goal progress", "start the bar above 0 for something the player really did", "Kivetz et al. 2006 (goal gradient), Nunes and Dreze 2006 (endowed progress)"),
+            ("Retry", "< 500 ms from input to control", "MAGA target, no page reload"),
+        ],
+        "snippets": [("ts", _FUN_LOOP_TS)],
+        "checklist": [
+            "Name 1-3 MDA aesthetics (sensation, fantasy, narrative, challenge, fellowship, discovery, expression, submission). Cut features that serve none of them.",
+            "Write the mechanic to dynamic to aesthetic chain in one line for each chosen aesthetic.",
+            "Make Stage 1 winnable by a first-time player. Move your own favorite difficulty to Stage 3.",
+            "Show the signed gap on a loss, such as -0.8m from the goal. Never fake or round a near miss toward the goal.",
+            "Give endowed progress only for real actions, such as finishing the tutorial.",
+            "Measure retry: input to controllable character in under 500 ms, with the same seed available.",
+            "Watch 3 people play without help. Fix the first place where each one stops.",
+        ],
+    },
+}
+
+
+def get_recipe(name: str) -> Dict[str, Any]:
+    recipe = RECIPES[name]
+    return {
+        "id": name,
+        "title": recipe["title"],
+        "summary": recipe["summary"],
+        "numbers": [{"name": n, "value": v, "source": s} for n, v, s in recipe["numbers"]],
+        "snippets": [{"language": lang, "code": code.strip() + "\n"} for lang, code in recipe["snippets"]],
+        "checklist": list(recipe["checklist"]),
+    }
+
+
+def _print_recipe(recipe: Dict[str, Any]) -> None:
+    print(f"# {recipe['title']}\n\n{recipe['summary']}\n\n## Numbers\n")
+    for row in recipe["numbers"]:
+        print(f"- {row['name']}: {row['value']}\n    Source: {row['source']}")
+    for snippet in recipe["snippets"]:
+        fence = chr(96) * 3
+        print(f"\n## Copy-paste ({snippet['language']})\n\n{fence}{snippet['language']}\n{snippet['code']}{fence}")
+    print("\n## Checklist\n")
+    for item in recipe["checklist"]:
+        print(f"- [ ] {item}")
+
+
+# ---------------------------------------------------------------------------
+# 4. Unified CLI Dispatcher
+# ---------------------------------------------------------------------------
+
 def _cmd_doctor(args: List[str]) -> int:
-    parser = argparse.ArgumentParser(prog="opengame doctor", description="Check local game-dev tools and target readiness.")
+    parser = argparse.ArgumentParser(prog="maga doctor", description="Check local game-dev tools and target readiness.")
     parser.add_argument(
         "--client",
         choices=list(SUPPORTED_CLIENTS) + ["all"],
         default=None,
-        help="Require a working install for this client, including the shared runtime and the opengame command. "
+        help="Require a working install for this client, including the shared runtime and the maga command. "
         "Exits 1 if any part is missing or corrupt ('all' requires every client).",
     )
     parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
@@ -2141,17 +2674,16 @@ def _cmd_doctor(args: List[str]) -> int:
     else:
         _print_doctor(report)
     for row in broken:
-        missing = f" (missing: {', '.join(row['missing'])})" if row["missing"] else ""
         force = "" if row["managed"] or row["status"] == "NOT_INSTALLED" else " --force --backup"
         print(
-            f"ERROR: {row['client']} is {row['status']} at {row['skillDir']}{missing}. "
-            f"Fix: opengame setup --client {row['client']} --yes{force}",
+            f"ERROR: {row['client']} is {row['status']} at {row['skillDir']}{_damage_note(row)}. "
+            f"Fix: maga setup --client {row['client']} --yes{force}",
             file=sys.stderr,
         )
     if runtime_problems:
         print(
-            f"ERROR: {'; '.join(runtime_problems)}. Fix: run install.sh again, or from an OpenGame checkout run "
-            f"./bin/opengame setup --client {ns.client} --yes",
+            f"ERROR: {'; '.join(runtime_problems)}. Fix: run install.sh again, or from a MAGA checkout run "
+            f"./bin/maga setup --client {ns.client} --yes",
             file=sys.stderr,
         )
     return 0 if report["ok"] else 1
@@ -2165,7 +2697,7 @@ def _add_apply_options(parser: argparse.ArgumentParser) -> None:
 
 def _print_plan(result: Dict[str, Any]) -> None:
     mode = "APPLIED" if result["applied"] else "DRY-RUN PLAN (re-run with --yes to apply)"
-    print(f"=== OpenGame {result['command'].capitalize()} ({mode}) — v{VERSION} ===")
+    print(f"=== MAGA {result['command'].capitalize()} ({mode}) — v{VERSION} ===")
     if result.get("sourceRoot"):
         print(f"Source: {result['sourceRoot']}")
 
@@ -2201,8 +2733,8 @@ def _finish_plan(plan: Dict[str, Any], ns: argparse.Namespace, apply: Callable[[
 
 def _cmd_setup(args: List[str]) -> int:
     parser = argparse.ArgumentParser(
-        prog="opengame setup",
-        description="Plan or install OpenGame's self-contained skill + CLI bundle for coding agent clients.",
+        prog="maga setup",
+        description="Plan or install MAGA's self-contained skill + CLI bundle for coding agent clients.",
     )
     parser.add_argument(
         "--client",
@@ -2211,8 +2743,8 @@ def _cmd_setup(args: List[str]) -> int:
         help="Target client to install into (default: all)",
     )
     _add_apply_options(parser)
-    parser.add_argument("--no-bin", action="store_true", help="Skip linking ~/.local/bin/opengame")
-    parser.add_argument("--force", action="store_true", help="Replace paths that OpenGame did not create (deletes them)")
+    parser.add_argument("--no-bin", action="store_true", help="Skip linking ~/.local/bin/maga")
+    parser.add_argument("--force", action="store_true", help="Replace paths that MAGA did not create (deletes them)")
     parser.add_argument("--backup", action="store_true", help="Move replaced paths to <path>.bak.<timestamp> first")
     ns = parser.parse_args(args)
     plan = plan_setup(client=ns.client, install_bin=not ns.no_bin, force=ns.force, backup=ns.backup)
@@ -2221,8 +2753,8 @@ def _cmd_setup(args: List[str]) -> int:
 
 def _cmd_update(args: List[str]) -> int:
     parser = argparse.ArgumentParser(
-        prog="opengame update",
-        description="Re-sync OpenGame-managed installations from the copy running this command.",
+        prog="maga update",
+        description="Re-sync MAGA-managed installations from the copy running this command.",
     )
     parser.add_argument(
         "--client",
@@ -2237,8 +2769,8 @@ def _cmd_update(args: List[str]) -> int:
 
 def _cmd_uninstall(args: List[str]) -> int:
     parser = argparse.ArgumentParser(
-        prog="opengame uninstall",
-        description="Remove OpenGame-managed installations. Paths without an OpenGame marker are never deleted.",
+        prog="maga uninstall",
+        description="Remove MAGA-managed installations. Paths without a MAGA marker are never deleted.",
     )
     parser.add_argument("--client", choices=list(SUPPORTED_CLIENTS) + ["all"], required=True, help="Client to remove")
     _add_apply_options(parser)
@@ -2253,8 +2785,8 @@ def _cmd_uninstall(args: List[str]) -> int:
 
 def _cmd_choices(args: List[str]) -> int:
     parser = argparse.ArgumentParser(
-        prog="opengame choices",
-        description="Display OpenGame's 7 core user decision matrices & production pipelines.",
+        prog="maga choices",
+        description="Display MAGA's 7 core user decision matrices & production pipelines.",
     )
     parser.add_argument(
         "--topic",
@@ -2281,7 +2813,7 @@ def _cmd_init(args: List[str]) -> int:
 
 
 def _cmd_lint(args: List[str]) -> int:
-    # Convenience: allow `opengame lint ./my-game` in addition to `opengame lint --project ./my-game`
+    # Convenience: allow `maga lint ./my-game` in addition to `maga lint --project ./my-game`
     if args and not args[0].startswith("-") and "--project" not in args:
         args = ["--project", args[0]] + args[1:]
     return opengame_lint.main(args)
@@ -2293,6 +2825,31 @@ def _cmd_verify(args: List[str]) -> int:
     return opengame_verify.main(args)
 
 
+def _cmd_recipe(args: List[str]) -> int:
+    parser = argparse.ArgumentParser(
+        prog="maga recipe",
+        description="Print a copy-paste game-quality recipe with concrete numbers. Without a name, list all recipes.",
+    )
+    parser.add_argument("name", nargs="?", choices=sorted(RECIPES), default=None, help="Recipe to print")
+    parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON")
+    ns = parser.parse_args(args)
+    if ns.name:
+        recipe = get_recipe(ns.name)
+        if ns.json:
+            print(json.dumps(recipe, ensure_ascii=False, indent=2))
+        else:
+            _print_recipe(recipe)
+        return 0
+    rows = [{"id": rid, "title": r["title"], "summary": r["summary"]} for rid, r in RECIPES.items()]
+    if ns.json:
+        print(json.dumps({"recipes": rows}, ensure_ascii=False, indent=2))
+    else:
+        print("MAGA recipes (print one with: maga recipe <name>)\n")
+        for row in rows:
+            print(f"  {row['id']:<16} {row['summary']}")
+    return 0
+
+
 def _cmd_test(args: List[str]) -> int:
     proc = subprocess.run([sys.executable, str(SCRIPTS_DIR / "self_test.py")] + args, check=False)
     return proc.returncode
@@ -2300,22 +2857,22 @@ def _cmd_test(args: List[str]) -> int:
 
 def _print_help() -> None:
     print(
-        f"""OpenGame v{VERSION} — Unified Game Production Orchestrator CLI
+        f"""MAGA v{VERSION} — Unified Game Production Orchestrator CLI
 
 Usage:
-  opengame [--version] <command> [options]
+  maga [--version] <command> [options]   (the old name, opengame, runs the same CLI)
 
 Commands:
   setup    --client <claude_code|codex|cursor|antigravity|gemini_cli|opencode|all> [--dry-run] [--yes]
            [--no-bin] [--force] [--backup] [--json]
-           Install a self-contained copy into ~/.local/share/opengame and each client's skill directory,
-           and link ~/.local/bin/opengame. Stops if a path exists that OpenGame did not create.
+           Install a self-contained copy into ~/.local/share/maga and each client's skill directory,
+           and link ~/.local/bin/maga. Stops if a path exists that MAGA did not create.
 
   update   [--client <id|all>] [--dry-run] [--yes] [--json]
-           Re-sync installations that OpenGame already manages from the copy running this command.
+           Re-sync installations that MAGA already manages from the copy running this command.
 
   uninstall --client <id|all> [--purge-runtime] [--dry-run] [--yes] [--json]
-           Remove only what OpenGame installed. The runtime goes away with the last client.
+           Remove only what MAGA installed. The runtime goes away with the last client.
 
   doctor   [--client <id|all>] [--json]
            Check installed game-dev tools, client skill registrations, and readiness per target & backend.
@@ -2341,10 +2898,17 @@ Commands:
            Run deterministic pre-ship gates (A-G + Gate 5 + Starter Integrity; --ship enforces release sign-offs).
 
   verify   --project <project-dir> [--url <url>] [--browser <path>] [--ship] [--json]
-           Run zero-dependency headless CDP verification (1440/390px captures, HUD clip, WebGPU/console errors)
-           and write hash-bound qa/visual-report.json (exit 3 NOT_RUN if no local browser exists).
+           Run zero-dependency headless CDP verification (1440/390px captures, blank canvas, HUD clip,
+           WebGPU/console errors) and a short active play loop (start, input, simulation ticks, retry).
+           Writes hash-bound qa/visual-report.json (exit 3 NOT_RUN if no local browser exists).
+           A report made with --url never satisfies --ship. Passing is not human visual approval.
 
-  test     Run full OpenGame self-test and regression suite.
+  playtest Alias of verify.
+
+  recipe   [game-feel|juice-camera|i2i-sprite-ui|3d-stylized|audio-layering|fun-loop] [--json]
+           Print a copy-paste recipe with concrete numbers and code, or list all recipes.
+
+  test     Run full MAGA self-test and regression suite.
 """
     )
 
@@ -2373,7 +2937,7 @@ def _describe_exception(exc: BaseException) -> str:
         return "Interrupted."
     if isinstance(exc, CliError):
         return str(exc)
-    return f"Unexpected {type(exc).__name__}: {exc} (set OPENGAME_DEBUG=1 for a traceback)"
+    return f"Unexpected {type(exc).__name__}: {exc} (set MAGA_DEBUG=1 for a traceback)"
 
 
 def _error_code(exc: BaseException) -> str:
@@ -2406,7 +2970,7 @@ def _run_command(command: str, handler: Callable[[List[str]], int], args: List[s
     except KeyboardInterrupt as exc:
         exit_code, code, message = 130, "INTERRUPTED", _describe_exception(exc)
     except Exception as exc:  # noqa: BLE001 - last stop before the user, reported with a nonzero exit code
-        if os.environ.get("OPENGAME_DEBUG"):
+        if os.environ.get("MAGA_DEBUG") or os.environ.get("OPENGAME_DEBUG"):
             traceback.print_exc()
         exit_code, code, message = 1, _error_code(exc), _describe_exception(exc)
         if isinstance(exc, OSError) and exc.filename:
@@ -2416,7 +2980,7 @@ def _run_command(command: str, handler: Callable[[List[str]], int], args: List[s
         print(f"ERROR: {message}", file=sys.stderr)
     if wants_json and exit_code != 0 and not out.text.strip():
         if not message:
-            last_line = (err.text.strip().splitlines() or [f"opengame {command} failed"])[-1]
+            last_line = (err.text.strip().splitlines() or [f"maga {command} failed"])[-1]
             message = last_line.split("error: ", 1)[-1]
         _print_json_error(command, code, message, exit_code, details)
     return exit_code
@@ -2428,7 +2992,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         _print_help()
         return 0
     if raw[0] in ("-V", "--version", "version"):
-        print(f"opengame {VERSION}")
+        print(f"maga {VERSION}")
         return 0
 
     cmd, rest = raw[0], raw[1:]
@@ -2442,11 +3006,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         "init": _cmd_init,
         "lint": _cmd_lint,
         "verify": _cmd_verify,
+        "playtest": _cmd_verify,
+        "recipe": _cmd_recipe,
         "test": _cmd_test,
     }
     handler = dispatch.get(cmd)
     if handler is None:
-        message = f"Unknown command '{cmd}'. Run 'opengame --help' for usage."
+        message = f"Unknown command '{cmd}'. Run 'maga --help' for usage."
         if "--json" in raw:
             _print_json_error(cmd, "USAGE", message, 2)
         else:
@@ -2456,7 +3022,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 
 def cli() -> int:
-    """Process entry point. Handles a closed output pipe, such as opengame doctor | head."""
+    """Process entry point. Handles a closed output pipe, such as maga doctor | head."""
     try:
         exit_code = main()
         sys.stdout.flush()

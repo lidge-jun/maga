@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
-"""OpenGame Executable Verification Harness (`opengame verify`).
+"""MAGA Executable Verification Harness (`maga verify`).
 
 Provides:
   1. Deterministic `compute_project_content_hash(project_dir)` shared with `opengame_lint.py`
      so `qa/*-report.json` cannot silently go stale (`QA_REPORT_STALE`).
-  2. Browser discovery (never auto-installs): `--browser` / `OPENGAME_BROWSER` -> system Chrome/Edge -> Playwright cache.
+  2. Browser discovery (never auto-installs): `--browser` / `MAGA_BROWSER` (or `OPENGAME_BROWSER`) -> system Chrome/Edge -> Playwright cache.
      An explicit --browser that does not exist is NOT_RUN, never replaced by another browser.
   3. Zero-dependency Node CDP probe (`scripts/cdp_probe.mjs`) with automatic ephemeral HTTP serving of `starter/dist`.
   4. Optional code-level prop placement inventory (`src/places/*/sites.ts`) with honest `opaque` reporting.
   5. Writes `qa/visual-report.json` with `buildContentSha256`, `probeSha256`, `evidenceHashes`,
      and `humanVisualSignOff: "pending"` (agents never self-approve; human approval lives in `qa/visual-signoff.json`).
-  6. Rejects games that load but show nothing or do not run: `BLANK_OR_UNIFORM_FRAME`, `ZERO_DRAW_CALLS`,
-     `RENDER_LOOP_STALLED` and `SIMULATION_STALLED`.
+  6. Rejects games that load but show nothing or do not run: `BLANK_OR_UNIFORM_FRAME`, `BLANK_OR_UNIFORM_CANVAS`,
+     `ZERO_DRAW_CALLS`, `RENDER_LOOP_STALLED` and `SIMULATION_STALLED`.
+  7. Plays the game: starts it, holds real keys and requires simulation progress (`PLAY_LOOP_STALLED`), then retries
+     (`RETRY_RESET_FAILED`). This proves that the game runs. It is not a judgment of how it looks or feels.
+  8. A report made with `--url` is marked `externalUrl` and carries no source hash, because nothing proves that the
+     served page was built from this project. Such a report never satisfies --ship.
 
 Exit codes: 0 PASS | 1 FAIL | 2 ERROR (bad --project) | 3 NOT_RUN (missing browser, Node.js, WebSocket or bundle).
 """
@@ -55,11 +59,12 @@ HASH_EXCLUDED_DIRS = {
 HASH_EXCLUDED_PATHS = {"starter/dist"}
 HASH_EXCLUDED_FILES = {".DS_Store", "Thumbs.db"}
 
-PROBE_TIMEOUT_SEC = 50.0  # The probe stops itself after 35s; this only covers a hung Node.js process
+PROBE_TIMEOUT_SEC = 70.0  # The probe stops itself after 55s; this only covers a hung Node.js process
 PROBE_SHUTDOWN_GRACE_SEC = 8.0
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 DESKTOP_CAPTURE = "desktop-1440.png"
+CANVAS_CAPTURE = "canvas-1440.png"
 MIN_DISTINCT_COLOR_BUCKETS = 8  # RGB quantized to 4 bits per channel
 MIN_LUMA_STD_DEV = 3.0  # On a 0-255 scale
 # Statuses that mean the simulation should be advancing. "ready", "title" or "gameover" may legitimately stand still.
@@ -141,7 +146,7 @@ def discover_browser(explicit: Optional[str] = None) -> Optional[str]:
         return shutil.which(explicit)
 
     candidates: List[str] = []
-    env_browser = os.environ.get("OPENGAME_BROWSER")
+    env_browser = os.environ.get("MAGA_BROWSER") or os.environ.get("OPENGAME_BROWSER")
     if env_browser:
         candidates.append(env_browser)
 
@@ -318,7 +323,40 @@ def is_uniform_frame(stats: Dict[str, Any]) -> bool:
     return stats["distinctBuckets"] < MIN_DISTINCT_COLOR_BUCKETS or stats["lumaStdDev"] < MIN_LUMA_STD_DEV
 
 
-def find_runtime_defect(frame: Dict[str, Any], liveness: Dict[str, Any]) -> Optional[Tuple[str, str]]:
+def is_blank_canvas(stats: Dict[str, Any]) -> bool:
+    """Looser than is_uniform_frame(), because a flat-color game may legitimately draw with 2-7 colors."""
+    buckets = stats["distinctBuckets"]
+    return buckets < 2 or (buckets < MIN_DISTINCT_COLOR_BUCKETS and stats["lumaStdDev"] < MIN_LUMA_STD_DEV)
+
+
+def find_play_loop_defect(play: Dict[str, Any]) -> Optional[Tuple[str, str]]:
+    """(reason, message) when the game did not run after the probe started it and sent input."""
+    ticks = play.get("ticksDelta")
+    frames = play.get("rafDelta") or 0
+    window = f"in {play.get('sampleMs')}ms after start (via {play.get('startMethod') or 'no start control'}) and key input"
+    status = f"status {play.get('statusBefore') or 'not reported'} -> {play.get('statusAfter') or 'not reported'}"
+    if ticks is not None and ticks <= 0:
+        return "PLAY_LOOP_STALLED", f"fixedTicks did not advance {window} ({status})."
+    if ticks is None and frames <= 0 and not play.get("offscreenCanvas"):
+        return "PLAY_LOOP_STALLED", f"The page ran no animation frame {window} ({status})."
+    if play.get("started") is False:
+        return (
+            "PLAY_LOOP_STALLED",
+            f"The game never left its waiting screen ({status}). Tried the QA start hook, a visible start button, "
+            "Space and Enter.",
+        )
+    if play.get("retryTested") and play.get("retryOk") is False:
+        errors = "; ".join(play.get("hookErrors") or [])
+        return "RETRY_RESET_FAILED", f"The retry hook did not bring the game back to a running or waiting state. {errors}".rstrip()
+    return None
+
+
+def find_runtime_defect(
+    frame: Dict[str, Any],
+    liveness: Dict[str, Any],
+    play_loop: Optional[Dict[str, Any]] = None,
+    canvas: Optional[Dict[str, Any]] = None,
+) -> Optional[Tuple[str, str]]:
     """(reason, message) when the page loaded but the game is blank or not running."""
     if is_uniform_frame(frame):
         return (
@@ -326,17 +364,27 @@ def find_runtime_defect(frame: Dict[str, Any], liveness: Dict[str, Any]) -> Opti
             f"{DESKTOP_CAPTURE} is almost one flat color ({frame['distinctBuckets']} color buckets, "
             f"luma std dev {frame['lumaStdDev']}). The game rendered nothing visible.",
         )
+    if canvas is not None and is_blank_canvas(canvas):
+        return (
+            "BLANK_OR_UNIFORM_CANVAS",
+            f"The <canvas> itself is one flat color ({canvas['distinctBuckets']} color buckets, luma std dev "
+            f"{canvas['lumaStdDev']}). Only the HTML around it is visible.",
+        )
     if liveness.get("drawCalls") == 0:
         return "ZERO_DRAW_CALLS", "The game diagnostics report render.drawCalls=0, so the renderer drew nothing."
 
     ticks = liveness.get("ticksDelta")
     ticking = ticks is not None and ticks > 0
     frames = liveness.get("rafFrames") or 0
-    if frames < 2 and not ticking and not liveness.get("offscreenCanvas"):
+    played = bool(play_loop) and ((play_loop.get("ticksDelta") or 0) > 0 or (play_loop.get("rafDelta") or 0) >= 2)
+    if frames < 2 and not ticking and not played and not liveness.get("offscreenCanvas"):
         return (
             "RENDER_LOOP_STALLED",
             f"The page ran {frames} animation frame(s) in {liveness.get('sampleMs')}ms, so its game loop is not running.",
         )
+    if play_loop is not None:
+        # A measured play loop is stronger evidence than two readings of the title screen
+        return find_play_loop_defect(play_loop)
     status = str(liveness.get("status") or "").strip().lower()
     if ticks is not None and not ticking and not liveness.get("paused") and (not status or status in RUNNING_STATUSES):
         return (
@@ -411,7 +459,7 @@ def _remove_tree(path: Path) -> None:
 
 def _run_probe(cmd: List[str], timeout_sec: float) -> Tuple[int, Dict[str, Any]]:
     """Run the CDP probe and return (exit code, parsed JSON). Never leaves Chrome or its profile directory behind."""
-    profile_dir = Path(tempfile.mkdtemp(prefix="opengame-cdp-"))
+    profile_dir = Path(tempfile.mkdtemp(prefix="maga-cdp-"))
     proc: Optional["subprocess.Popen[str]"] = None
     try:
         proc = subprocess.Popen(
@@ -476,7 +524,7 @@ def run_verify(
         if browser_override:
             return not_run(f"--browser '{browser_override}' does not exist or is not executable (no fallback browser is used).")
         return not_run(
-            "No local Chrome/Edge/Chromium browser found (set --browser or OPENGAME_BROWSER; auto-install is disabled)."
+            "No local Chrome/Edge/Chromium browser found (set --browser or MAGA_BROWSER; auto-install is disabled)."
         )
     node_bin = shutil.which("node")
     if not node_bin:
@@ -496,7 +544,8 @@ def run_verify(
             )
 
     capture_dir = project_dir / "qa" / "captures"
-    dist_stale = is_dist_stale(project_dir)
+    external_url = url is not None
+    dist_stale = False if external_url else is_dist_stale(project_dir)
     try:
         probe_rc, probe_data = _run_probe(
             [
@@ -523,26 +572,43 @@ def run_verify(
     reason: Optional[str] = None
     message: Optional[str] = None
     frame_stats: Optional[Dict[str, Any]] = None
+    play_loop = probe_data.get("playLoop") if isinstance(probe_data.get("playLoop"), dict) else None
+    canvas_check: Dict[str, Any] = {"checked": False}
     if not probe_ok:
         reason, message = probe_data.get("reason", "PROBE_ERROR"), probe_data.get("message")
     else:
         try:
             frame_stats = analyze_png_frame(capture_dir / DESKTOP_CAPTURE)
+            canvas_stats = None
+            if probe_data.get("canvasRect"):
+                canvas_stats = analyze_png_frame(capture_dir / CANVAS_CAPTURE)
+                canvas_check = {
+                    "checked": True,
+                    "blank": is_blank_canvas(canvas_stats),
+                    "rect": probe_data["canvasRect"],
+                    **canvas_stats,
+                }
+            else:
+                canvas_check["note"] = "No visible <canvas> of at least 32x32px while the game was running."
         except (OSError, ValueError) as exc:
-            reason, message = "CAPTURE_UNREADABLE", f"Could not analyze {DESKTOP_CAPTURE}: {exc}"
+            reason, message = "CAPTURE_UNREADABLE", f"Could not analyze the browser captures: {exc}"
         else:
-            reason, message = find_runtime_defect(frame_stats, probe_data.get("liveness") or {}) or (None, None)
+            reason, message = find_runtime_defect(
+                frame_stats, probe_data.get("liveness") or {}, play_loop, canvas_stats
+            ) or (None, None)
 
     visual_report: Dict[str, Any] = {
-        "schemaVersion": "1.2.0",
+        "schemaVersion": "1.4.0",
         "status": "FAIL",
         "reason": reason,
         "message": message,
         "targetUrl": url or "starter/dist",
+        "externalUrl": external_url,
         "httpStatus": probe_data.get("httpStatus"),
         "gameDetected": probe_data.get("gameDetected"),
         "distStale": dist_stale,
-        "buildContentSha256": content_hash,
+        # Never bind this project's hash to a page that was served from somewhere else
+        "buildContentSha256": None if external_url else content_hash,
         "probeSha256": probe_hash,
         "browserUsed": browser,
         "rendererString": probe_data.get("rendererString", ""),
@@ -556,7 +622,9 @@ def run_verify(
         "webgpuErrors": probe_data.get("webgpuErrors", []),
         "diagnostics": probe_data.get("diagnostics"),
         "liveness": probe_data.get("liveness"),
+        "playLoop": play_loop,
         "frameStats": frame_stats,
+        "canvasBlankCheck": canvas_check,
         "evidenceHashes": probe_data.get("captures", {}),
         "humanVisualSignOff": "pending",
     }
@@ -584,24 +652,33 @@ def run_verify(
 
         lint_report = opengame_lint.lint_project(project_dir, ship=True)
 
-    passed = runtime_ok and (not ship or (not dist_stale and lint_report is not None and lint_report["status"] == "PASS"))
+    passed = runtime_ok and (
+        not ship
+        or (not external_url and not dist_stale and lint_report is not None and lint_report["status"] == "PASS")
+    )
     if reason is None and ship and dist_stale:
         reason = "DIST_STALE"
+    if reason is None and ship and external_url:
+        reason = "EXTERNAL_URL_NOT_SHIPPABLE"
+        message = "A page served from --url cannot be tied to this project's sources. Run verify --ship without --url."
     return (0 if passed else 1), {
         "status": "PASS" if passed else "FAIL",
         "reason": reason,
-        "message": visual_report["message"],
+        "message": message,
         "projectDir": str(project_dir),
+        "externalUrl": external_url,
         "distStale": dist_stale,
         "reportPath": str(report_path),
-        "buildContentSha256": content_hash,
+        "buildContentSha256": visual_report["buildContentSha256"],
         "rendererType": visual_report["rendererType"],
         "hudClipped": visual_report["hudClipped"],
         "consoleErrorsCount": len(visual_report["consoleErrors"]),
         "pageExceptionsCount": len(visual_report["pageExceptions"]),
         "webgpuErrorsCount": len(visual_report["webgpuErrors"]),
         "liveness": visual_report["liveness"],
+        "playLoop": play_loop,
         "frameStats": frame_stats,
+        "canvasBlankCheck": canvas_check,
         "evidenceHashes": visual_report["evidenceHashes"],
         "humanVisualSignOff": "pending",
         "lintShip": lint_report,
@@ -610,13 +687,13 @@ def run_verify(
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        prog="opengame verify",
+        prog="maga verify",
         description="Run zero-dependency headless CDP verification and write hash-bound qa/visual-report.json.",
     )
-    parser.add_argument("--project", required=True, help="Path to OpenGame project directory")
-    parser.add_argument("--url", default=None, help="Optional live URL (defaults to ephemeral server on starter/dist)")
+    parser.add_argument("--project", required=True, help="Path to MAGA project directory")
+    parser.add_argument("--url", default=None, help="Check a page served elsewhere instead of starter/dist. The report is marked externalUrl and cannot satisfy --ship")
     parser.add_argument("--browser", default=None, help="Optional explicit Chrome/Edge executable path")
-    parser.add_argument("--ship", action="store_true", help="Also run `opengame lint --ship` after probe")
+    parser.add_argument("--ship", action="store_true", help="Also run `maga lint --ship` after probe")
     parser.add_argument("--json", action="store_true", help="Emit JSON summary")
     ns = parser.parse_args(argv)
 
@@ -638,7 +715,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if ns.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
-        print(f"[{result['status']}] OpenGame Verify — {result.get('projectDir')}")
+        print(f"[{result['status']}] MAGA Verify — {result.get('projectDir')}")
         if result["status"] in ("NOT_RUN", "ERROR"):
             print(f"  Reason: {result.get('reason')}")
         elif result["status"] in ("PASS", "FAIL"):
@@ -648,7 +725,16 @@ def main(argv: Optional[List[str]] = None) -> int:
                     f"hudClipped={result.get('hudClipped')} | consoleErrors={result.get('consoleErrorsCount')} | "
                     f"webgpuErrors={result.get('webgpuErrorsCount')}"
                 )
-                print(f"  buildContentSha256: {result.get('buildContentSha256', '')[:16]}... | humanVisualSignOff=pending")
+                play = result.get("playLoop")
+                if play:
+                    retry = play.get("retryOk") if play.get("retryTested") else "not tested"
+                    print(
+                        f"  Play loop: started={play.get('started')} via {play.get('startMethod') or 'none'} | "
+                        f"ticksDelta={play.get('ticksDelta')} | rafDelta={play.get('rafDelta')} | retryOk={retry} | "
+                        f"status {play.get('statusBefore')} -> {play.get('statusAfter')}"
+                    )
+                bound = f"{result['buildContentSha256'][:16]}..." if result.get("buildContentSha256") else "none (external URL)"
+                print(f"  buildContentSha256: {bound} | humanVisualSignOff=pending (a pass here is not visual approval)")
             if result.get("reason"):
                 print(f"  Error: {result['reason']} {result.get('message') or ''}".rstrip())
             if result.get("distStale"):

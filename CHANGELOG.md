@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.0 — 2026-12-28
+
+- Renamed **OpenGame to MAGA (Make Any Game Advanced)** to avoid naming collisions and sharpen the focus on building and polishing playable games. The repository is now [lidge-jun/maga](https://github.com/lidge-jun/maga). Use `maga` for new commands. The legacy `bin/opengame` shim keeps existing invocations working.
+- Made the skill and eight production guides English-first with Korean mirrors. Clear requests go straight to a playable loop. The seven decisions in `maga choices` are optional.
+- Added [Science of Fun and Player Psychology](references/16-science-of-fun-and-player-psychology.md), the [Prototype to Studio Quality-Up Playbook](references/17-prototype-to-studio-quality-up-playbook.md) and the [2025–2026 Modeling Sentiment Survey](references/03-modeling-hybrid-pipeline.md). Use `maga recipe game-feel` to retrieve implementation guidance from the CLI.
+- Added active play-loop checks to the Chrome DevTools Protocol verifier. It sends input and checks for progress. Cropping to the game canvas prevents surrounding UI from masking a blank frame. The report and captured evidence remain hash-bound.
+- Extended the postprocessing requirement to all AI-generated 3D meshes. Hardened Gate F (play loop) and Gate G (art direction and UI).
+- Added [Don’t Nod Off](examples/dont-nod-off), the third flagship. Fixed challenge share URLs, ghost replay and gameplay issues across the examples.
+- Added all three web games to the [GitHub Pages arcade](https://lidge-jun.github.io/maga/). The CI matrix runs three Python jobs and three example builds with `verify --ship`. The Pages workflow checks the games before publishing.
+
 ## 1.3.0 — 2026-12-27
 - **Self-contained installation:**
   - `opengame setup` now copies the runtime to `~/.local/share/opengame` (or `$XDG_DATA_HOME/opengame`) and links `~/.local/bin/opengame` to that copy, so the CLI keeps working after the source checkout is moved or deleted.

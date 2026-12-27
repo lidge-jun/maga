@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 /**
- * OpenGame Zero-Dependency CDP Probe (Node 22+ built-in WebSocket + fetch)
+ * MAGA Zero-Dependency CDP Probe (Node 22+ built-in WebSocket + fetch)
  * Launches system Chrome/Edge headless, captures 1440x900 & 390x844 PNG evidence,
  * intercepts console/page/WebGPU uncaptured errors, detects SwiftShader software renderer,
- * audits HUD viewport clipping, and reads window.__OPENGAME_QA__ / window.__GAME_DIAGNOSTICS__ twice
- * to measure whether the game loop, the fixed-step simulation and draw calls are advancing.
+ * audits HUD viewport clipping, and reads window.__MAGA_QA__ / window.__OPENGAME_QA__ / window.__GAME_DIAGNOSTICS__
+ * twice to measure whether the game loop, the fixed-step simulation and draw calls are advancing.
+ * Then it plays: starts the game, holds real keys, measures simulation ticks again, retries, and captures the
+ * <canvas> without the HTML around it, so HUD text cannot hide a blank canvas.
  *
  * Prints one JSON object on stdout. Exit codes: 0 = probe completed, 1 = FAIL (see "reason"),
  * 2 = usage error, 3 = NOT_RUN (this Node.js build has no WebSocket/fetch).
@@ -17,7 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 function parseArgs(argv) {
-  const out = { browser: '', url: '', captureDir: '', userDataDir: '', timeoutMs: 35000 };
+  const out = { browser: '', url: '', captureDir: '', userDataDir: '', timeoutMs: 55000 };
   for (let i = 0; i < argv.length; i += 1) {
     const k = argv[i];
     if (k === '--browser') out.browser = argv[++i] || '';
@@ -92,7 +94,7 @@ for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
 }
 
 async function launchChrome(browserPath, requestedUserDataDir) {
-  owned.userDataDir = requestedUserDataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'opengame-cdp-'));
+  owned.userDataDir = requestedUserDataDir || fs.mkdtempSync(path.join(os.tmpdir(), 'maga-cdp-'));
   const args = [
     '--headless=new',
     '--remote-debugging-port=0',
@@ -235,14 +237,14 @@ function detectGame() {
   return {
     canvas: hasCanvas(document),
     diagnostics: Boolean(window.__GAME_DIAGNOSTICS__),
-    qaHook: Boolean(window.__OPENGAME_QA__),
+    qaHook: Boolean(window.__MAGA_QA__ || window.__OPENGAME_QA__),
     href: location.href,
   };
 }
 
 /** Loop counters at one moment. Runs inside the page. */
 function readLiveness() {
-  const sources = [window.__GAME_DIAGNOSTICS__, window.__OPENGAME_QA__];
+  const sources = [window.__GAME_DIAGNOSTICS__, window.__MAGA_QA__, window.__OPENGAME_QA__];
   const firstNumber = (pick) => {
     for (const source of sources) {
       const value = source ? pick(source) : undefined;
@@ -259,6 +261,229 @@ function readLiveness() {
     status: status ?? null,
     paused: sources.some((s) => s?.paused === true),
   };
+}
+
+/** Call the first QA function that exists. Runs inside the page. */
+function callGameHook(names) {
+  for (const source of [window.__MAGA_QA__, window.__OPENGAME_QA__, window.__GAME_DIAGNOSTICS__]) {
+    for (const name of names) {
+      if (typeof source?.[name] !== 'function') continue;
+      try {
+        const result = source[name]();
+        if (typeof result?.catch === 'function') result.catch((err) => console.error(err));
+        return { called: name, error: null };
+      } catch (err) {
+        return { called: name, error: String(err?.message || err) };
+      }
+    }
+  }
+  return { called: null, error: null };
+}
+
+/** Center of the visible start button, or null. Runs inside the page. */
+function findStartButton() {
+  const isVisible = (el) => {
+    if (el.disabled || !el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  const label = (el) => `${el.textContent || ''} ${el.getAttribute('aria-label') || ''}`.trim();
+  let button = null;
+  for (const selector of ['[data-testid="start"]', '#btn-start', '#start-btn']) {
+    button ??= [...document.querySelectorAll(selector)].find(isVisible) ?? null;
+  }
+  button ??=
+    [...document.querySelectorAll('button, [role="button"]')].find(
+      (el) => isVisible(el) && /start|play|시작|출발|출근|도전/i.test(label(el)),
+    ) ?? null;
+  if (!button) return null;
+  button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  const r = button.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, label: button.id || label(button).slice(0, 60) };
+}
+
+/**
+ * Hide everything except visible canvases and return the largest one's box in page coordinates.
+ * Constructed style sheets also reach canvases in shadow roots and are not blocked by a page's CSP.
+ * Runs inside the page.
+ */
+function isolateCanvas() {
+  const roots = [];
+  const collect = (root) => {
+    roots.push(root);
+    for (const el of root.querySelectorAll('*')) if (el.shadowRoot) collect(el.shadowRoot);
+  };
+  collect(document);
+  let best = null;
+  const marked = [];
+  for (const canvas of roots.flatMap((root) => [...root.querySelectorAll('canvas')])) {
+    if (!canvas.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+    const r = canvas.getBoundingClientRect();
+    const left = Math.max(0, r.left);
+    const top = Math.max(0, r.top);
+    const width = Math.min(innerWidth, r.right) - left;
+    const height = Math.min(innerHeight, r.bottom) - top;
+    if (width < 32 || height < 32) continue;
+    canvas.setAttribute('data-maga-probe-canvas', '');
+    marked.push(canvas);
+    if (!best || width * height > best.width * best.height) {
+      best = { x: left + scrollX, y: top + scrollY, width, height };
+    }
+  }
+  if (!best) return null;
+  const sheet = new CSSStyleSheet();
+  const strong = ':not(#_maga1):not(#_maga2)';
+  sheet.replaceSync(`
+    *:not([data-maga-probe-canvas])${strong} { visibility: hidden !important; transition: none !important; }
+    html${strong}, body${strong} { background: none !important; }
+    canvas[data-maga-probe-canvas]${strong} {
+      visibility: visible !important; background: none !important; border-color: transparent !important;
+      box-shadow: none !important; outline: none !important; transition: none !important;
+    }`);
+  for (const root of roots) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+  window.__MAGA_PROBE_RESTORE__ = () => {
+    for (const root of roots) root.adoptedStyleSheets = root.adoptedStyleSheets.filter((s) => s !== sheet);
+    for (const canvas of marked) canvas.removeAttribute('data-maga-probe-canvas');
+    delete window.__MAGA_PROBE_RESTORE__;
+  };
+  return best;
+}
+
+// Statuses in which a game waits for the player, so the probe has to start it first
+const WAITING_STATUSES = new Set([
+  'ready', 'title', 'menu', 'idle', 'waiting', 'start', 'intro', 'attract', 'lobby', 'paused', 'boot', 'loading',
+]);
+const LOADING_STATUSES = new Set(['boot', 'loading']);
+const ENDED_STATUS = /over|dead|fail|lost|lose|won|clear|finish|ended|timeout/;
+const KEYS = {
+  Space: { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, text: ' ' },
+  Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
+  ArrowRight: { key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 },
+  KeyD: { key: 'd', code: 'KeyD', windowsVirtualKeyCode: 68, text: 'd' },
+};
+const GAMEPLAY_KEYS = ['Space', 'ArrowRight', 'KeyD'];
+const KEY_HOLD_MS = 350;
+const AFTER_INPUT_MS = 450;
+const SLOW_RENDERER_WAIT_MS = 3000;
+
+/** Growth of a counter that may restart from zero when a run begins. Null when the game does not report it. */
+function counterDelta(from, to) {
+  if (from === null || to === null) return null;
+  return to >= from ? to - from : to;
+}
+
+/** Start the game, send real input and measure whether it runs. gameplayEvidence() runs before the retry test. */
+async function runPlayLoop({ page, evalJson, game, gameplayEvidence }) {
+  const read = () => evalJson(`(${readLiveness})()`);
+  const callHook = (names) => evalJson(`(${callGameHook})(${JSON.stringify(names)})`);
+  const statusOf = (s) => String(s.status ?? '').trim().toLowerCase();
+  const isWaiting = (s) => WAITING_STATUSES.has(statusOf(s));
+  const waitUntil = async (done, timeoutMs) => {
+    const deadline = Date.now() + timeoutMs;
+    let now = await read();
+    while (!done(now) && Date.now() < deadline) {
+      await sleep(100);
+      now = await read();
+    }
+    return now;
+  };
+  const key = (name, type) => page.send('Input.dispatchKeyEvent', { type, ...KEYS[name] });
+  const tapKey = async (name) => {
+    await key(name, 'keyDown');
+    await sleep(60);
+    await key(name, 'keyUp');
+  };
+  const clickStart = async () => {
+    const button = await evalJson(`(${findStartButton})()`);
+    if (!button) return false;
+    const at = { x: button.x, y: button.y, button: 'left', clickCount: 1 };
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: button.x, y: button.y });
+    await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...at });
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...at });
+    return true;
+  };
+
+  // Some games pause without window focus, which a headless page does not have
+  await page.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => {});
+  const hookErrors = [];
+  const useHook = async (names) => {
+    const { called, error } = await callHook(names);
+    if (error) hookErrors.push(`${called}(): ${error}`);
+    return called;
+  };
+
+  // 1. Start
+  let initial = await read();
+  if (LOADING_STATUSES.has(statusOf(initial))) initial = await waitUntil((s) => !LOADING_STATUSES.has(statusOf(s)), 5000);
+  const reportsStatus = initial.status !== null;
+  let startMethod = null;
+  if (!reportsStatus || isWaiting(initial)) {
+    const attempts = [
+      ['hook', async () => Boolean(await useHook(['start', 'startGame']))],
+      ['click', clickStart],
+    ];
+    // Without a status there is no way to tell a title screen from play, and the gameplay keys follow anyway
+    if (reportsStatus) {
+      attempts.push(['Space', async () => (await tapKey('Space'), true)], ['Enter', async () => (await tapKey('Enter'), true)]);
+    }
+    for (const [method, attempt] of attempts) {
+      if (!(await attempt())) continue;
+      startMethod = method;
+      if (!reportsStatus || !isWaiting(await waitUntil((s) => !isWaiting(s), 1500))) break;
+    }
+  }
+
+  // 2. Hold real gameplay keys, then let the game run on
+  // A focused button would treat Space as another click
+  await evalJson("document.activeElement?.matches?.('button, [role=\"button\"]') && document.activeElement.blur()");
+  const from = await read();
+  const sampleStart = Date.now();
+  for (const name of GAMEPLAY_KEYS) await key(name, 'keyDown');
+  await sleep(KEY_HOLD_MS);
+  for (const name of GAMEPLAY_KEYS) await key(name, 'keyUp');
+  await sleep(AFTER_INPUT_MS);
+  const moved = (base) => (s) => (counterDelta(base.fixedTicks, s.fixedTicks) ?? counterDelta(base.rafFrames, s.rafFrames)) > 0;
+  const after = await waitUntil(moved(from), SLOW_RENDERER_WAIT_MS);
+  const result = {
+    started: reportsStatus ? !isWaiting(after) || !isWaiting(from) : moved(from)(after),
+    startMethod,
+    inputSent: true,
+    inputs: GAMEPLAY_KEYS,
+    qaHook: game.qaHook || game.diagnostics,
+    ticksDelta: counterDelta(from.fixedTicks, after.fixedTicks),
+    rafDelta: counterDelta(from.rafFrames, after.rafFrames),
+    sampleMs: Date.now() - sampleStart,
+    offscreenCanvas: after.offscreenCanvas,
+    retryTested: false,
+    retryOk: null,
+    pauseTested: false,
+    pauseOk: null,
+    statusBefore: initial.status,
+    statusAfter: after.status,
+    hookErrors,
+  };
+  await gameplayEvidence();
+
+  // 3. Retry must bring the game back to a running or waiting state. Without a retry hook, try pause and resume.
+  const isReset = (base) => (s) =>
+    !ENDED_STATUS.test(statusOf(s)) && (isWaiting(s) || s.fixedTicks === null || moved(base)(s));
+  const beforeRetry = await read();
+  const errorsBefore = hookErrors.length;
+  if (await useHook(['retry', 'triggerRetry', 'restart'])) {
+    const retried = await waitUntil(isReset(beforeRetry), SLOW_RENDERER_WAIT_MS);
+    result.retryTested = true;
+    result.retryOk = hookErrors.length === errorsBefore && isReset(beforeRetry)(retried);
+  } else if (beforeRetry.fixedTicks !== null && (await useHook(['pause']))) {
+    await sleep(150);
+    const paused = await read();
+    await sleep(400);
+    const stillPaused = await read();
+    const resumed = await useHook(['resume']);
+    const running = await waitUntil(moved(stillPaused), SLOW_RENDERER_WAIT_MS);
+    result.pauseTested = true;
+    result.pauseOk = Boolean(resumed) && stillPaused.fixedTicks === paused.fixedTicks && moved(stillPaused)(running);
+  }
+  return result;
 }
 
 async function probe(opts) {
@@ -375,8 +600,8 @@ async function probe(opts) {
     return { vw, vh, clipped: await evalJson(`(${auditClipping})(${vw}, ${vh})`) };
   };
 
-  const capture = async (name) => {
-    const shot = await page.send('Page.captureScreenshot', { format: 'png' });
+  const capture = async (name, clip = undefined) => {
+    const shot = await page.send('Page.captureScreenshot', { format: 'png', ...(clip ? { clip: { ...clip, scale: 1 } } : {}) });
     const buf = Buffer.from(shot.data, 'base64');
     fs.writeFileSync(path.join(opts.captureDir, name), buf);
     return sha256Buffer(buf);
@@ -412,7 +637,7 @@ async function probe(opts) {
   if (!(game.canvas || game.diagnostics || game.qaHook)) {
     const failure = new ProbeFailure(
       'NO_GAME_DETECTED',
-      'Page has no <canvas> and exposes neither window.__GAME_DIAGNOSTICS__ nor window.__OPENGAME_QA__.',
+      'Page has no <canvas> and exposes none of window.__GAME_DIAGNOSTICS__, window.__MAGA_QA__ and window.__OPENGAME_QA__.',
     );
     failure.details = { httpStatus, consoleErrors, pageExceptions };
     throw failure;
@@ -474,6 +699,31 @@ async function probe(opts) {
   const mobile = await auditViewport();
   const mobileSha = await capture('mobile-390.png');
 
+  // 3. Play loop on the desktop viewport, with captures of the running game and of its canvas alone
+  await setViewport(1440, 900, false);
+  await sleep(350);
+  const captures = {
+    'qa/captures/desktop-1440.png': desktopSha,
+    'qa/captures/mobile-390.png': mobileSha,
+  };
+  let canvasRect = null;
+  const playLoop = await runPlayLoop({
+    page,
+    evalJson,
+    game,
+    gameplayEvidence: async () => {
+      captures['qa/captures/gameplay-1440.png'] = await capture('gameplay-1440.png');
+      canvasRect = await evalJson(`(${isolateCanvas})()`);
+      if (!canvasRect) return;
+      try {
+        await sleep(120);
+        captures['qa/captures/canvas-1440.png'] = await capture('canvas-1440.png', canvasRect);
+      } finally {
+        await evalJson('window.__MAGA_PROBE_RESTORE__?.()');
+      }
+    },
+  });
+
   const webgpuErrors = (await evalJson('window.__OPENGAME_WEBGPU_ERRORS__ || []')) || [];
   const isSoftware = /swiftshader|llvmpipe|software|basic render/i.test(info.rendererString);
 
@@ -494,11 +744,10 @@ async function probe(opts) {
     webgpuErrors,
     diagnostics: info.diagnostics,
     liveness,
+    playLoop,
+    canvasRect,
     hasQaHook: game.qaHook,
-    captures: {
-      'qa/captures/desktop-1440.png': desktopSha,
-      'qa/captures/mobile-390.png': mobileSha,
-    },
+    captures,
   };
 }
 

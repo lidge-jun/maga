@@ -1,0 +1,121 @@
+{
+  "schemaVersion": "1.0.0",
+  "profile": "threejs-webgl",
+  "worldSource": "fictional-handcrafted",
+  "coordinates": {
+    "handedness": "right",
+    "upAxis": "+Y",
+    "forwardAxis": "-Z",
+    "unitMeters": 1.0,
+    "unitName": "meter"
+  },
+  "bounds": {
+    "minX": -8.0,
+    "maxX": 8.0,
+    "minY": -25.0,
+    "maxY": 10.0,
+    "minZ": -8.0,
+    "maxZ": 8.0,
+    "killPlaneY": -25.0
+  },
+  "terrain": {
+    "maxSlopeDeg": 0.0,
+    "chunkStreaming": false,
+    "killPlaneY": -25.0
+  },
+  "streaming": {
+    "enabled": false,
+    "chunkSizeMeters": 16
+  },
+  "spawns": [
+    {
+      "id": "commuter_seat",
+      "position": [
+        0,
+        0,
+        0.25
+      ],
+      "zoneId": "line2_carriage_bench",
+      "assetId": "commuter-body",
+      "renderOffsetY": -1.22,
+      "headPivotLocal": [
+        0,
+        0.94,
+        0.06
+      ],
+      "headAssetIds": [
+        "commuter-head-awake",
+        "commuter-head-sleepy",
+        "commuter-head-thunk"
+      ]
+    }
+  ],
+  "zones": [
+    {
+      "id": "line2_carriage_bench",
+      "name": "Seoul Line 2 Evening Bench",
+      "bounds": {
+        "minX": -6.5,
+        "maxX": 6.5,
+        "minZ": -3.0,
+        "maxZ": 3.0
+      }
+    }
+  ],
+  "props": [
+    {
+      "id": "bg-subway-car",
+      "assetId": "bg-subway-car",
+      "position": [
+        0,
+        0.3,
+        -2.8
+      ],
+      "zoneId": "line2_carriage_bench"
+    },
+    {
+      "id": "neighbor-left",
+      "assetId": "neighbor-left",
+      "position": [
+        -2.22,
+        -0.82,
+        0.05
+      ],
+      "zoneId": "line2_carriage_bench"
+    },
+    {
+      "id": "neighbor-right",
+      "assetId": "neighbor-right",
+      "position": [
+        2.15,
+        -0.86,
+        0.05
+      ],
+      "zoneId": "line2_carriage_bench"
+    }
+  ],
+  "topology": "layered_diorama",
+  "strapPivots": [
+    [
+      -3.1,
+      3.45,
+      0.65
+    ],
+    [
+      -1.15,
+      3.45,
+      0.65
+    ],
+    [
+      1.15,
+      3.45,
+      0.65
+    ],
+    [
+      3.1,
+      3.45,
+      0.65
+    ]
+  ],
+  "zoneNote": "All five rides share one bench. The player stays seated. Crossing the kill plane resets the vertical offset, head angle and velocity."
+}

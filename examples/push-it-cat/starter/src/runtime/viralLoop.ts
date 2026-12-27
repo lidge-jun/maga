@@ -3,8 +3,8 @@
  *
  * Pre-wired building blocks from references/13-viral-fun-and-idea-to-playable.md:
  *   1. Keyed deterministic PRNG (separate streams per system, daily UTC seed)
- *   2. Escalation Director (10-20s pacing beats for escalating tension)
- *   3. RLE quantized input ghost codec (fits a 60s run in a few hundred bytes of URL #ghost=)
+ *   2. Escalation Director (stage-specific pacing)
+ *   3. RLE quantized input ghost codec (stored in the ghost query parameter)
  *   4. Instant-retry & Share Card / Challenge URL helper (Safari ClipboardItem safe)
  *   5. In-app browser (X / LINE / Kakao) edge-swipe "Back" guard
  */
@@ -45,39 +45,29 @@ export function createKeyedRng(version: string, seedKey: string = getDailySeedUT
   };
 }
 
-export interface EscalationBeat {
-  atSec: number;
-  id: string;
-  label: string;
-}
-
-/** Fires escalating gameplay twists every 10-20s inside a short viral run. */
+/** The owner checks more often as the cat breaks items. */
 export class EscalationDirector {
-  private readonly beats: EscalationBeat[];
-  private fired = new Set<string>();
-  public elapsedSec = 0;
+  awayScale = 1;
+  warningScale = 1;
+  watchScale = 1;
+  feintScale = 0.8;
 
-  constructor(beats: EscalationBeat[]) {
-    this.beats = [...beats].sort((a, b) => a.atSec - b.atSec);
+  private readonly itemCount: number;
+
+  constructor(itemCount: number) {
+    this.itemCount = itemCount;
   }
 
-  public reset(): void {
-    this.elapsedSec = 0;
-    this.fired.clear();
-  }
-
-  public step(dt: number, onBeat: (beat: EscalationBeat) => void): void {
-    this.elapsedSec += dt;
-    for (const beat of this.beats) {
-      if (this.elapsedSec >= beat.atSec && !this.fired.has(beat.id)) {
-        this.fired.add(beat.id);
-        onBeat(beat);
-      }
-    }
+  step(broken: number): void {
+    const progress = broken / this.itemCount;
+    this.awayScale = 1 / (1 + progress * 0.28);
+    this.warningScale = 1 / (1 + progress * 0.18);
+    this.watchScale = 1 / (1 + progress * 0.12);
+    this.feintScale = 0.8 + progress * 0.4;
   }
 }
 
-/** Compact RLE encoder for quantized fixed-step inputs (e.g. -1/0/1 per tick -> URL #ghost=). */
+/** Compact RLE encoder for quantized fixed-step inputs (e.g. -1/0/1 per tick -> URL ?ghost=). */
 export function encodeGhostInputs(inputs: readonly number[]): string {
   if (inputs.length === 0) return '';
   const runs: string[] = [];
@@ -110,13 +100,28 @@ export function decodeGhostInputs(encoded: string, maxTicks = 60 * 180): number[
   return out;
 }
 
-export function buildChallengeUrl(baseUrl: string, seed: string, ghostEncoded?: string): string {
+export function buildChallengeUrl(baseUrl: string, seed: string, stage: number, ghost?: string): string {
   const url = new URL(baseUrl);
-  url.searchParams.set('seed', seed);
-  if (ghostEncoded) {
-    url.hash = `ghost=${encodeURIComponent(ghostEncoded)}`;
-  }
+  url.hash = '';
+  url.search = new URLSearchParams({ seed, stage: String(stage) }).toString();
+  if (ghost) url.searchParams.set('ghost', ghost);
   return url.toString();
+}
+
+export { buildChallengeUrl as buildShareUrl };
+
+export function parseShareUrl(href: string, stageCount = 5) {
+  const url = new URL(href);
+  const params = url.searchParams;
+  // Old challenges encoded "&stage=N" inside the seed and put the ghost in the hash.
+  const rawSeed = params.get('seed') ?? '';
+  const legacy = !params.has('stage') && rawSeed.match(/^(.*)&stage=(\d+)$/);
+  const stage = Number(params.get('stage') ?? (legacy ? legacy[2] : 1));
+  return {
+    seed: (legacy ? legacy[1] : rawSeed) || getDailySeedUTC(),
+    stage: Number.isInteger(stage) && stage >= 1 && stage <= stageCount ? stage : 1,
+    ghost: params.get('ghost') || new URLSearchParams(url.hash.slice(1)).get('ghost') || undefined,
+  };
 }
 
 /**

@@ -1,0 +1,865 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:," />
+    <title>지하철 2호선 졸지 마! — Don't Nod Off!</title>
+    <style>
+      :root {
+        --bg-subway: #1c1915;
+        --paper-cream: #faf1df;
+        --ink: #231914;
+        --ink-soft: #584336;
+        --line2-emerald: #1f7a4c;
+        --line2-bright: #2ea166;
+        --amber-brass: #c9862b;
+        --danger-red: #c22534;
+        --drop-soft: drop-shadow(0 5px 9px rgba(16, 11, 7, 0.38));
+        --drop-deep: drop-shadow(0 15px 28px rgba(12, 8, 5, 0.56));
+      }
+
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg-subway);
+        color: var(--ink);
+        font-family: 'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+
+      canvas#game-canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+      }
+
+      /* Diegetic eyelid drowsiness & danger edge vignette */
+      #sleep-vignette {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 6;
+        box-shadow: inset 0 0 0 0 rgba(16, 10, 6, 0);
+        transition: box-shadow 140ms ease;
+      }
+      #sleep-vignette.drowsy {
+        box-shadow: inset 0 54px 72px rgba(18, 12, 8, 0.42), inset 0 -42px 58px rgba(18, 12, 8, 0.36);
+      }
+      #sleep-vignette.danger {
+        box-shadow: inset 0 0 78px 16px rgba(194, 37, 52, 0.44);
+      }
+      #sleep-vignette.coffee {
+        box-shadow: inset 0 0 72px 12px rgba(72, 199, 142, 0.38);
+      }
+
+      /* Floating callouts ("아슬아슬!", "아아 각성!") */
+      #float-layer {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 16;
+        overflow: hidden;
+      }
+      .float-callout {
+        position: absolute;
+        font-size: 24px;
+        font-weight: 900;
+        letter-spacing: -0.03em;
+        color: var(--paper-cream);
+        text-shadow:
+          -2.5px -2.5px 0 var(--ink),
+          2.5px -2.5px 0 var(--ink),
+          -2.5px 2.5px 0 var(--ink),
+          2.5px 2.5px 0 var(--ink),
+          0 5px 10px rgba(0, 0, 0, 0.45);
+        animation: calloutPop 920ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        white-space: nowrap;
+      }
+      @keyframes calloutPop {
+        0% { opacity: 0; transform: translate(-50%, 10px) scale(0.8); }
+        20% { opacity: 1; transform: translate(-50%, -14px) scale(1.1); }
+        100% { opacity: 0; transform: translate(-50%, -66px) scale(0.95); }
+      }
+
+      /* ================================================================
+         HAND-PAINTED SEOUL LINE 2 GAME BUTTONS (::before isolated sprites)
+         Zero web-app rounded cards, zero thin Lucide icons, zero hotkey clutter!
+         ================================================================ */
+      .metro-btn {
+        position: relative;
+        isolation: isolate;
+        appearance: none;
+        border: none;
+        background: transparent;
+        font-family: inherit;
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        cursor: pointer;
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: transform 85ms cubic-bezier(0.22, 1, 0.36, 1);
+        touch-action: manipulation;
+      }
+      .metro-btn::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: 100% 100%;
+        filter: var(--drop-soft);
+        pointer-events: none;
+        transition: filter 85ms ease;
+      }
+      .metro-btn:hover {
+        transform: translateY(-2px) scale(1.03);
+      }
+      .metro-btn:hover::before {
+        filter: drop-shadow(0 8px 12px rgba(12, 8, 5, 0.46));
+      }
+      .metro-btn:active,
+      .metro-btn.active {
+        transform: translateY(3px) scale(0.95);
+      }
+      .metro-btn:active::before,
+      .metro-btn.active::before {
+        filter: drop-shadow(0 2px 4px rgba(12, 8, 5, 0.40));
+      }
+      .metro-btn:focus-visible {
+        outline: 3px solid var(--paper-cream);
+        outline-offset: 2px;
+      }
+
+      .btn-emerald {
+        color: #f6fff8;
+        text-shadow: 0 2px 0 rgba(14, 46, 28, 0.65);
+        min-height: 54px;
+        padding: 0 28px;
+        font-size: 16px;
+      }
+      .btn-emerald::before {
+        background-image: url('./art/ui-btn-emerald.png');
+      }
+
+      .btn-amber {
+        color: var(--ink);
+        text-shadow: 0 1px 0 rgba(255, 245, 215, 0.6);
+        min-height: 50px;
+        padding: 0 22px;
+        font-size: 14.5px;
+      }
+      .btn-amber::before {
+        background-image: url('./art/ui-btn-amber.png');
+      }
+
+      .btn-ticket {
+        color: var(--ink);
+        min-height: 48px;
+        padding: 0 24px;
+        font-size: 14.5px;
+      }
+      .btn-ticket::before {
+        background-image: url('./art/ui-btn-ticket.png');
+      }
+
+      /* ================================================================
+         TOP HUD: Seoul Metro Enamel Route Sign (Left) + Single Round Pause Token (Right)
+         ================================================================ */
+      #hud {
+        position: fixed;
+        top: 12px;
+        left: 14px;
+        right: 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 10px;
+        pointer-events: none;
+        z-index: 12;
+      }
+      #hud.is-ready .hud-sign {
+        opacity: 0;
+        pointer-events: none;
+        transform: translateY(-8px);
+      }
+
+      .hud-sign {
+        position: relative;
+        isolation: isolate;
+        width: 248px;
+        min-height: 112px;
+        padding: 12px 18px 14px;
+        transition: opacity 140ms ease, transform 140ms ease;
+      }
+      .hud-sign::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: url('./art/ui-hud-sign.png') no-repeat center / 100% 100%;
+        filter: var(--drop-soft);
+      }
+      .hud-header-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        color: #f6fff8;
+        font-size: 12.5px;
+        font-weight: 900;
+        text-shadow: 0 1px 0 rgba(12, 42, 24, 0.6);
+        margin-top: 2px;
+      }
+      .hud-body-row {
+        margin-top: 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 8px;
+      }
+      #dist-label {
+        font-size: 23px;
+        font-weight: 900;
+        letter-spacing: -0.03em;
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+        line-height: 1;
+      }
+      #alert-label {
+        font-size: 13px;
+        font-weight: 900;
+        color: var(--line2-emerald);
+        font-variant-numeric: tabular-nums;
+      }
+      #alert-label.low { color: var(--danger-red); }
+      .route-track {
+        margin-top: 8px;
+        height: 8px;
+        background: rgba(35, 25, 20, 0.16);
+        border: 1.5px solid var(--ink);
+        position: relative;
+        overflow: hidden;
+      }
+      #route-fill {
+        display: block;
+        height: 100%;
+        width: 0%;
+        background: var(--line2-emerald);
+      }
+
+      /* Single Round Metro Pause Button */
+      #btn-pause {
+        pointer-events: auto;
+        width: 56px;
+        height: 56px;
+        padding: 0;
+        flex-shrink: 0;
+        touch-action: none;
+      }
+      #btn-pause::before {
+        background-image: url('./art/ui-token-pause.png');
+      }
+
+      /* ================================================================
+         EVENT TELEGRAPH BANNER (Vintage Subway Ticket Strip)
+         ================================================================ */
+      #event-banner {
+        position: fixed;
+        isolation: isolate;
+        top: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 13px 34px;
+        font-size: 14px;
+        font-weight: 900;
+        text-align: center;
+        color: var(--ink);
+        z-index: 11;
+        pointer-events: none;
+        white-space: nowrap;
+        transition: opacity 140ms ease, transform 110ms ease;
+      }
+      #event-banner::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: url('./art/ui-btn-ticket.png') no-repeat center / 100% 100%;
+        filter: var(--drop-soft);
+      }
+      #event-banner.hidden { opacity: 0; }
+      #event-banner.warn {
+        color: #8a4200;
+        transform: translateX(-50%) scale(1.04);
+      }
+      #event-banner.danger {
+        color: var(--danger-red);
+        transform: translateX(-50%) scale(1.08);
+      }
+
+      /* ================================================================
+         BOTTOM GAMEPLAY CONTROLS (Left Ticket + Iced Americano Cup + Right Ticket)
+         ================================================================ */
+      #play-controls {
+        position: fixed;
+        bottom: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        gap: 14px;
+        z-index: 14;
+        width: min(640px, calc(100vw - 24px));
+        transition: opacity 140ms ease;
+      }
+      #play-controls.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .lean-pad {
+        flex: 1 1 0;
+        min-height: 60px;
+        font-size: 17px;
+        padding: 0 22px;
+        touch-action: none;
+      }
+      #btn-coffee {
+        position: relative;
+        isolation: isolate;
+        appearance: none;
+        border: none;
+        background: transparent;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 4px 10px 2px;
+        gap: 3px;
+        touch-action: none;
+        flex-shrink: 0;
+        transition: transform 90ms ease, opacity 120ms ease;
+      }
+      #btn-coffee:hover { transform: translateY(-3px) scale(1.05); }
+      #btn-coffee:active { transform: translateY(3px) scale(0.94); }
+      #btn-coffee.cooling { opacity: 0.62; }
+      .coffee-art {
+        width: 56px;
+        height: 78px;
+        object-fit: contain;
+        filter: var(--drop-soft);
+        pointer-events: none;
+      }
+      .coffee-label {
+        position: relative;
+        isolation: isolate;
+        font-size: 12px;
+        font-weight: 900;
+        color: #f6fff8;
+        padding: 4px 12px;
+        white-space: nowrap;
+      }
+      .coffee-label::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: url('./art/ui-btn-emerald.png') no-repeat center / 100% 100%;
+        filter: var(--drop-soft);
+      }
+      .coffee-meter {
+        width: 66px;
+        height: 6px;
+        background: rgba(20, 15, 11, 0.5);
+        border: 1.5px solid var(--paper-cream);
+        overflow: hidden;
+      }
+      #coffee-fill {
+        display: block;
+        width: 100%;
+        height: 100%;
+        background: #5eead4;
+      }
+
+      /* ================================================================
+         TITLE SCREEN (Floating Hand-Lettered Title + 5 Line-2 Station Plaques)
+         ================================================================ */
+      #start-shell {
+        position: fixed;
+        inset: 0;
+        z-index: 25;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 18px 20px 18px;
+      }
+      #start-shell.hidden { display: none; }
+
+      .title-header {
+        max-width: min(440px, calc(100vw - 96px));
+        pointer-events: auto;
+      }
+      .seed-strip {
+        position: relative;
+        isolation: isolate;
+        display: inline-block;
+        padding: 7px 20px;
+        font-size: 11.5px;
+        font-weight: 900;
+        letter-spacing: 0.04em;
+        color: var(--ink-soft);
+        margin-bottom: 6px;
+      }
+      .seed-strip::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: url('./art/ui-btn-ticket.png') no-repeat center / 100% 100%;
+        filter: var(--drop-soft);
+      }
+      .hero-title {
+        margin: 0;
+        font-size: clamp(1.9rem, 4vw, 3.1rem);
+        font-weight: 900;
+        letter-spacing: -0.04em;
+        line-height: 1.06;
+        color: var(--paper-cream);
+        text-shadow:
+          -3px -3px 0 var(--ink),
+          3px -3px 0 var(--ink),
+          -3px 3px 0 var(--ink),
+          3px 3px 0 var(--ink),
+          0 6px 0 var(--line2-emerald),
+          0 12px 18px rgba(0, 0, 0, 0.55);
+      }
+      .hero-sub {
+        position: relative;
+        isolation: isolate;
+        margin: 10px 0 0;
+        display: inline-block;
+        padding: 11px 24px;
+        font-size: 13px;
+        font-weight: 800;
+        line-height: 1.4;
+        color: var(--ink);
+      }
+      .hero-sub::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: url('./art/ui-btn-ticket.png') no-repeat center / 100% 100%;
+        filter: var(--drop-soft);
+      }
+
+      .stage-shelf {
+        width: min(860px, 100%);
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        pointer-events: auto;
+      }
+      .stage-grid {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 8px;
+        align-items: end;
+      }
+      .stage-plaque {
+        position: relative;
+        isolation: isolate;
+        appearance: none;
+        border: none;
+        background: transparent;
+        padding: 12px 15px 11px;
+        text-align: left;
+        cursor: pointer;
+        color: var(--ink);
+        font-family: inherit;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        transition: transform 110ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .stage-plaque::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: url('./art/ui-btn-ticket.png') no-repeat center / 100% 100%;
+        filter: var(--drop-soft);
+      }
+      .stage-plaque:hover {
+        transform: translateY(-4px) scale(1.03);
+      }
+      .stage-plaque[aria-selected='true'] {
+        transform: translateY(-7px) scale(1.05);
+      }
+      .stage-plaque[aria-selected='true']::before {
+        background-image: url('./art/ui-btn-amber.png');
+        filter: drop-shadow(0 9px 15px rgba(14, 9, 4, 0.5));
+      }
+      .stage-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 4px;
+      }
+      .stage-lv {
+        font-size: 10.5px;
+        font-weight: 900;
+        color: var(--ink-soft);
+      }
+      .stage-plaque[aria-selected='true'] .stage-lv { color: #542d00; }
+      .stage-clear {
+        font-size: 10px;
+        font-weight: 900;
+        color: var(--line2-emerald);
+      }
+      .stage-name {
+        font-size: 13.5px;
+        font-weight: 900;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .stage-sub {
+        font-size: 10.5px;
+        font-weight: 700;
+        color: var(--ink-soft);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      #btn-start {
+        min-height: 60px;
+        min-width: 244px;
+        padding: 0 38px;
+        font-size: 18px;
+      }
+
+      /* ================================================================
+         PAUSE OVERLAY (Seoul Metro Enamel Board)
+         ================================================================ */
+      #pause-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 35;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(16, 13, 10, 0.58);
+        padding: 16px;
+      }
+      #pause-overlay.hidden { display: none; }
+      .pause-board {
+        position: relative;
+        isolation: isolate;
+        width: min(334px, 92vw);
+        padding: 20px 26px 26px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+      }
+      .pause-board::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: url('./art/ui-hud-sign.png') no-repeat center / 100% 100%;
+        filter: var(--drop-deep);
+      }
+      .pause-title {
+        margin: 0 0 18px;
+        font-size: 18px;
+        font-weight: 900;
+        color: #f6fff8;
+        text-shadow: 0 1px 0 rgba(10, 36, 20, 0.7);
+      }
+      .pause-board .metro-btn {
+        width: 100%;
+        min-height: 48px;
+      }
+      .pause-toggles {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .pause-toggles .metro-btn {
+        padding: 0 10px;
+        font-size: 13px;
+        min-height: 44px;
+      }
+
+      /* ================================================================
+         RESULT SCREEN — ZERO OUTER WHITE MODAL!
+         Physical Seoul Metro Incident Ticket directly on the carriage!
+         ================================================================ */
+      #result-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(16, 13, 10, 0.62);
+        padding: 14px;
+      }
+      #result-overlay.hidden { display: none; }
+
+      .result-stage {
+        width: min(600px, 100%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+      }
+      #result-title {
+        margin: 0;
+        font-size: clamp(1.4rem, 3vw, 2rem);
+        font-weight: 900;
+        text-align: center;
+        letter-spacing: -0.03em;
+        color: var(--paper-cream);
+        text-shadow:
+          -2.5px -2.5px 0 var(--ink),
+          2.5px -2.5px 0 var(--ink),
+          -2.5px 2.5px 0 var(--ink),
+          2.5px 2.5px 0 var(--ink),
+          0 5px 0 var(--ink);
+      }
+      #result-summary {
+        position: relative;
+        isolation: isolate;
+        margin: 0;
+        padding: 9px 24px;
+        font-size: 13px;
+        font-weight: 800;
+        color: var(--ink);
+        text-align: center;
+      }
+      #result-summary::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: url('./art/ui-btn-ticket.png') no-repeat center / 100% 100%;
+        filter: var(--drop-soft);
+      }
+
+      .ticket-wrap {
+        position: relative;
+        width: min(560px, 100%);
+        transform: rotate(-0.6deg);
+        filter: var(--drop-deep);
+      }
+      #share-preview {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+      .metro-stamp {
+        position: absolute;
+        top: 14px;
+        right: 18px;
+        padding: 5px 12px;
+        border: 3px double currentColor;
+        font-size: 13px;
+        font-weight: 900;
+        letter-spacing: 0.08em;
+        transform: rotate(8deg);
+        background: rgba(250, 241, 223, 0.82);
+        pointer-events: none;
+      }
+      .metro-stamp.cleared { color: var(--line2-emerald); }
+      .metro-stamp.thunked { color: var(--danger-red); }
+
+      .result-actions {
+        width: min(580px, 100%);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        flex-wrap: nowrap;
+      }
+      .result-actions .metro-btn {
+        flex: 1 1 0;
+        min-width: 0;
+        padding: 0 12px;
+        min-height: 50px;
+        font-size: 14px;
+      }
+      .result-actions .btn-emerald {
+        flex: 1.5 1 0;
+        min-height: 54px;
+        font-size: 15.5px;
+      }
+      #share-feedback {
+        font-size: 12.5px;
+        font-weight: 800;
+        color: var(--paper-cream);
+        text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7);
+        min-height: 18px;
+        text-align: center;
+      }
+
+      /* ================================================================
+         MOBILE 390px ZERO-CLIP LAYOUT
+         ================================================================ */
+      @media (max-width: 640px) {
+        #hud { top: 8px; left: 8px; right: 8px; }
+        .hud-sign { width: 196px; min-height: 94px; padding: 9px 14px 10px; }
+        .hud-header-bar { font-size: 11px; }
+        .hud-body-row { margin-top: 10px; }
+        #dist-label { font-size: 18px; }
+        #alert-label { font-size: 11.5px; }
+        #btn-pause { width: 48px; height: 48px; }
+
+        #event-banner {
+          top: 108px;
+          padding: 9px 22px;
+          font-size: 12px;
+          max-width: calc(100vw - 20px);
+        }
+
+        .hero-sub, .stage-sub { display: none; }
+        #start-shell { padding: 12px; }
+        .stage-grid {
+          display: flex;
+          overflow-x: auto;
+          gap: 6px;
+          padding: 8px 2px 4px;
+          scrollbar-width: none;
+        }
+        .stage-grid::-webkit-scrollbar { display: none; }
+        .stage-plaque { flex: 0 0 112px; padding: 10px 11px 9px; }
+        #btn-start { width: 100%; min-width: 0; }
+
+        #play-controls { bottom: 10px; gap: 8px; }
+        .lean-pad { min-height: 54px; font-size: 14px; padding: 0 10px; }
+        .coffee-art { width: 46px; height: 64px; }
+
+        #result-summary { font-size: 11.5px; padding: 7px 14px; }
+        .metro-stamp { top: 8px; right: 10px; font-size: 11px; padding: 3px 8px; }
+        .result-actions { gap: 5px; }
+        .result-actions .metro-btn { padding: 0 6px; min-height: 44px; font-size: 12px; }
+        .result-actions .btn-emerald { min-height: 48px; font-size: 13px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="sleep-vignette" aria-hidden="true"></div>
+    <div id="float-layer" aria-hidden="true"></div>
+
+    <!-- Top HUD: Seoul Metro Enamel Route Sign + Single Round Pause Token -->
+    <div id="hud" class="is-ready">
+      <div class="hud-sign">
+        <div class="hud-header-bar">
+          <span id="route-label">2호선 강남 ▶ 교대</span>
+          <span id="saves-label">생환 0</span>
+        </div>
+        <div class="hud-body-row">
+          <span id="dist-label">380m</span>
+          <span id="alert-label">각성 82%</span>
+        </div>
+        <div class="route-track"><span id="route-fill"></span></div>
+      </div>
+
+      <button class="metro-btn" id="btn-pause" type="button" aria-label="일시정지 및 설정" title="일시정지"></button>
+    </div>
+
+    <div id="event-banner" class="hidden" role="status" aria-live="polite">강남 ▶ 교대 운행 중</div>
+
+    <!-- Bottom Gameplay Controls: Left Pull + Iced Americano Cup + Right Pull -->
+    <div id="play-controls" class="hidden">
+      <button class="metro-btn btn-ticket lean-pad" id="btn-left" type="button">◀ 왼쪽 당기기</button>
+      <button id="btn-coffee" type="button" aria-label="아아 한 모금 각성">
+        <img class="coffee-art" src="./art/ui-coffee-cup.png" alt="" />
+        <span class="coffee-label">아아 한 모금</span>
+        <span class="coffee-meter"><span id="coffee-fill"></span></span>
+      </button>
+      <button class="metro-btn btn-ticket lean-pad" id="btn-right" type="button">오른쪽 당기기 ▶</button>
+    </div>
+
+    <!-- Title Screen -->
+    <section id="start-shell" aria-label="게임 시작 및 구간 선택">
+      <header class="title-header">
+        <div class="seed-strip" id="seed-badge">TODAY · 2026-12-27</div>
+        <h1 class="hero-title">지하철 2호선 졸지 마!</h1>
+        <p class="hero-sub">이웃 어깨에 기댈 뻔한 고개를 세우고, 아아 한 모금으로 역까지 버티세요.</p>
+      </header>
+
+      <div class="stage-shelf">
+        <div class="stage-grid" id="stage-grid" role="tablist" aria-label="2호선 구간 목록"></div>
+        <button class="metro-btn btn-emerald" id="btn-start" data-testid="start" type="button">
+          <span id="btn-start-label">STAGE 01 승차</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Pause Overlay: Framed Enamel Metro Board -->
+    <div id="pause-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="pause-board">
+        <h2 class="pause-title" id="pause-title">잠시 신호 정차</h2>
+        <button class="metro-btn btn-emerald" id="btn-resume" type="button">계속 버티기</button>
+        <button class="metro-btn btn-amber" id="btn-retry-pause" type="button">다시 버티기</button>
+        <button class="metro-btn btn-ticket" id="btn-stages-pause" type="button">구간 고르기</button>
+        <div class="pause-toggles">
+          <button class="metro-btn btn-ticket" id="btn-mute" type="button">
+            <span id="mute-label">소리 켜짐</span>
+          </button>
+          <button class="metro-btn btn-ticket" id="btn-motion" type="button" aria-pressed="false">
+            <span id="motion-label">흔들림 켜짐</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Result Screen: Direct Physical Seoul Metro Incident Ticket (Zero Outer Modal!) -->
+    <div id="result-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
+      <div class="result-stage">
+        <h2 id="result-title">무사 하차</h2>
+        <p id="result-summary"></p>
+
+        <div class="ticket-wrap">
+          <canvas id="share-preview" width="640" height="350" aria-label="서울교통공사 졸음 단속표 공유 카드"></canvas>
+          <span class="metro-stamp" id="result-stamp">무사 하차</span>
+        </div>
+
+        <div class="result-actions">
+          <button class="metro-btn btn-emerald" id="btn-next-stage" type="button" style="display:none;">
+            <span id="btn-next-label">다음 구간</span>
+          </button>
+          <button class="metro-btn btn-emerald" id="btn-retry-modal" type="button">다시 버티기</button>
+          <button class="metro-btn btn-amber" id="btn-stages-modal" type="button">노선</button>
+          <button class="metro-btn btn-ticket" id="btn-share" type="button">공유</button>
+          <button class="metro-btn btn-ticket" id="btn-download-png" type="button">저장</button>
+        </div>
+        <div id="share-feedback" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

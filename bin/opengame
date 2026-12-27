@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Resolve symlink to find the opengame repository root reliably
+# Compatibility name for bin/maga. MAGA was called OpenGame before 1.4.0, and both run the same CLI.
+# Resolve symlink to find the repository root reliably
 SOURCE="${BASH_SOURCE[0]}"
 while [ -L "$SOURCE" ]; do
   DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""OpenGame End-to-End Self-Test & Regression Suite.
+"""MAGA End-to-End Self-Test & Regression Suite.
 
 Executes `route_stack.py`, `init_game.py`, `opengame_lint.py`, and the unified
-`opengame.py` / `bin/opengame` CLI in isolated temporary directories across all
+`opengame.py` / `bin/maga` CLI in isolated temporary directories across all
 11 target profiles, starter scaffolding checks, doctor/choices diagnostics, and
 intentional violation scenarios to prove deterministic PASS/FAIL gate behavior.
 """
@@ -28,7 +28,8 @@ if str(SCRIPTS_DIR) not in sys.path:
 import opengame
 import opengame_verify
 
-BIN_CLI = ROOT_DIR / "bin" / "opengame"
+BIN_CLI = ROOT_DIR / "bin" / "maga"
+COMPAT_BIN_CLI = ROOT_DIR / "bin" / "opengame"
 UNIFIED_CLI = SCRIPTS_DIR / "opengame.py"
 ROUTE_CLI = SCRIPTS_DIR / "route_stack.py"
 INIT_CLI = SCRIPTS_DIR / "init_game.py"
@@ -131,7 +132,12 @@ def load_json(path: Path) -> Dict[str, Any]:
 
 
 def save_json(path: Path, data: Dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def codes_of(report: Dict[str, Any]) -> List[str]:
+    return sorted({f["code"] for f in report["findings"]})
 
 
 def run_lint_json(project_dir: Path) -> Tuple[int, Dict[str, Any]]:
@@ -209,7 +215,7 @@ def test_all_profiles(tmp_root: Path) -> List[str]:
         )
         assert rc == 0, f"init_game failed for {profile_id}: {err}"
         for req_rel in (
-            "opengame.json",
+            "maga.json",
             "bible/game-bible.md",
             "design/fun-spec.json",
             "world/world-spec.json",
@@ -336,10 +342,10 @@ def test_intentional_violations(tmp_root: Path) -> List[str]:
 
     # 8. Roblox Missing Server Authority & Session Lock (CRITICAL)
     p8 = fresh_project("viol_roblox_guards", "roblox")
-    c8 = load_json(p8 / "opengame.json")
+    c8 = load_json(p8 / "maga.json")
     c8["safetyGuards"]["server_authority"] = False
     c8["safetyGuards"]["datastore_session_lock"] = False
-    save_json(p8 / "opengame.json", c8)
+    save_json(p8 / "maga.json", c8)
     rc, rep = run_lint_json(p8)
     assert rc == 1 and rep["status"] == "FAIL", "Missing Roblox Server Authority must FAIL"
     assert rep["summary"]["critical"] >= 2, "Missing server_authority & datastore_session_lock must be CRITICAL"
@@ -407,10 +413,10 @@ def test_intentional_violations(tmp_root: Path) -> List[str]:
 
     # 13. UEFN missing 100k memory cap / server authority guard triggers CRITICAL
     p13 = fresh_project("viol_uefn_guards", "uefn")
-    c13 = load_json(p13 / "opengame.json")
+    c13 = load_json(p13 / "maga.json")
     c13["safetyGuards"]["uefn_memory_cap_100k"] = False
     c13["safetyGuards"]["server_authority"] = False
-    save_json(p13 / "opengame.json", c13)
+    save_json(p13 / "maga.json", c13)
     rc, rep = run_lint_json(p13)
     assert rc == 1 and rep["status"] == "FAIL", "Missing UEFN critical guards must FAIL"
     assert rep["summary"]["critical"] >= 2, "Missing uefn_memory_cap_100k & server_authority must be CRITICAL"
@@ -616,7 +622,7 @@ def test_unified_cli_and_starters(tmp_root: Path) -> List[str]:
     )
 
     rc, out, err = run_bin(["choices", "--topic", "modeling", "--json"])
-    assert rc == 0, f"bin/opengame choices --topic modeling --json failed: {err}"
+    assert rc == 0, f"bin/maga choices --topic modeling --json failed: {err}"
     mod_choices = json.loads(out)
     mod_sec = mod_choices["sections"]["modeling"]
     mod_ids = [o["id"] for o in mod_sec["options"]]
@@ -628,7 +634,7 @@ def test_unified_cli_and_starters(tmp_root: Path) -> List[str]:
         "manual-store",
     ], f"Expected 5 modeling backends in choices, got {mod_ids}"
     rc_txt, out_txt, err_txt = run_bin(["choices", "--topic", "modeling"])
-    assert rc_txt == 0, f"bin/opengame choices --topic modeling text failed: {err_txt}"
+    assert rc_txt == 0, f"bin/maga choices --topic modeling text failed: {err_txt}"
     for mid in ("procedural", "hybrid-openmodeling", "hybrid-tripo", "hybrid-meshy", "manual-store"):
         assert mid in out_txt, f"choices --topic modeling output missing '{mid}'"
 
@@ -690,10 +696,10 @@ def test_unified_cli_and_starters(tmp_root: Path) -> List[str]:
             ]
         )
         assert rc == 0, f"init failed for --modeling {requested_mod}: {i_err}"
-        cfg = load_json(m_dir / "opengame.json")
+        cfg = load_json(m_dir / "maga.json")
         manifest = load_json(m_dir / "assets/asset-manifest.json")
-        assert cfg["modeling"] == canonical_mod, f"opengame.json modeling mismatch for {requested_mod}"
-        assert cfg["modelingBackend"] == expected_backend, f"opengame.json modelingBackend mismatch for {requested_mod}"
+        assert cfg["modeling"] == canonical_mod, f"maga.json modeling mismatch for {requested_mod}"
+        assert cfg["modelingBackend"] == expected_backend, f"maga.json modelingBackend mismatch for {requested_mod}"
         assert manifest["defaults"]["generator"] == expected_backend, (
             f"asset-manifest defaults.generator mismatch for {requested_mod}: {manifest['defaults']}"
         )
@@ -701,18 +707,21 @@ def test_unified_cli_and_starters(tmp_root: Path) -> List[str]:
             f"hero asset generator mismatch for {requested_mod}: {manifest['assets'][0]}"
         )
         if expect_postprocess:
-            assert manifest["assets"][0].get("postprocessed") is True
+            for record in (manifest["assets"][0], manifest["defaults"]):
+                assert record.get("postprocessed") == "pending", f"init must not claim post-processing for {requested_mod}: {record}"
             pp_steps = manifest["assets"][0].get("postprocessPipeline", [])
             for req_step in ("weld", "decimate", "lod", "ktx2", "meshopt"):
                 assert req_step in pp_steps, f"Missing postprocess step '{req_step}' for {requested_mod}"
 
         rc, lint_rep = run_lint_json(m_dir)
+        pending = "AI_MESH_POSTPROCESS_PENDING" in codes_of(lint_rep)
+        assert pending is expect_postprocess, f"Draft must report planned AI meshes only for {requested_mod}: {codes_of(lint_rep)}"
         assert rc == 0 and lint_rep["status"] == "PASS", (
             f"Lint failed for --modeling {requested_mod}: {json.dumps(lint_rep, ensure_ascii=False, indent=2)}"
         )
         results.append(f"PASS [modeling:{requested_mod}->{expected_backend}] route -> init -> lint PASS")
 
-    # 3. bin/opengame init --with-starter + lint across all 6 profiles
+    # 3. bin/maga init --with-starter + lint across all 6 profiles
     for profile_id, expected_files in EXPECTED_STARTER_FILES.items():
         proj_dir = tmp_root / f"starter_{profile_id}"
         rc, out, err = run_bin(
@@ -729,7 +738,7 @@ def test_unified_cli_and_starters(tmp_root: Path) -> List[str]:
                 "--json",
             ]
         )
-        assert rc == 0, f"bin/opengame init failed for {profile_id}: {err}"
+        assert rc == 0, f"bin/maga init failed for {profile_id}: {err}"
         init_res = json.loads(out)
         assert init_res["hasStarter"] is True, f"hasStarter must be True for {profile_id}"
         for rel in expected_files:
@@ -772,10 +781,10 @@ def test_unified_cli_and_starters(tmp_root: Path) -> List[str]:
 
         # Lint via unified CLI
         rc, lint_out, lint_err = run_bin(["lint", "--project", str(proj_dir), "--json"])
-        assert rc == 0, f"bin/opengame lint failed for {profile_id}: {lint_err}\n{lint_out}"
+        assert rc == 0, f"bin/maga lint failed for {profile_id}: {lint_err}\n{lint_out}"
         lint_rep = json.loads(lint_out)
         assert lint_rep["status"] == "PASS", f"Starter lint not PASS for {profile_id}: {lint_rep}"
-        results.append(f"PASS [starter:{profile_id}] bin/opengame init --with-starter ({len(expected_files)} files) -> lint PASS")
+        results.append(f"PASS [starter:{profile_id}] bin/maga init --with-starter ({len(expected_files)} files) -> lint PASS")
 
     # 4. Starter lint catches missing starter file & stripped guardrail
     broken_dir = tmp_root / "starter_broken"
@@ -890,8 +899,8 @@ def test_three_new_axes(tmp_root: Path) -> List[str]:
     assert ta.get("angleStepDeg") == 90
     assert set(ta.get("views", [])) == {"front", "left", "right", "back"}
 
-    # Verify optimizationStage in opengame.json
-    cfg = load_json(osm_proj / "opengame.json")
+    # Verify optimizationStage in maga.json
+    cfg = load_json(osm_proj / "maga.json")
     opt = cfg.get("optimizationStage", {})
     assert opt.get("chunkSizeMeters") == 128
     assert opt.get("maxShaderMsPerFrame") == 3.5
@@ -970,13 +979,13 @@ def test_three_new_axes(tmp_root: Path) -> List[str]:
         ["init", str(p_opt), "--profile", "threejs-webgpu", "--genre", "open-world-action"]
     )
     assert rc == 0, f"init failed for viol_opt_stage: {err}"
-    c_opt = load_json(p_opt / "opengame.json")
+    c_opt = load_json(p_opt / "maga.json")
     c_opt["optimizationStage"]["maxShaderMsPerFrame"] = 12.0
     c_opt["optimizationStage"]["maxUploadMbPerFrame"] = 16.0
     c_opt["optimizationStage"]["atomicChunkSwap"] = False
     c_opt["optimizationStage"]["expectedNpcCount"] = 100
     c_opt["optimizationStage"]["crowdInstancing"] = False
-    save_json(p_opt / "opengame.json", c_opt)
+    save_json(p_opt / "maga.json", c_opt)
     rc, rep = run_lint_json(p_opt)
     assert rc == 1 and rep["status"] == "FAIL", "Open-world optimization violations must FAIL lint"
     assert_codes(rep, ["OPTIMIZATION_STAGE_VIOLATION"], "opt_stage")
@@ -988,10 +997,10 @@ def test_three_new_axes(tmp_root: Path) -> List[str]:
     p_compat = tmp_root / "compat_legacy_gate5"
     rc, _, err = run_bin(["init", str(p_compat), "--profile", "threejs-webgl", "--modeling", "procedural"])
     assert rc == 0, f"init failed for compat_legacy_gate5: {err}"
-    c_leg = load_json(p_compat / "opengame.json")
+    c_leg = load_json(p_compat / "maga.json")
     c_leg.pop("optimizationStage", None)
     c_leg.pop("worldSource", None)
-    save_json(p_compat / "opengame.json", c_leg)
+    save_json(p_compat / "maga.json", c_leg)
     w_leg = load_json(p_compat / "world/world-spec.json")
     w_leg.pop("worldSource", None)
     w_leg.pop("osm", None)
@@ -1012,7 +1021,7 @@ def test_gate_g_and_rea_packaging(tmp_root: Path) -> List[str]:
 
     # 1. CLI --version, setup --dry-run --json, isolated HOME setup/doctor/uninstall & foreign-file guard
     rc, ver_out, ver_err = run_bin(["--version"])
-    assert rc == 0 and "opengame " in ver_out, f"--version failed: {ver_out} {ver_err}"
+    assert rc == 0 and "maga 1.4.0" in ver_out, f"--version failed: {ver_out} {ver_err}"
     rc, setup_out, setup_err = run_bin(["setup", "--client", "all", "--dry-run", "--json"])
     assert rc == 0, f"setup --dry-run failed: {setup_err}"
     setup_plan = json.loads(setup_out)
@@ -1032,7 +1041,7 @@ def test_gate_g_and_rea_packaging(tmp_root: Path) -> List[str]:
     assert len(doc_rep.get("clientRegistrations", [])) == 1
 
     # Protect foreign user file in skill dir unless --force
-    foreign_dir = iso_home / ".agents" / "skills" / "opengame"
+    foreign_dir = iso_home / ".agents" / "skills" / "maga"
     foreign_dir.mkdir(parents=True, exist_ok=True)
     (foreign_dir / "user-notes.txt").write_text("do not delete", encoding="utf-8")
     setup_refuse = subprocess.run(
@@ -1051,9 +1060,9 @@ def test_gate_g_and_rea_packaging(tmp_root: Path) -> List[str]:
         capture_output=True, text=True, check=False, env=iso_env2,
     )
     assert setup_ok.returncode == 0, f"setup --client codex --yes failed: {setup_ok.stdout} {setup_ok.stderr}"
-    link_path = iso_home2 / ".local" / "bin" / "opengame"
-    assert link_path.is_symlink(), "Expected ~/.local/bin/opengame symlink"
-    assert str(iso_home2 / ".local" / "share" / "opengame") in str(link_path.resolve()), (
+    link_path = iso_home2 / ".local" / "bin" / "maga"
+    assert link_path.is_symlink(), "Expected ~/.local/bin/maga symlink"
+    assert str(iso_home2 / ".local" / "share" / "maga") in str(link_path.resolve()), (
         f"Symlink must point to self-contained runtime, got {link_path.resolve()}"
     )
     doc_ok = subprocess.run(
@@ -1070,7 +1079,7 @@ def test_gate_g_and_rea_packaging(tmp_root: Path) -> List[str]:
         )
         return proc.returncode, json.loads(proc.stdout)
 
-    runtime_dir = iso_home2 / ".local" / "share" / "opengame"
+    runtime_dir = iso_home2 / ".local" / "share" / "maga"
     for rel in ("scripts/starter_templates.py", "scripts/cdp_probe.mjs", "scripts/opengame_verify.py", "scripts/opengame_lint.py"):
         original = (runtime_dir / rel).read_bytes()
         (runtime_dir / rel).unlink()
@@ -1086,10 +1095,10 @@ def test_gate_g_and_rea_packaging(tmp_root: Path) -> List[str]:
     rc_doc, doc = doctor_codex(iso_env2)
     assert rc_doc == 1 and doc["runtime"]["status"] == "INSTALLED", f"doctor must fail on the missing command link alone: {doc['runtime']}"
     os.symlink(link_target, str(link_path))
-    runtime_dir.rename(runtime_dir.with_name("opengame-moved"))
+    runtime_dir.rename(runtime_dir.with_name("maga-moved"))
     rc_doc, doc = doctor_codex(iso_env2)
     assert rc_doc == 1 and doc["runtime"]["status"] == "NOT_INSTALLED", f"doctor missed the absent runtime: {doc['runtime']}"
-    runtime_dir.with_name("opengame-moved").rename(runtime_dir)
+    runtime_dir.with_name("maga-moved").rename(runtime_dir)
 
     iso_home3 = tmp_root / "iso_home3"
     iso_home3.mkdir(parents=True, exist_ok=True)
@@ -1105,7 +1114,7 @@ def test_gate_g_and_rea_packaging(tmp_root: Path) -> List[str]:
         capture_output=True, text=True, check=False, env=iso_env2,
     )
     assert uninst_ok.returncode == 0, f"uninstall failed: {uninst_ok.stdout} {uninst_ok.stderr}"
-    assert not (iso_home2 / ".agents" / "skills" / "opengame").exists()
+    assert not (iso_home2 / ".agents" / "skills" / "maga").exists()
     results.append("PASS [cli:rea_parity] --version, atomic setup, foreign-file guard, self-contained bin, doctor rc, uninstall")
 
     # 2. route preserves --dimension and init writes relative profilePath + Gate G files
@@ -1117,7 +1126,7 @@ def test_gate_g_and_rea_packaging(tmp_root: Path) -> List[str]:
     p_clean = tmp_root / "rel_profile_and_design"
     rc, _, err = run_bin(["init", str(p_clean), "--profile", "threejs-webgl", "--fun-mode", "viral-mechanic", "--with-starter"])
     assert rc == 0, f"init failed: {err}"
-    cfg = load_json(p_clean / "opengame.json")
+    cfg = load_json(p_clean / "maga.json")
     assert cfg["profilePath"] == "profiles/threejs-webgl.json", f"Absolute profilePath leaked: {cfg['profilePath']}"
     assert (p_clean / "design/design-direction.md").exists()
     assert (p_clean / "design/visual-spec.json").exists()
@@ -1256,7 +1265,7 @@ def test_gate_g_and_rea_packaging(tmp_root: Path) -> List[str]:
     )
 
     # The flagship examples need nothing beyond a passing browser run to ship. Tested on copies, so qa/ stays clean here.
-    for ex_name in ("cheese-dash", "push-it-cat"):
+    for ex_name in ("cheese-dash", "push-it-cat", "dont-nod-off"):
         ex_dir = ROOT_DIR / "examples" / ex_name
         if ex_dir.exists():
             ex_copy = tmp_root / f"example_{ex_name}"
@@ -1264,14 +1273,14 @@ def test_gate_g_and_rea_packaging(tmp_root: Path) -> List[str]:
             rc_ex, rep_ex = run_lint_json(ex_copy)
             assert rc_ex == 0 and not rep_ex["findings"], f"Example {ex_name} must pass draft lint with 0 findings, got: {rep_ex}"
             rc_ex, rep_ex = run_lint_ship(ex_copy)
-            assert rc_ex == 1 and [f["code"] for f in rep_ex["findings"]] == ["VISUAL_REPORT_MISSING"], (
-                f"Example {ex_name} without a browser run must fail --ship on VISUAL_REPORT_MISSING only, got: {rep_ex}"
+            assert rc_ex == 1 and codes_of(rep_ex) == ["HUMAN_VISUAL_SIGN_OFF_PENDING", "VISUAL_REPORT_MISSING"], (
+                f"Example {ex_name} without a browser run must fail --ship only because the report is missing, got: {rep_ex}"
             )
             write_visual_report(ex_copy)
             rc_ex, rep_ex = run_lint_ship(ex_copy)
-            assert rc_ex == 0 and rep_ex["status"] == "PASS" and not rep_ex["findings"], (
-                f"Example {ex_name} must pass --ship with 0 findings, got: {rep_ex}"
-            )
+            assert rc_ex == 0 and rep_ex["status"] == "PASS" and [(f["code"], f["severity"]) for f in rep_ex["findings"]] == [
+                ("HUMAN_VISUAL_SIGN_OFF_PENDING", "INFO")
+            ], f"Example {ex_name} must pass --ship and still report the pending human sign-off, got: {rep_ex}"
     results.append("PASS [v1.1:openworld_patch_char] caught all 11 v1.1 gates & verified 1-shot arcades pass --ship once a browser run is recorded")
 
     return results
@@ -1280,7 +1289,7 @@ def test_gate_g_and_rea_packaging(tmp_root: Path) -> List[str]:
 def test_v12_verify_and_gates(tmp_root: Path) -> List[str]:
     results: List[str] = []
 
-    # 1. Verify scripts/cdp_probe.mjs syntax & v1.3.0 CLI version
+    # 1. Verify scripts/cdp_probe.mjs syntax & v1.4.0 CLI version
     node_chk = subprocess.run(
         ["node", "--check", str(ROOT_DIR / "scripts" / "cdp_probe.mjs")],
         capture_output=True,
@@ -1289,8 +1298,8 @@ def test_v12_verify_and_gates(tmp_root: Path) -> List[str]:
     )
     assert node_chk.returncode == 0, f"cdp_probe.mjs syntax error: {node_chk.stderr}"
     rc_ver, ver_out, _ = run_bin(["--version"])
-    assert rc_ver == 0 and "1.3.0" in ver_out, f"Expected opengame 1.3.0, got: {ver_out}"
-    results.append("PASS [v1.3:cdp_syntax_and_version] cdp_probe.mjs valid & CLI reports 1.3.0")
+    assert rc_ver == 0 and "1.4.0" in ver_out, f"Expected maga 1.4.0, got: {ver_out}"
+    results.append("PASS [v1.4:cdp_syntax_and_version] cdp_probe.mjs valid & CLI reports 1.4.0")
 
     # 2. Stub-bypass blocking (QA_REPORT_INCOMPLETE), hash binding (QA_REPORT_UNBOUND / QA_REPORT_STALE),
     #    evidence hash mismatch (QA_EVIDENCE_MISMATCH), primitive ship block, dead quest flag, city facade/shadow defects
@@ -1399,7 +1408,7 @@ def test_v12_verify_and_gates(tmp_root: Path) -> List[str]:
     rc, _, err = run_bin(["init", str(p_nob), "--profile", "threejs-webgl", "--with-starter"])
     assert rc == 0, f"init failed: {err}"
     rc_v, out_v, _ = run_bin(
-        ["verify", "--project", str(p_nob), "--browser", "/nonexistent/opengame-fake-chrome", "--json"]
+        ["verify", "--project", str(p_nob), "--browser", "/nonexistent/maga-fake-chrome", "--json"]
     )
     assert rc_v == 3, f"Expected exit 3 (NOT_RUN) when browser missing, got {rc_v}: {out_v}"
     v_rep = json.loads(out_v)
@@ -1452,12 +1461,12 @@ def test_v12_verify_and_gates(tmp_root: Path) -> List[str]:
     a_v13["assets"][0]["generator"] = "openmodeling"
     a_v13["assets"][0]["model"] = "hunyuan3d-2.1"
     save_json(p_v13 / "assets/asset-manifest.json", a_v13)
-    # Non-image signoff evidence (opengame.json) must trigger QA_EVIDENCE_MISMATCH
+    # Non-image signoff evidence (maga.json) must trigger QA_EVIDENCE_MISMATCH
     import hashlib as _hl
-    og_sha = _hl.sha256((p_v13 / "opengame.json").read_bytes()).hexdigest()
+    og_sha = _hl.sha256((p_v13 / "maga.json").read_bytes()).hexdigest()
     save_json(
         p_v13 / "qa/visual-signoff.json",
-        {"status": "approved", "reviewer": "self", "evidenceHashes": {"opengame.json": og_sha}},
+        {"status": "approved", "reviewer": "self", "evidenceHashes": {"maga.json": og_sha}},
     )
     rc_v13, out_v13, _ = run_bin(["lint", "--project", str(p_v13), "--ship", "--json"])
     rep_v13 = json.loads(out_v13)
@@ -1532,7 +1541,7 @@ def test_runtime_evidence_gates(tmp_root: Path) -> List[str]:
     assert "VISUAL_REPORT_MISSING" not in {f["code"] for f in run_lint_ship(p_ir)[1]["findings"]}, "No starter means nothing to run"
     results.append("PASS [ship:visual_report] missing, failed, unbound & stale browser reports block web --ship; drafts and starterless projects do not need one")
 
-    # 2. opengame.json must agree with a world that has no streaming and no crowd
+    # 2. maga.json must agree with a world that has no streaming and no crowd
     p_world = tmp_root / "viol_config_world"
     rc, _, err = run_bin(["init", str(p_world), "--profile", "threejs-webgl", "--fun-mode", "viral-mechanic"])
     assert rc == 0, f"init failed: {err}"
@@ -1551,13 +1560,13 @@ def test_runtime_evidence_gates(tmp_root: Path) -> List[str]:
     assert len(shipped) == 1 and shipped[0]["severity"] == "ERROR", f"--ship contradiction must be one ERROR: {shipped}"
     clean = {"atomicChunkSwap": False, "crowdInstancing": False, "expectedNpcCount": 0}
     for key, value in (("atomicChunkSwap", True), ("crowdInstancing", True), ("expectedNpcCount", 24)):
-        cfg = load_json(p_world / "opengame.json")
+        cfg = load_json(p_world / "maga.json")
         cfg["optimizationStage"].update({**clean, key: value})
-        save_json(p_world / "opengame.json", cfg)
+        save_json(p_world / "maga.json", cfg)
         found = contradictions()
         assert len(found) == 1 and key in found[0]["message"], f"{key}={value} alone must be caught: {found}"
     cfg["optimizationStage"].update(clean)
-    save_json(p_world / "opengame.json", cfg)
+    save_json(p_world / "maga.json", cfg)
     rc, rep = run_lint_json(p_world)
     codes = {f["code"] for f in rep["findings"]}
     assert rc == 0 and not codes & {"CONFIG_WORLD_CONTRADICTION", "OPTIMIZATION_STAGE_VIOLATION"}, f"A matching config must pass: {rep}"
@@ -1643,8 +1652,280 @@ def test_runtime_evidence_gates(tmp_root: Path) -> List[str]:
     return results
 
 
+def test_v14_maga(tmp_root: Path) -> List[str]:
+    results: List[str] = []
+
+    def init(name: str, *args: str) -> Path:
+        project = tmp_root / name
+        rc, _, err = run_bin(["init", str(project), "--profile", "threejs-webgl", *args])
+        assert rc == 0, f"init failed for {name}: {err}"
+        return project
+
+    # 1. Both command names run the same CLI, and both config names work
+    versions = [
+        subprocess.run([str(cli), "--version"], capture_output=True, text=True, check=False).stdout.strip()
+        for cli in (BIN_CLI, COMPAT_BIN_CLI)
+    ]
+    assert versions == ["maga 1.4.0", "maga 1.4.0"], f"bin/maga and bin/opengame disagree: {versions}"
+    p_cfg = init("compat_config", "--modeling", "procedural")
+    assert (p_cfg / "maga.json").is_file() and not (p_cfg / "opengame.json").exists()
+    shutil.copy2(str(p_cfg / "maga.json"), str(p_cfg / "opengame.json"))
+    assert "CONFIG_DUPLICATE" in codes_of(run_lint_json(p_cfg)[1]), "Two config files must be reported"
+    (p_cfg / "maga.json").unlink()
+    rc, rep = run_lint_json(p_cfg)
+    assert rc == 0 and rep["profile"] == "threejs-webgl", f"Legacy opengame.json must still lint: {rep}"
+    broken_cfg = load_json(p_cfg / "opengame.json")
+    broken_cfg["safetyGuards"] = {}
+    save_json(p_cfg / "opengame.json", broken_cfg)
+    guard_files = {f["file"] for f in run_lint_json(p_cfg)[1]["findings"] if f["code"] == "SAFETY_GUARD_MISSING"}
+    assert guard_files == {"opengame.json"}, f"Findings must name the file that exists: {guard_files}"
+    results.append("PASS [v1.4:names] bin/maga & bin/opengame agree; maga.json and legacy opengame.json both lint")
+
+    # 2. Recipes
+    expected_numbers = {
+        "game-feel": ["100 ms", "100-130 ms", "200 ms", "50 ms", "(0.6, 1.4)", "1.75"],
+        "juice-camera": ["trauma^2", "trauma^3", "rotation only", "1 - exp(-6.32 * dt)"],
+        "i2i-sprite-ui": ["F = (C - (1 - a)) / a", "::before", "flood"],
+        "3d-stylized": ["(1 - n.v)^4", "PMREMGenerator", "NeutralToneMapping", "Team Fortress 2"],
+        "audio-layering": ["2^(n / 12)", "+/-5%", "click", "body", "air"],
+        "fun-loop": ["1-3", "Lomas", "Clark", "Kivetz", "500 ms", "Never fake"],
+    }
+    rc, out, _ = run_bin(["recipe", "--json"])
+    assert rc == 0 and {r["id"] for r in json.loads(out)["recipes"]} == set(expected_numbers), f"recipe list: {out}"
+    for recipe_id, tokens in expected_numbers.items():
+        rc, text, err = run_bin(["recipe", recipe_id])
+        rc_json, out, _ = run_bin(["recipe", recipe_id, "--json"])
+        recipe = json.loads(out)
+        assert rc == 0 and rc_json == 0 and recipe["snippets"] and recipe["checklist"], f"recipe {recipe_id}: {err}"
+        assert not [t for t in tokens if t not in text], f"recipe {recipe_id} lacks {[t for t in tokens if t not in text]}"
+        assert text.isascii() and json.dumps(recipe, ensure_ascii=False).isascii(), f"recipe {recipe_id} must be English only"
+    assert run_bin(["recipe", "nope"])[0] == 2, "An unknown recipe must be a usage error"
+    results.append("PASS [v1.4:recipe] 6 English-only recipes print numbers, code and checklist as text and JSON")
+
+    # 3. TRELLIS.2 hardware statement
+    trellis = "NVIDIA >=24GB VRAM, Linux verified (official Microsoft repo; lower-VRAM/Windows ports are community/unverified)"
+    for command in (["choices", "--topic", "modeling"], ["route", "--modeling", "hybrid-openmodeling"], ["doctor"]):
+        rc, out, err = run_bin(command + ["--json"])
+        assert rc == 0 and trellis in out and "16GB" not in out, f"{command[0]} must state the official TRELLIS.2 requirement: {err}"
+    results.append("PASS [v1.4:trellis2] choices, route & doctor state 24GB VRAM on Linux and no longer claim 16GB")
+
+    # 4. doctor --client finds Python files that exist but do not parse, and setup leaves the old install alone
+    home = tmp_root / "iso_home_v14"
+    env = {**os.environ, "HOME": str(home), "XDG_DATA_HOME": str(home / ".local" / "share")}
+    legacy = home / ".agents" / "skills" / "opengame"
+    save_json(legacy / ".opengame-managed.json", {"managedBy": "opengame", "kind": "skill", "clients": ["codex"]})
+    rc, out, err = run_bin(["setup", "--client", "codex", "--yes", "--json"], env=env)
+    assert rc == 0 and any(str(legacy) in w for w in json.loads(out)["warnings"]), f"setup must mention the old install: {out} {err}"
+    assert (legacy / ".opengame-managed.json").is_file(), "setup must not delete an OpenGame install"
+    roots = (home / ".local/share/maga", home / ".agents/skills/maga")
+    for root in roots:
+        assert (root / ".maga-managed.json").is_file() and (root / "SKILL.ko.md").is_file() == (ROOT_DIR / "SKILL.ko.md").is_file()
+    assert run_bin(["doctor", "--client", "codex"], env=env)[0] == 0, "A fresh install must pass doctor"
+    for root in roots:
+        for rel in opengame.RUNTIME_PYTHON_FILES:
+            original = (root / rel).read_bytes()
+            for damage in (original + b"\ndef broken(:\n", original + b"\0"):
+                (root / rel).write_bytes(damage)
+                assert opengame.missing_bundle_files(root) == [], "A damaged file is not a missing file"
+                assert len(opengame.invalid_bundle_files(root)) == 1, f"Damage in {root / rel} was not found"
+            if rel in ("scripts/opengame.py", "scripts/starter_templates.py"):
+                rc, out, err = run_bin(["doctor", "--client", "codex", "--json"], env=env)
+                assert rc == 1 and json.loads(out)["ok"] is False and rel in err, f"doctor accepted a damaged {rel}: {err}"
+            (root / rel).write_bytes(original)
+    assert run_bin(["doctor", "--client", "codex"], env=env)[0] == 0
+    results.append("PASS [v1.4:doctor_syntax] damaged runtime Python exits 1 in the runtime and skill copy; an old OpenGame install is reported and kept")
+
+    # 5. Every AI mesh needs real post-processing to ship. Sprites and procedural geometry do not.
+    p_mesh = init("ai_mesh_gate", "--no-starter")
+    mesh_manifest = load_json(p_mesh / "assets/asset-manifest.json")
+    mesh = mesh_manifest["assets"][0]
+    glb = p_mesh / mesh["outputPath"]
+
+    def mesh_codes(ship: bool, **changes: Any) -> List[str]:
+        asset = {**mesh, **changes}
+        asset = {k: v for k, v in asset.items() if v is not None}
+        save_json(p_mesh / "assets/asset-manifest.json", {**mesh_manifest, "defaults": {}, "assets": [asset]})
+        return codes_of((run_lint_ship if ship else run_lint_json)(p_mesh)[1])
+
+    raw = "RAW_AI_MESH_UNPROCESSED"
+    draft = mesh_codes(False)
+    assert "AI_MESH_POSTPROCESS_PENDING" in draft and raw not in draft, f"A planned mesh is fine in a draft: {draft}"
+    assert raw in mesh_codes(True), "A planned mesh must not ship"
+    glb.parent.mkdir(parents=True, exist_ok=True)
+    glb.write_bytes(b"glTF raw mesh")
+    assert raw in mesh_codes(False), "Once the file exists, 'pending' means a raw mesh"
+    for generator in ("tripo", "meshy-api", "trellis2", "rodin", "hyper3d", "openmodeling", "hunyuan3d-2.1"):
+        for value in (None, False, "true", "pending"):
+            assert raw in mesh_codes(True, generator=generator, model=None, postprocessed=value), f"{generator} shipped with postprocessed={value!r}"
+        done = mesh_codes(True, generator=generator, model=None, postprocessed=True)
+        assert raw not in done and ("LICENSE_BLOCKED_GENERATOR" in done) == generator.startswith("hunyuan"), f"{generator}: {done}"
+    assert raw not in mesh_codes(True, generator="gemini-image", model=None, pipeline="i2i-sprite", format=".png", outputPath="assets/a.png", triangles=0, postprocessed=None)
+    assert raw not in mesh_codes(True, generator="openmodeling", model=None, pipeline="procedural_manifold", postprocessed=None)
+    results.append("PASS [v1.4:ai_mesh_postprocess] 7 generators need postprocessed=true on --ship; planned meshes warn in drafts; sprites & procedural pass")
+
+    # 6. Gate F: a declared escalation must run
+    p_fun = init("escalation_gate", "--fun-mode", "viral-mechanic", "--with-starter")
+    main_ts = p_fun / "starter/src/main.ts"
+    base_source = main_ts.read_text(encoding="utf-8")
+    extra = p_fun / "starter/src/escalation.ts"
+    wired = (
+        "import { EscalationDirector } from './runtime/viralLoop';\n"
+        "const director = new EscalationDirector([{ atSec: 5, id: 'a', label: 'faster' }]);\n"
+        "export function tick(dt: number): void { director.step(dt, () => undefined); }\n"
+    )
+    not_wired = "FUN_ESCALATION_NOT_WIRED"
+    for label, main_source, module_source, expected in (
+        ("spec only", base_source, None, True),
+        ("comment only", base_source + "\n// director.step(dt); escalate(); state.escalationLevel = 2;\n", None, True),
+        ("string only", base_source + "\nexport const label = 'escalate() difficulty';\n", None, True),
+        ("unused function", base_source + "\nexport function escalate(): number { return 1; }\n", None, True),
+        ("same value in every stage", base_source + "\nconst STAGES = [{ id: 1, speed: 2 }, { id: 2, speed: 2 }];\nconsole.log(STAGES[0]!.speed);\n", None, True),
+        ("unimported file", base_source, wired, True),
+        ("type-only import", "import type { tick } from './escalation';\n" + base_source, wired, True),
+        ("imported director", "import { tick } from './escalation';\n" + base_source + "\ntick(0.016);\n", wired, False),
+        ("stage table", base_source + "\nconst STAGES = [{ id: 1, speed: 2 }, { id: 2, speed: 3 }];\nconsole.log(STAGES[1]!.speed);\n", None, False),
+        ("called function", base_source + "\nfunction escalate(): number { return 1; }\nescalate();\n", None, False),
+    ):
+        main_ts.write_text(main_source, encoding="utf-8")
+        if module_source is None:
+            if extra.exists():
+                extra.unlink()
+        else:
+            extra.write_text(module_source, encoding="utf-8")
+        found = [f["severity"] for f in run_lint_ship(p_fun)[1]["findings"] if f["code"] == not_wired]
+        assert found == (["ERROR"] if expected else []), f"Escalation case '{label}' gave {found}"
+    main_ts.write_text(base_source, encoding="utf-8")
+    rc, rep = run_lint_json(p_fun)
+    assert rc == 0 and not_wired in codes_of(rep), "A draft gets a warning, not a failure"
+    results.append("PASS [v1.4:escalation_wired] spec-only, commented, unused & unimported escalation fail --ship; running escalation passes")
+
+    # 7. Gate G reads the measured play loop, external URLs and the human sign-off
+    write_visual_report(p_fun)
+    report_path = p_fun / "qa/visual-report.json"
+    report = load_json(report_path)
+    for ticks, stalled in ((0, True), (-3, True), (40, False), (None, False)):
+        save_json(report_path, {**report, "playLoop": {"ticksDelta": ticks, "rafDelta": 30}})
+        assert ("PLAY_LOOP_STALLED" in codes_of(run_lint_ship(p_fun)[1])) is stalled, f"ticksDelta={ticks}"
+    save_json(report_path, {**report, "externalUrl": True, "targetUrl": "https://example.com/"})
+    external = [f["severity"] for f in run_lint_ship(p_fun)[1]["findings"] if f["code"] == "VISUAL_REPORT_EXTERNAL_URL"]
+    assert external == ["ERROR"], "A report from an external URL must block --ship, even with a matching hash"
+    pending = [f["severity"] for f in run_lint_ship(p_fun)[1]["findings"] if f["code"] == "HUMAN_VISUAL_SIGN_OFF_PENDING"]
+    assert pending == ["INFO"], f"A missing human sign-off must be visible and must not fail: {pending}"
+    assert "HUMAN_VISUAL_SIGN_OFF_PENDING" not in codes_of(run_lint_json(p_fun)[1]), "Drafts do not need a sign-off"
+    png = p_fun / "qa/captures/desktop-1440.png"
+    png.parent.mkdir(parents=True, exist_ok=True)
+    png.write_bytes(make_png(16, 16, lambda x, y: (x, y, 9)))
+    save_json(
+        p_fun / "qa/visual-signoff.json",
+        {"status": "approved", "evidenceHashes": {"qa/captures/desktop-1440.png": opengame_verify.compute_file_sha256(png)}},
+    )
+    assert "HUMAN_VISUAL_SIGN_OFF_PENDING" not in codes_of(run_lint_ship(p_fun)[1]), "A bound sign-off clears the note"
+    results.append("PASS [v1.4:gate_g_reports] stalled play loop & external URL reports block --ship; pending human sign-off is INFO")
+
+    # 8. Play loop and canvas rules without a browser
+    healthy = {"started": True, "ticksDelta": 40, "rafDelta": 40, "sampleMs": 800, "statusBefore": "ready", "statusAfter": "playing"}
+    for expected, change in (
+        (None, {}),
+        (None, {"ticksDelta": None}),
+        (None, {"ticksDelta": None, "rafDelta": 0, "offscreenCanvas": True}),
+        ("PLAY_LOOP_STALLED", {"ticksDelta": 0}),
+        ("PLAY_LOOP_STALLED", {"ticksDelta": None, "rafDelta": 0}),
+        ("PLAY_LOOP_STALLED", {"started": False}),
+        ("RETRY_RESET_FAILED", {"retryTested": True, "retryOk": False}),
+    ):
+        defect = opengame_verify.find_play_loop_defect({**healthy, **change})
+        assert (defect[0] if defect else None) == expected, f"{change} gave {defect}, expected {expected}"
+    for expected, buckets, deviation in ((True, 1, 0.0), (True, 2, 0.4), (False, 2, 14.9), (False, 5, 7.7), (False, 30, 2.0)):
+        stats = {"distinctBuckets": buckets, "lumaStdDev": deviation}
+        assert opengame_verify.is_blank_canvas(stats) is expected, f"{stats} must be blank={expected}"
+    results.append("PASS [v1.4:play_loop_rules] frozen, title-only & failed-retry loops fail; flat-color art is not a blank canvas")
+
+    # 9. The same rules in a real browser
+    paint = (
+        "const g = document.getElementById('c').getContext('2d');"
+        "for (let i = 0; i < 48; i += 1) { g.fillStyle = `hsl(${i * 7.5} 80% ${20 + i}%)`; g.fillRect(i * 30, 0, 30, 900); }"
+    )
+    black = "const g = document.getElementById('c').getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 1440, 900);"
+    flat_art = "const g = document.getElementById('c').getContext('2d'); g.fillStyle = '#101826'; g.fillRect(0, 0, 1440, 900); g.fillStyle = '#58a6ff'; g.fillRect(500, 300, 300, 300);"
+    loop = "(function frame() { requestAnimationFrame(frame); if (window.onFrame) onFrame(); })();"
+    text = "<h1 style='position:absolute;left:40px;top:40px;color:#fc6;font:60px serif'>SCORE 1234<br><small style='color:#6cf'>LIVES 3</small></h1>"
+    button = "<button {attr} onclick='begin()' style='position:absolute;left:600px;top:500px;padding:20px'>{label}</button>"
+    qa = "const qa = window.{hook} = {{ status: 'ready', fixedTicks: 0 }};"
+    begin = "function begin() { qa.status = 'playing'; document.querySelector('button')?.remove(); }"
+    ticking = "window.onFrame = () => { if (qa.status === 'playing') qa.fixedTicks += 1; };"
+    maga_qa, old_qa = qa.format(hook="__MAGA_QA__"), qa.format(hook="__OPENGAME_QA__")
+    playing = maga_qa + "qa.status = 'playing';" + ticking
+    cases = [
+        # name, extra HTML, script, expected reason, expected playLoop fields
+        ("black_canvas_with_html", text, black + playing + loop, "BLANK_OR_UNIFORM_CANVAS", {}),
+        ("flat_color_art", text, flat_art + playing + loop, None, {"startMethod": None}),
+        ("frozen_stub", "", paint + old_qa + "qa.status = 'playing';" + loop, "PLAY_LOOP_STALLED", {"ticksDelta": 0}),
+        ("title_only_stub", "", paint + maga_qa + "window.onFrame = () => { qa.fixedTicks += 1; };" + loop, "PLAY_LOOP_STALLED", {"started": False}),
+        ("start_then_frozen", button.format(attr="", label="Play"), paint + maga_qa + begin + loop, "PLAY_LOOP_STALLED", {"startMethod": "click", "ticksDelta": 0}),
+        ("hook_start_and_retry", "", paint + maga_qa + begin + ticking + "qa.start = begin; qa.retry = () => { qa.fixedTicks = 0; begin(); };" + loop, None, {"startMethod": "hook", "retryOk": True}),
+        ("start_button", button.format(attr="", label="출발하기"), paint + old_qa + begin + ticking + loop, None, {"startMethod": "click", "started": True, "retryTested": False}),
+        ("start_with_space", "", paint + maga_qa + begin + ticking + "addEventListener('keydown', (e) => { if (e.code === 'Space') begin(); });" + loop, None, {"startMethod": "Space", "statusBefore": "ready", "statusAfter": "playing"}),
+        ("broken_retry", "", paint + playing + "qa.retry = () => { qa.status = 'gameover'; };" + loop, "RETRY_RESET_FAILED", {"retryTested": True, "retryOk": False}),
+        ("pause_and_resume", "", paint + playing + "qa.pause = () => { qa.status = 'paused'; }; qa.resume = () => { qa.status = 'playing'; };" + loop, None, {"pauseTested": True, "pauseOk": True}),
+        ("plain_page", "", paint + loop, None, {"ticksDelta": None, "qaHook": False}),
+    ]
+    for name, extra_html, script, expected, play_fields in cases:
+        project = tmp_root / f"play_{name}"
+        dist = project / "starter/dist"
+        dist.mkdir(parents=True)
+        (dist / "index.html").write_text(
+            "<!doctype html><meta charset='utf-8'><link rel='icon' href='data:,'><body style='margin:0;overflow:hidden'>"
+            f"<canvas id='c' width='1440' height='900'></canvas>{extra_html}<script>{script}</script>",
+            encoding="utf-8",
+        )
+        rc, out, err = run_bin(["playtest" if name == "plain_page" else "verify", "--project", str(project), "--json"])
+        rep = json.loads(out)
+        if rc == 3:
+            results.append(f"SKIP [v1.4:browser_play_loop] NOT RUN: {rep['reason']}")
+            return results
+        assert (rc, rep["reason"]) == (1 if expected else 0, expected), f"{name}: {rc} {rep['reason']} {rep['message']} {rep['playLoop']}"
+        written = load_json(project / "qa/visual-report.json")
+        wrong = {k: written["playLoop"].get(k) for k, v in play_fields.items() if written["playLoop"].get(k) != v}
+        assert not wrong and written["playLoop"]["inputSent"] is True, f"{name}: expected {play_fields}, got {written['playLoop']}"
+        assert written["canvasBlankCheck"]["checked"] is True and written["humanVisualSignOff"] == "pending"
+    assert written["playLoop"]["rafDelta"] > 0
+    results.append(f"PASS [v1.4:browser_play_loop] {len(cases)} pages: black canvas under HTML text, frozen, title-only & broken-retry fail; working games pass")
+
+    # 10. --url never proves anything about this project
+    p_url = tmp_root / "external_url"
+    rc, _, err = run_bin(["init", str(p_url), "--profile", "threejs-webgl", "--with-starter"])
+    assert rc == 0, err
+    server, url = opengame_verify._start_ephemeral_server(tmp_root / "play_plain_page/starter/dist")
+    try:
+        rc, out, _ = run_bin(["verify", "--project", str(p_url), "--url", url, "--json"])
+        assert rc == 0, f"An external page may still be checked: {out}"
+        written = load_json(p_url / "qa/visual-report.json")
+        assert written["externalUrl"] is True and written["buildContentSha256"] is None, f"Unbound report expected: {written}"
+        rc, out, _ = run_bin(["verify", "--project", str(p_url), "--url", url, "--ship", "--json"])
+        rep = json.loads(out)
+        assert rc == 1 and rep["reason"] == "EXTERNAL_URL_NOT_SHIPPABLE", f"--url must not ship: {rep['reason']}"
+        assert "VISUAL_REPORT_EXTERNAL_URL" in codes_of(rep["lintShip"])
+    finally:
+        server.shutdown()
+        server.server_close()
+    results.append("PASS [v1.4:external_url] --url reports carry no source hash and fail --ship")
+
+    # 11. The flagship built from source, on a copy
+    flagship = ROOT_DIR / "examples" / "dont-nod-off"
+    if not (flagship / "starter/dist/index.html").is_file():
+        results.append("SKIP [v1.4:dont-nod-off] NOT RUN: examples/dont-nod-off/starter/dist is not built")
+        return results
+    copy = tmp_root / "flagship_dont_nod_off"
+    shutil.copytree(str(flagship), str(copy), ignore=shutil.ignore_patterns("node_modules", "captures", "*-report.json"))
+    rc, out, _ = run_bin(["verify", "--project", str(copy), "--json"])
+    rep = json.loads(out)
+    assert rc == 0 and rep["playLoop"]["ticksDelta"] > 0 and rep["playLoop"]["retryOk"] is True, f"dont-nod-off must run: {rep}"
+    results.append("PASS [v1.4:dont-nod-off] starts, simulates under input and retries in a real browser")
+    return results
+
+
 def main() -> int:
-    with tempfile.TemporaryDirectory(prefix="opengame_selftest_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="maga_selftest_") as tmp:
         tmp_root = Path(tmp)
         happy = test_all_profiles(tmp_root)
         violations = test_intentional_violations(tmp_root)
@@ -1653,11 +1934,12 @@ def main() -> int:
         gate_g_rea = test_gate_g_and_rea_packaging(tmp_root)
         v12 = test_v12_verify_and_gates(tmp_root)
         evidence = test_runtime_evidence_gates(tmp_root)
+        v14 = test_v14_maga(tmp_root)
 
-    all_cases = happy + violations + unified + axes + gate_g_rea + v12 + evidence
+    all_cases = happy + violations + unified + axes + gate_g_rea + v12 + evidence + v14
     skipped = sum(1 for line in all_cases if line.startswith("SKIP"))
     passed = len(all_cases) - skipped
-    print("=== OpenGame Self-Test Suite ===")
+    print("=== MAGA Self-Test Suite ===")
     for line in all_cases:
         print(f"  {line}")
     if skipped:

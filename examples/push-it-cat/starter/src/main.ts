@@ -32,7 +32,7 @@ import {
 } from './audio/catSfx';
 import {
   buildChallengeUrl,
-  getDailySeedUTC,
+  parseShareUrl,
   guardInAppSwipe,
   shareOrCopyResult,
 } from './runtime/viralLoop';
@@ -80,6 +80,16 @@ interface GameDiagnostics {
 declare global {
   interface Window {
     __GAME_DIAGNOSTICS__?: GameDiagnostics;
+    __OPENGAME_QA__?: {
+      status: string;
+      fixedTicks: number;
+      drawCalls: number;
+      stage: number;
+      rescueCount: number;
+      start: () => void;
+      retry: () => void;
+      teleport: (x: number, y: number, z: number) => void;
+    };
   }
 }
 
@@ -309,13 +319,10 @@ function drawReceiptCard(
 }
 
 function bootstrap(): void {
-  const params = new URLSearchParams(window.location.search);
-  const urlSeed = params.get('seed') || getDailySeedUTC();
-  const stageParam = Number(params.get('stage') || '1');
-  let selectedStageId =
-    Number.isFinite(stageParam) && stageParam >= 1 && stageParam <= STAGES.length ? stageParam : 1;
-  const hashMatch = window.location.hash.match(/ghost=([^&]+)/);
-  const urlGhost = hashMatch ? decodeURIComponent(hashMatch[1]) : undefined;
+  const challenge = parseShareUrl(window.location.href, STAGES.length);
+  const urlSeed = challenge.seed;
+  const urlGhost = challenge.ghost;
+  let selectedStageId = challenge.stage;
 
   let stageRecords: Record<number, StageRecord> = loadStageRecords();
   let reducedMotion =
@@ -378,28 +385,28 @@ function bootstrap(): void {
 
   // Keep HTMLImageElement copies of cat-innocent & cat-caught for stamping onto the PNG receipt!
   const receiptCatInnocent = new Image();
-  receiptCatInnocent.src = '/art/cat-innocent.png';
+  receiptCatInnocent.src = './art/cat-innocent.png';
   const receiptCatCaught = new Image();
-  receiptCatCaught.src = '/art/cat-caught.png';
+  receiptCatCaught.src = './art/cat-caught.png';
 
-  const bgTex = loadArtTex('/art/bg-room-clean.jpg');
+  const bgTex = loadArtTex('./art/bg-room-clean.jpg');
   const catTex = {
-    innocent: loadArtTex('/art/cat-innocent.png'),
-    sneak: loadArtTex('/art/cat-sneak.png'),
-    caught: loadArtTex('/art/cat-caught.png'),
+    innocent: loadArtTex('./art/cat-innocent.png'),
+    sneak: loadArtTex('./art/cat-sneak.png'),
+    caught: loadArtTex('./art/cat-caught.png'),
   };
   const ownerTex = {
-    away: loadArtTex('/art/owner-away.png'),
-    warning: loadArtTex('/art/owner-peek.png'),
-    watching: loadArtTex('/art/owner-stare.png'),
+    away: loadArtTex('./art/owner-away.png'),
+    warning: loadArtTex('./art/owner-peek.png'),
+    watching: loadArtTex('./art/owner-stare.png'),
   };
   const propTex: Record<PropKind, THREE.Texture> = {
-    mug: loadArtTex('/art/prop-mug.png'),
-    wineglass: loadArtTex('/art/prop-wineglass.png'),
-    cactus: loadArtTex('/art/prop-cactus.png'),
-    vase: loadArtTex('/art/prop-vase.png'),
-    fishbowl: loadArtTex('/art/prop-fishbowl.png'),
-    figure: loadArtTex('/art/prop-figure.png'),
+    mug: loadArtTex('./art/prop-mug.png'),
+    wineglass: loadArtTex('./art/prop-wineglass.png'),
+    cactus: loadArtTex('./art/prop-cactus.png'),
+    vase: loadArtTex('./art/prop-vase.png'),
+    fishbowl: loadArtTex('./art/prop-fishbowl.png'),
+    figure: loadArtTex('./art/prop-figure.png'),
   };
 
   // Visual size specs (world units) for each illustrated sprite preserving exact natural aspect ratios!
@@ -710,8 +717,11 @@ function bootstrap(): void {
 
   function resetRun(autoStart: boolean, stageId = selectedStageId): void {
     selectedStageId = stageId;
+    keyPushHeld = false;
+    powerBatQueued = false;
+    releasePointer();
     clearShards();
-    state = createInitialState(selectedStageId, urlSeed, urlGhost);
+    state = createInitialState(selectedStageId, urlSeed, stageId === challenge.stage ? urlGhost : undefined);
     if (autoStart) state.status = 'playing';
 
     // Swap illustrated table surface for wood / marble / glass stage feel!
@@ -809,7 +819,7 @@ function bootstrap(): void {
 
   window.addEventListener('keydown', (e) => {
     unlockAudio();
-    if (e.code === 'Escape') {
+    if (e.code === 'Escape' && !e.repeat) {
       if (resultOverlay.classList.contains('hidden')) {
         e.preventDefault();
         setPaused(!isPaused);
@@ -822,10 +832,11 @@ function bootstrap(): void {
       resetRun(true);
       return;
     }
-    if ((e.code === 'Space' || e.code === 'Enter') && !isInteractiveFocused()) {
+    if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat && !isInteractiveFocused()) {
       if (state.status === 'ready') {
         e.preventDefault();
         resetRun(true);
+        keyPushHeld = e.code === 'Space';
         return;
       }
       if (state.status === 'cleared' && state.stageId < STAGES.length) {
@@ -889,6 +900,7 @@ function bootstrap(): void {
   window.addEventListener('pointercancel', releasePointer);
   window.addEventListener('blur', () => {
     keyPushHeld = false;
+    powerBatQueued = false;
     releasePointer();
   });
 
@@ -943,12 +955,8 @@ function bootstrap(): void {
 
   document.getElementById('btn-share')!.addEventListener('click', () => {
     const ghost = getEncodedGhost(state);
-    const url = buildChallengeUrl(
-      window.location.href.split('?')[0].split('#')[0],
-      `${state.seed}&stage=${state.stageId}`,
-      ghost,
-    );
-    const text = `[집사 몰래 밀어 · ${state.stage.code} ${state.stage.name}] ${getRankTitle(state)} — 파손 청구액 ${formatKrw(state.totalDamageKrw)}! 도전: ${url}`;
+    const url = buildChallengeUrl(window.location.href, state.seed, state.stageId, ghost);
+    const text = `[집사 몰래 밀어 · ${state.stage.code} ${state.stage.name}] ${getRankTitle(state)} — 파손 청구액 ${formatKrw(state.totalDamageKrw)}!`;
 
     shareCanvas.toBlob(async (blob) => {
       try {
@@ -1059,6 +1067,16 @@ function bootstrap(): void {
       state.caughtThisWatch = false;
       state.pawExtend = 0.9;
     },
+  };
+  window.__OPENGAME_QA__ = {
+    get status() { return state.status; },
+    get fixedTicks() { return state.tick; },
+    get drawCalls() { return renderer.info.render.calls; },
+    get stage() { return state.stageId; },
+    get rescueCount() { return state.rescueCount; },
+    start: () => resetRun(true, selectedStageId),
+    retry: () => resetRun(true, selectedStageId),
+    teleport: window.__GAME_DIAGNOSTICS__.teleport,
   };
 
   const CAT_PERCH_X = -1.45;

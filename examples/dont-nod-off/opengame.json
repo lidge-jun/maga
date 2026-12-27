@@ -1,0 +1,38 @@
+{
+  "schemaVersion": "1.0.0",
+  "projectTitle": "지하철 2호선 졸지 마",
+  "profile": "threejs-webgl",
+  "modeling": "procedural",
+  "audio": "procedural-audio",
+  "video": "in-engine-cinematic",
+  "worldSource": "fictional-handcrafted",
+  "funMode": "viral-mechanic",
+  "dimension": "2.5d",
+  "commercial": true,
+  "profilePath": "profiles/threejs-webgl.json",
+  "safetyGuards": {
+    "fixed_timestep": true,
+    "dt_clamp": true,
+    "kill_plane": true,
+    "boundary_wall": true,
+    "unstuck_rescue": true,
+    "save_atomicity": true,
+    "input_debounce": true,
+    "ios_vram_guard": true,
+    "zero_gc_hot_loop": true,
+    "webaudio_resume_on_gesture": true
+  },
+  "optimizationStage": {
+    "enabled": false,
+    "chunkStreaming": false,
+    "chunkSizeMeters": 0,
+    "atomicChunkSwap": false,
+    "crowdInstancing": false,
+    "expectedNpcCount": 0,
+    "maxShaderMsPerFrame": 2.5,
+    "maxUploadMbPerFrame": 2.0,
+    "releaseCpuBuffersAfterUpload": false,
+    "zeroAllocRegressionGate": false,
+    "headlessQaHarness": "starter/qa/playwright-smoke.mjs"
+  }
+}

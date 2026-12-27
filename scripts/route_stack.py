@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""OpenGame Stack Router CLI.
+"""MAGA Stack Router CLI.
 
 Routes a game's genre, dimension (2D/2.5D/3D), distribution target, and
 modeling strategy to the recommended engine, framework, physics, narrative,
-asset pipeline, and OpenGame target profile JSON.
+asset pipeline, and MAGA target profile JSON.
 """
 
 from __future__ import annotations
@@ -219,7 +219,7 @@ def route(
         profile_id = "roblox"
         framework = "Rojo v7.8.1 + Rokit + Pesde + Lune + Asphalt + Jecs + ProfileStore + Blink (+ optional roblox-ts)"
         physics = "Roblox Physics + Workspace.AuthorityMode=Server (Prediction/Rollback) + Spatial Query (.Touched 금지)"
-        narrative = "OpenGame Quest DAG -> Lune Luau Data Module + ProfileStore Facts"
+        narrative = "MAGA Quest DAG -> Lune Luau Data Module + ProfileStore Facts"
         rationale.append("Roblox 타깃은 내장 추천 트래픽, 무료 멀티플레이, 2026-07 정식 Server Authority 및 내장 Studio MCP(34툴)를 활용합니다.")
         warnings.append("단일 MeshPart 20,000 tris / 정점당 4본 / 2GB 모바일 클라이언트 RAM 600~800MB 상한을 엄수해야 합니다.")
         warnings.append("Roblox Cube 3D 가중치는 RAIL-MS 연구 전용이므로 상업 번들링을 금지합니다.")
@@ -227,7 +227,7 @@ def route(
         profile_id = "uefn"
         framework = "Unreal Editor for Fortnite (UEFN) + Verse Creative Devices"
         physics = "Fortnite Server-Authoritative Physics & Devices"
-        narrative = "OpenGame Quest DAG -> Verse State Machine + Accolades/Tracker Devices"
+        narrative = "MAGA Quest DAG -> Verse State Machine + Accolades/Tracker Devices"
         rationale.append("UEFN은 포트나이트 내장 추천 트래픽, 무료 글로벌 멀티플레이·크로스플레이, UE5급 비주얼과 크리에이터 페이아웃을 제공합니다.")
         warnings.append("아일랜드 전체 메모리 100,000 유닛 하드 캡(초과 시 퍼블리시 불가)과 커스텀 C++/외부 HTTP API 불가를 반드시 설계에 반영하세요.")
         warnings.append("UEFN은 LH +Z Up, 1cm 단위이므로 glTF(RH +Y Up, 1m) 인제스트 시 ×100 스케일 변환을 1회 고정하세요.")
@@ -298,34 +298,34 @@ def route(
             profile_id = "unreal5"
             framework = "Unreal Engine 5.5–5.9+ (Nanite + Lumen + World Partition)"
             physics = "Chaos Physics"
-            narrative = "OpenGame Quest DAG + Yarn Spinner / Gameplay Tags"
+            narrative = "MAGA Quest DAG + Yarn Spinner / Gameplay Tags"
             rationale.append("포토리얼리스틱 AAA/AA 3D PC·콘솔 타깃에는 Unreal 5의 Nanite/Lumen 파이프라인이 적합합니다.")
             warnings.append("Unreal은 LH +Z Up, 1cm 단위이므로 glTF(RH +Y Up, 1m) 인제스트 시 ×100 스케일 및 축 매핑을 1회 고정하세요.")
         elif target == "console" and not open_source_only:
             profile_id = "unity6"
             framework = "Unity 6 (6.6+ URP/HDRP + Unity CLI 1.0 + Unity-MCP)"
             physics = "PhysX 5 / Unity Physics (DOTS)"
-            narrative = "OpenGame Quest DAG + Ink / Yarn Spinner"
+            narrative = "MAGA Quest DAG + Ink / Yarn Spinner"
             rationale.append("콘솔 동시 출시 상용 프로젝트는 Unity 6의 콘솔 인증 파이프라인과 URP가 안정적입니다.")
             warnings.append("Unity는 왼손(LH/CW) 좌표계이므로 glTFast 임포트 변환과 음수 스케일 금지를 반드시 검증하세요.")
         else:
             profile_id = "godot4"
             framework = "Godot 4.4–4.6+ (MIT, Forward+/Mobile + GdUnit4 CI)"
             physics = "Jolt Physics (Godot 4.4+ 내장)" if dimension != "2d" else "Godot 2D Physics"
-            narrative = "OpenGame Quest DAG + Dialogic / Godot Dialogue Manager / Ink"
+            narrative = "MAGA Quest DAG + Dialogic / Godot Dialogue Manager / Ink"
             rationale.append("MIT 로열티 0%, 텍스트 .tscn/.tres 씬, --headless Docker CI 친화성 기준 데스크톱 오픈소스 1순위입니다.")
     else:  # mobile or cross-platform
         if open_source_only:
             profile_id = "godot4"
             framework = "Godot 4.4–4.6+ (MIT, Mobile Renderer + Jolt)"
             physics = "Jolt Physics" if dimension != "2d" else "Godot 2D Physics"
-            narrative = "OpenGame Quest DAG + Dialogic / Ink"
+            narrative = "MAGA Quest DAG + Dialogic / Ink"
             rationale.append("오픈소스(MIT) 제약 하의 모바일/크로스플랫폼은 Godot 4 Mobile 렌더러가 최적입니다.")
         else:
             profile_id = "unity6"
             framework = "Unity 6 (6.6+ URP + Addressables + Unity-MCP)"
             physics = "PhysX 5" if dimension != "2d" else "Box2D (Unity Physics 2D)"
-            narrative = "OpenGame Quest DAG + Ink / Yarn Spinner"
+            narrative = "MAGA Quest DAG + Ink / Yarn Spinner"
             rationale.append("iOS/Android 앱스토어·PC·콘솔 크로스플랫폼 상용 배포는 Unity 6 URP 생태계가 가장 성숙합니다.")
             warnings.append("Unity 웹 빌드는 20~40MB+로 iOS Safari OOM 위험이 크므로 웹 병행 시 Three.js 타깃 분리를 검토하세요.")
 
@@ -345,7 +345,7 @@ def route(
         )
     elif canonical_modeling == "hybrid-openmodeling":
         asset_pipeline = (
-            "하이브리드 openmodeling (로컬 GPU RTX 16GB+, API 비용 0원): "
+            "하이브리드 openmodeling (로컬 GPU, API 비용 0원, TRELLIS.2 조건: NVIDIA >=24GB VRAM, Linux verified (official Microsoft repo; lower-VRAM/Windows ports are community/unverified)): "
             "지형·건축·실내·콜라이더=Manifold/bpy 프로시저럴 | "
             "캐릭터·크리처·히어로 프롭=openmodeling 배치 공장(TRELLIS.2 MIT + SkinTokens + 자동 LOD/KTX2/Meshopt) + fallbackProcedural"
         )
@@ -557,7 +557,7 @@ def route(
             "alternative": modeling_alt,
             "tradeoff": (
                 "5대 정식 모델링 백엔드: procedural(GPU/API 불필요·초경량) | "
-                "hybrid-openmodeling(로컬 RTX 16GB+·API 0원·TRELLIS.2 MIT 자동 패킹) | "
+                "hybrid-openmodeling(로컬 GPU·API 0원·TRELLIS.2 MIT 자동 패킹, NVIDIA >=24GB VRAM, Linux verified (official Microsoft repo; lower-VRAM/Windows ports are community/unverified)) | "
                 "hybrid-tripo(GPU 불필요·Tripo API·후처리 필수) | "
                 "hybrid-meshy(GPU 불필요·Meshy API·리깅/후처리 필수) | "
                 "manual-store(Blender/Quaternius CC0/Mixamo). "
@@ -629,7 +629,7 @@ def route(
     mv_flag = " --multiview" if multiview else ""
     genre_slug = re.sub(r"[^a-z0-9]+", "-", genre_key).strip("-") or "custom"
     next_cmd = (
-        f"opengame init ./my-{genre_slug}-game "
+        f"maga init ./my-{genre_slug}-game "
         f"--profile {profile_id} --name \"My Game\" --genre {shlex.quote(genre_key)} --dimension {dimension} "
         f"--modeling {canonical_modeling} --audio {audio_key} --video {video_key} "
         f"--fun-mode {resolved_fun_mode}{ws_flag}{mv_flag} --with-starter"
@@ -699,7 +699,7 @@ def route(
 
 def main(argv: List[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="OpenGame stack router: recommends optimal engine, framework, physics, narrative, asset pipeline, and profile JSON."
+        description="MAGA stack router: recommends optimal engine, framework, physics, narrative, asset pipeline, and profile JSON."
     )
     parser.add_argument("--genre", default="open-world-action", help="Game genre (e.g. open-world-action, action-rpg, metroidvania, roguelike, battlegrounds)")
     parser.add_argument("--dimension", choices=VALID_DIMENSIONS, default="3d", help="Game dimension")
@@ -769,7 +769,7 @@ def main(argv: List[str] | None = None) -> int:
     rec = result["recommendation"]
     ps = result["profileSummary"]
     coords = ps["coordinates"]
-    print(f"=== OpenGame Stack Route Recommendation ===")
+    print(f"=== MAGA Stack Route Recommendation ===")
     print(f"Target Profile : {rec['profileId']} ({rec['profilePath']})")
     print(f"Engine         : {rec['engine']}")
     print(f"Framework      : {rec['framework']}")

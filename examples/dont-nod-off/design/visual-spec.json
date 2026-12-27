@@ -1,0 +1,77 @@
+{
+  "schemaVersion": "1.0.0",
+  "status": "approved",
+  "directionDoc": "design/design-direction.md",
+  "coreVerb": "Counterbalance a sleepy commuter's pivoting head upright on a swaying Seoul Line 2 subway bench before it thunks onto either glaring neighbor's shoulder.",
+  "habitVersionRejected": "Rejected neon abstract balance bar, centered white SaaS result modal, Tailwind status pills, and top-right horizontal web toolbar in favor of a warm retro-Seoul illustrated 2.5D subway carriage with hand-painted enamel station plaques, paper subway ticket buttons, swinging overhead straps, and a direct incident ticket.",
+  "valueTargets": {
+    "playerVsGroundMinDeltaL": 28,
+    "hazardVsGroundMinDeltaL": 32
+  },
+  "stateRhythm": {
+    "aftermathHoldMs": 380,
+    "retryAcceptedDuringAftermath": true,
+    "reduceMotionToggle": true,
+    "maxFullScreenFlashesPerSec": 1,
+    "clearHoldMs": 360,
+    "impactHitstopMs": 85,
+    "retryDuringAftermathKey": "R"
+  },
+  "hazards": [
+    {
+      "id": "subway_curve_sway",
+      "channels": [
+        "color",
+        "shape",
+        "motion",
+        "position",
+        "audio"
+      ]
+    },
+    {
+      "id": "neighbor_shoulder_boundary",
+      "channels": [
+        "color",
+        "shape",
+        "motion",
+        "value",
+        "audio"
+      ]
+    }
+  ],
+  "informationTable": [
+    {
+      "item": "head_tilt_and_sleep_expression",
+      "layer": "diegetic",
+      "backupChannel": "spatial"
+    },
+    {
+      "item": "incoming_curve_and_brake_telegraph",
+      "layer": "spatial",
+      "backupChannel": "audio"
+    },
+    {
+      "item": "eyelid_drowsiness_vignette",
+      "layer": "meta",
+      "backupChannel": "non-diegetic"
+    },
+    {
+      "item": "station_distance_and_pause_menu",
+      "layer": "non-diegetic",
+      "backupChannel": "keyboard_aria"
+    }
+  ],
+  "uiHygiene": {
+    "noEmojiButtonIcons": true,
+    "noWebAppChrome": true,
+    "buttonCraft": "Painted enamel buttons, amber stage markers, ticket-shaped controls, a station sign HUD, a round pause token and an illustrated coffee cup with cooldown meter.",
+    "assetIds": [
+      "ui-btn-amber",
+      "ui-btn-emerald",
+      "ui-btn-ticket",
+      "ui-coffee-cup",
+      "ui-hud-sign",
+      "ui-token-pause"
+    ]
+  }
+}

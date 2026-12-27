@@ -145,7 +145,7 @@
         font-size: 16px;
       }
       .game-btn-terracotta::before {
-        background-image: url('/art/ui-btn-terracotta.png');
+        background-image: url('./art/ui-btn-terracotta.png');
       }
       .game-btn-wood {
         color: var(--ink);
@@ -155,7 +155,7 @@
         font-size: 14px;
       }
       .game-btn-wood::before {
-        background-image: url('/art/ui-btn-wood.png');
+        background-image: url('./art/ui-btn-wood.png');
       }
       .game-btn-kraft {
         color: var(--ink);
@@ -164,7 +164,7 @@
         font-size: 14px;
       }
       .game-btn-kraft::before {
-        background-image: url('/art/ui-btn-kraft.png');
+        background-image: url('./art/ui-btn-kraft.png');
       }
 
       /* ================================================================
@@ -202,7 +202,7 @@
         position: absolute;
         inset: 0;
         z-index: -1;
-        background: url('/art/ui-note-hud.png') no-repeat center / 100% 100%;
+        background: url('./art/ui-note-hud.png') no-repeat center / 100% 100%;
         filter: var(--drop-soft);
         transform: rotate(-1.2deg);
         pointer-events: none;
@@ -276,7 +276,7 @@
         flex-shrink: 0;
       }
       #btn-pause::before {
-        background-image: url('/art/ui-badge-pause.png');
+        background-image: url('./art/ui-badge-pause.png');
       }
 
       /* ================================================================
@@ -305,7 +305,7 @@
         position: absolute;
         inset: 0;
         z-index: -1;
-        background: url('/art/ui-ribbon-banner.png') no-repeat center / 100% 100%;
+        background: url('./art/ui-ribbon-banner.png') no-repeat center / 100% 100%;
         filter: var(--drop-soft);
         transition: filter 120ms ease;
       }
@@ -346,7 +346,7 @@
         position: absolute;
         inset: 0;
         z-index: -1;
-        background: url('/art/ui-btn-kraft.png') no-repeat center / 100% 100%;
+        background: url('./art/ui-btn-kraft.png') no-repeat center / 100% 100%;
         filter: var(--drop-soft);
       }
       #toast.show {
@@ -439,7 +439,7 @@
         position: absolute;
         inset: 0;
         z-index: -1;
-        background: url('/art/ui-btn-kraft.png') no-repeat center / 100% 100%;
+        background: url('./art/ui-btn-kraft.png') no-repeat center / 100% 100%;
         filter: var(--drop-soft);
         transform: rotate(-1.2deg);
       }
@@ -474,7 +474,7 @@
         position: absolute;
         inset: 0;
         z-index: -1;
-        background: url('/art/ui-btn-kraft.png') no-repeat center / 100% 100%;
+        background: url('./art/ui-btn-kraft.png') no-repeat center / 100% 100%;
         filter: var(--drop-soft);
       }
 
@@ -516,7 +516,7 @@
         position: absolute;
         inset: 0;
         z-index: -1;
-        background: url('/art/ui-btn-kraft.png') no-repeat center / 100% 100%;
+        background: url('./art/ui-btn-kraft.png') no-repeat center / 100% 100%;
         filter: var(--drop-soft);
         transition: filter 110ms ease, transform 110ms ease;
       }
@@ -529,7 +529,7 @@
         transform: translateY(-7px) scale(1.05);
       }
       .stage-plaque[aria-selected='true']::before {
-        background-image: url('/art/ui-btn-wood.png');
+        background-image: url('./art/ui-btn-wood.png');
         transform: rotate(0deg);
         filter: drop-shadow(0 9px 14px rgba(24, 13, 5, 0.45));
       }
@@ -612,7 +612,7 @@
         position: absolute;
         inset: 0;
         z-index: -1;
-        background: url('/art/ui-note-hud.png') no-repeat center / 100% 100%;
+        background: url('./art/ui-note-hud.png') no-repeat center / 100% 100%;
         filter: var(--drop-deep);
         transform: rotate(-0.8deg);
       }
@@ -696,7 +696,7 @@
         position: absolute;
         inset: 0;
         z-index: -1;
-        background: url('/art/ui-btn-kraft.png') no-repeat center / 100% 100%;
+        background: url('./art/ui-btn-kraft.png') no-repeat center / 100% 100%;
         filter: var(--drop-soft);
       }
 
@@ -861,7 +861,7 @@
       <div class="stage-shelf">
         <div class="stage-grid" id="stage-grid" role="tablist" aria-label="스테이지 목록"></div>
         <div class="start-cta-row">
-          <button class="game-btn game-btn-terracotta" id="btn-start" type="button">
+          <button class="game-btn game-btn-terracotta" id="btn-start" data-testid="start" type="button">
             <span id="btn-start-label">STAGE 01 시작</span>
           </button>
         </div>
@@ -912,6 +912,6 @@
       </div>
     </div>
 
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

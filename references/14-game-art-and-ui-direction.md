@@ -1,168 +1,175 @@
-# Reference 14 — Game Art Direction, Visual Readability & Anti-Slop UI
+# Reference 14 — Game Art Direction, Visual Readability and Anti-Slop UI
 
-> **핵심 원칙:** 이 문서는 완성된 팔레트·폰트·스타일 메뉴가 아니라, **질문·검증 기준·결함 신호**만 제시합니다.  
-> 효과 이름이나 특정 스타일을 고정 메뉴로 주면 AI가 거기서 골라 써서 획일적인 화면이 됩니다. 모든 시각 결정은 **이 게임만의 핵심 동사(Verb)와 재질(Material)**에서 직접 끌어냅니다.
-
----
-
-## 1. 핵심 5대 방향 지침 (Anti-Anchoring)
-
-1. **이 게임에서만 말이 되는 규칙 하나를 먼저 적고, 화면의 모습은 거기서 끌어낸다.**
-2. **누구나 먼저 떠올릴 뻔한 화면을 한 줄로 적는다. 최종안에서 장면이나 규칙이 무엇이 왜 달라졌는지 말하지 못하면 다시 시작한다.** *(색만 바꾼 것은 다른 안이 아니다. 장르 조사는 관습과 사실을 알기 위한 것이지, 모습을 베끼는 용도가 아니다.)*
-3. **시작, 첫 조작, 고조, 실패, 재도전을 한 흐름으로 짠다.** 웹은 스크롤이 재생이지만, **게임은 플레이어의 입력이 재생이다.** 상태가 바뀔 때마다 *무엇이 남고, 무엇이 변하고, 플레이어가 무엇을 알게 되는지* 먼저 정한다.
-4. **플레이어가 지금 결정하는 데 필요한 정보만 띄운다.** 게임 세계 안에서 보여 줄 수 있는지 먼저 따지고, 더 빨리 읽히는 쪽을 쓴다.
-5. **가장 복잡한 순간을 실제 플레이 크기로 확인한다.** 플레이어, 위험, 목표가 1초 안에 구분되지 않으면 꾸밈을 더하기 전에 먼저 고친다.
+> Korean mirror: [14-game-art-and-ui-direction.ko.md](./14-game-art-and-ui-direction.ko.md)
+>
+> **Core principle.** This guide gives **questions, checks and defect signals**. It does not offer a menu of finished palettes, fonts or styles. A fixed menu pushes AI toward the same screen every time. Derive each visual decision from **this game's core verb and material**.
+>
+> Numeric thresholds are MAGA starting values unless a source is linked. For step-by-step production, see [Reference 17](./17-prototype-to-studio-quality-up-playbook.md).
 
 ---
 
-## 2. 웹/SaaS UI 규칙 vs 게임 디자인 (그대로 옮기면 망치는 것)
+## 1. Five direction rules
 
-웹 제품/대시보드 디자인 규칙을 게임에 그대로 복사하면 **게임 화면 위에 회색 SaaS 관리 패널이 얹힌 이질적 결과**가 나옵니다.
+1. **Write one rule that makes sense only in this game, and derive the look from it.**
+2. **Describe in one line the obvious screen anyone would imagine first.** If you cannot explain which scene or rule changed in your final version and why, start again. A new color is not a new direction. Use genre research to learn conventions and facts. Do not copy a look.
+3. **Plan the start, first input, escalation, failure and retry as one flow.** Scrolling plays a web page, and **player input plays a game**. For each state change, decide *what stays, what changes and what the player learns*.
+4. **Show only what the player needs for the current decision.** Consider placing it inside the world first, and use whichever version reads faster.
+5. **Check the busiest moment at real play size.** If the player, danger and goal cannot be told apart within 1 second, fix that before adding decoration.
 
-| 항목 | 웹 / SaaS UI | 게임 디자인 (대체 규칙) |
+---
+
+## 2. Web and SaaS rules that harm games
+
+Copying dashboard rules into a game produces **a gray admin panel on top of a game scene**.
+
+| Item | Web or SaaS UI | Game design |
 |---|---|---|
-| **인터페이스 본체** | 패널과 버튼 | **게임 월드 자체** (HUD는 월드로 못 보여 주는 정보의 보조 수단) |
-| **시각 위계 기준** | 위에서 아래 읽기 순서 | **반응 시간 순:** 위협 → 플레이어 자신 → 목표 → 보상 → 배경 |
-| **무채색·중립의 역할** | 버튼·툴바 크롬을 무채색으로 | **플레이필드(바닥·배경)를 차분하게** 두어 액터와 위협이 튀게 함. UI는 게임 재질에서 끌어오되 **위협보다 조용하게** 유지 *(중립 시스템 크롬은 설정·일시정지 메뉴로만 한정)* |
-| **색상의 역할** | 강조색 1개로 절제 | 색은 적·위험·보상·진영 신호. **"색마다 뜻 하나, 같은 뜻은 항상 같은 색"** 원칙 + 색각 이상자를 위해 **모양·움직임·명도·소리 중 2개 이상 중첩** |
-| **모션** | 최소 절제 | 타격감·선딜·히트스톱·흔들림은 조작에 대한 물리적 응답. 줄일 것은 **뜻 없는 장식 모션**뿐이며, 대신 **흔들림/번쩍임 줄이기(Reduce Motion) 설정**과 **전면 번쩍임 1초 3회 이하(WCAG 접근성 하한)** 제공 |
-| **첫 화면(타이틀)** | 제목·설명·CTA로 설득 | **빨리 만지고 조작하게 하는 것이 설득.** 랜딩 페이지형 설명 문단과 중앙 팝업을 피하고, 첫 화면부터 살아 움직이는 월드와 플레이어를 노출 |
-| **판단 기준** | 정지된 페이지 스크린샷 | **가장 위협이 몰린 순간을 실제 플레이 크기(데스크톱·390px 모바일)로 확인** |
-| **접근성 트리** | 모든 요소 DOM ARIA | 캔버스 내부 물체에는 그대로 적용되지 않으나, **타이틀·메뉴·설정·일시정지·결과 화면은 키보드 포커스·ARIA를 그대로 준수** |
+| **Main interface** | Panels and buttons | **The game world.** The HUD supports information the world cannot show |
+| **Hierarchy** | Reading order from top to bottom | **Reaction time.** Threat → player → goal → reward → background |
+| **Neutral colors** | Neutral buttons and toolbars | **Keep the playfield calm** so actors and threats stand out. Take UI material from the game and keep it **quieter than threats**. Limit neutral system chrome to settings and pause menus |
+| **Color** | One restrained accent | Color signals enemies, danger, rewards and factions. **Give each color one meaning, and use the same color for the same meaning.** Add **at least two of shape, motion, value and sound** for color-blind players |
+| **Motion** | Minimal | Impact, windup, hitstop and shake are physical responses to input. Remove only **meaningless decoration**. Provide a **Reduce Motion setting** for shake and flashes, and keep **full-screen flashes to 3 per second or fewer (WCAG limit)** |
+| **First screen** | Persuade with title, copy and CTA | **Let people touch the game quickly.** Avoid landing-page paragraphs and centered pop-ups. Show the living world and player immediately |
+| **Review target** | Static page screenshot | **The most crowded threat moment at real play size (desktop and 390 px mobile)** |
+| **Accessibility tree** | ARIA on every DOM element | It does not map to objects inside a canvas. **Titles, menus, settings, pause and result screens still need keyboard focus and ARIA** |
 
 ---
 
-## 2.5 JS/HTML 게임 UI ≠ 웹앱 버튼 (만들기 전 금지 목록 & 실제 게임 UI 제작법)
+## 2.5 Game UI in HTML is still game UI
 
-웹 게임은 JS/HTML/CSS 위에서 돌아간다는 이유만으로, 에이전트가 방심하면 **노션·Tailwind·Shadcn 스타일의 웹앱 버튼과 모달**을 게임 화면 위에 그대로 얹어 버립니다. 배경이 아무리 잘 그려져도 버튼과 HUD가 웹앱 컴포넌트이면 즉시 "AI가 만든 웹페이지 위에 게임 캔버스를 끼운 느낌(슬롭)"이 납니다.
+Because web games use JS, HTML and CSS, agents tend to place **Notion, Tailwind or Shadcn-style buttons and modals** on top of the scene. Even a beautiful background then looks like a game canvas inserted into a web page.
 
-### 만들기 전 금지 목록 (웹앱 버튼 슬롭 5종 — `UI_WEB_APP_CHROME`)
-1. **외곽 둥근 흰 모달 박스("카드 안의 카드"):** 게임 결과물(영수증·점수판·캐릭터)을 다시 `border-radius`가 들어간 평평한 흰색/단색 팝업 다이얼로그로 감싸는 패턴 금지.
-2. **알약형 상태 배지 (Tailwind Pill):** 모달 구석에 `TIME UP`, `CLEAR`, `STAGE 2` 같은 둥근 알약 배지(`border-radius: 999px`)를 다는 대시보드 패턴 금지.
-3. **상단 가로 세그먼트 웹 툴바:** `소리 | 흔들림 | 스테이지 | 재도전`처럼 텍스트+아이콘 버튼 4~5개를 둥근 가로 막대에 이어 붙이는 웹 헤더 금지 (좁은 창에서 우측 잘림 원인).
-4. **매끈한 단색 CSS 둥근 버튼 + 얇은 1.5px 웹 선 아이콘:** 붓질·픽셀·3D 질감 위에 매끈한 CSS 사각형 버튼 + Lucide/Feather식 얇은 단선 웹 아이콘을 얹는 패턴 금지.
-5. **웹 폼 스타일 버튼 배치:** 버튼 안에 `(R)` 같은 키보드 괄호 안내를 같이 박거나, 폭이 안 맞아 버튼 1개(`영수증 PNG` 등)가 2번째 줄로 혼자 떨어지는 줄바꿈 금지.
+### Five patterns to ban before you start (`UI_WEB_APP_CHROME`)
+1. **White rounded modal ("card inside a card").** Do not wrap a receipt, scoreboard or character in another flat dialog with `border-radius`.
+2. **Pill badges.** Do not place `TIME UP`, `CLEAR` or `STAGE 2` in a `border-radius: 999px` capsule in the corner.
+3. **Segmented web toolbar.** Do not join 4–5 text and icon buttons, such as `Sound | Shake | Stage | Retry`, in one rounded bar. It also gets cut off in narrow windows.
+4. **Smooth single-color CSS buttons with thin 1.5 px icons.** They clash with brushed, pixel or 3D textures. Lucide and Feather-style line icons have the same problem.
+5. **Web-form button layout.** Do not print `(R)` keyboard hints inside a button or leave one button, such as `Receipt PNG`, alone on a second line.
 
-### 실제 게임 UI 제작 방식 (JS/HTML에서도 동일하게 적용)
-- **외곽 모달 삭제 → 세계관 물건 자체가 화면:** 별도 팝업 상자 없이, 세계관 속 물리 오브젝트 자체가 화면에 직접 등장합니다.
-- **9-slice 스프라이트 / 아트 파이프라인 일치 프레임:** 버튼과 HUD 프레임은 배경·캐릭터와 **같은 아트 파이프라인**(`i2i`로 뽑은 UI 시트, 픽셀 아트 9-slice, 텍스처가 살아 있는 캔버스/SVG 프레임)으로 제작해 CSS `border-image` 9-slice나 스프라이트 레이어로 얹습니다.
-- **화풍 일치 아이콘 & 물리적 누름감:** 얇은 웹 스트로크 아이콘 대신 게임의 선 굵기·질감에 맞춘 커스텀/스프라이트 아이콘을 쓰고, hover/active 시 색만 바꾸지 않고 **스쿼시·미세 기울기·도장/스위치 타격음**을 함께 줍니다.
-- **상단 툴바 해체:** 4~5개 웹 버튼 막대 대신 **일시정지 아이콘 1개**(클릭 시 게임 재질의 간결한 오버레이에 소리·흔들림 수납) 또는 최소 플로팅 토큰 1~2개만 둡니다.
+### How to build game UI in HTML
+- **Remove the outer modal and show the object.** A physical item from the world appears directly on screen.
+- **Use 9-slice sprites or frames from the same art pipeline.** Make buttons and HUD frames with the same process as backgrounds and characters, such as an `i2i` UI sheet, pixel-art 9-slice, or textured canvas and SVG frames. Apply them with CSS `border-image` 9-slice or sprite layers.
+- **Match icon style and add physical response.** Use custom or sprite icons that match the game's line weight and texture. On hover and press, combine **squash, slight tilt and a stamp or switch sound** with the color change.
+- **Break up the toolbar.** Show **one pause icon** that opens a small overlay in the game's material for sound and shake, or keep 1–2 small floating tokens.
 
-### 비재사용 게임 UI 변환 예시 (3개 장르 — *그대로 복붙 금지, 자기 게임 재질에서 도출*)
-- **손그림 일러스트 디오라마 게임:** 흰 모달 대신 찢어진 종이 영수증·메모지가 책상 위에 비스듬히 직접 놓이고, 버튼은 같은 구아슈 화풍의 마스킹 테이프·고무 도장 스프라이트(9-slice)로 구성.
-- **레트로 픽셀 아케이드 게임:** 매끈한 CSS 박스 대신 픽셀 밀도를 맞춘 9-slice 금속/석판 프레임 + 1px/2px 픽셀 폰트 + 2프레임 눌림 스프라이트.
-- **SF 전술/시뮬레이션 게임:** 일반 웹 카드 대신 절단 모서리(chamfer) 계기판/다이이제틱 바이저 프레임 + 물리 토글 스위치 음향.
+### Three example conversions (*do not copy these, derive your own*)
+- **Hand-drawn diorama.** Replace the white modal with a torn paper receipt or note lying at an angle on the desk. Buttons are 9-slice masking tape or rubber stamps in the same gouache style.
+- **Retro pixel arcade.** Replace smooth CSS boxes with 9-slice metal or stone frames at matching pixel density, a 1 px or 2 px pixel font and 2-frame press sprites.
+- **Sci-fi tactics or simulation.** Replace web cards with chamfered instrument panels or a diegetic visor frame and physical toggle sounds.
 
 ---
 
-## 3. 파생 사슬 (Derivation Chain)
+## 3. Derivation chain
 
-시각 요소는 반드시 아래 순서대로 앞 단계에서 끌어냅니다.
+Derive each visual decision from the one before it.
 
 ```text
-핵심 동사(Verb)
-  → 동사가 물체/세계에 가하는 변화
-    → 재질(Material)과 손상 표현
-      → 그 재질을 가장 잘 드러내는 빛(Light)
-        → 3계층 명도 배분(Value Roles)
-          → 반응 공간을 확보하는 카메라 구도
-            → 월드보다 조용한 UI 재질
-              → 타이포그래피 & 사운드
+Core verb
+  → change the verb makes to an object or the world
+    → material and visible damage
+      → light that best reveals the material
+        → value roles across three layers
+          → camera that leaves room to react
+            → UI material quieter than the world
+              → typography and sound
 ```
 
-> **재질 일관성 원칙:** 아이디어가 특정 질감을 부르면 배경·오브젝트·HUD·타이포까지 같은 빛과 밀도로 끝까지 맞춥니다. 구현이 번거롭다는 이유로 일부만 평평하게 타협하면 어설픈 질감이 오히려 가장 부자연스럽게 보입니다.
+> **Keep the material consistent.** When an idea calls for a texture, carry the same light and density through backgrounds, objects, HUD and type. A single flat area left for convenience looks more unnatural than a simpler consistent style.
 
-### 비재사용 파생 예시 (서로 다른 3개 장르 — *그대로 복붙 금지, 사고 과정만 참고*)
-- **동사: "미끄러지며 썰림을 피한다"** → 변화: 본체가 직선으로 잘려 면적이 줄어듦 → 결정: 바닥(플레이필드)을 어두운 중간 톤으로 눌러 밝은 본체와 날카로운 절단면을 대비시키고, 썰린 단면의 명도·거칠기를 바깥 표면과 분리한다.
-- **동사: "어둠 속에서 소리로 적 위치를 가늠한다"** → 변화: 발소리가 파동으로 퍼짐 → 결정: 배경을 극단적 저대비로 묶고, 파동이 닿는 순간에만 실루엣 윤곽이 드러나게 하며, HUD 숫자 대신 월드 내 파동 간격으로 거리를 읽게 한다.
-- **동사: "무거운 화물을 두 명이 균형 잡아 옮긴다"** → 변화: 기울기와 하중에 따라 물체가 처지고 금이 감 → 결정: 체력바 대신 화물의 처짐 각도·균열·삐걱이는 음정으로 잔여 내구도를 전달하고, 안전한 하역 구역은 바닥 도형 패턴으로만 표시한다.
+### Three examples of the reasoning (*do not copy these*)
+- **Verb: "slide to avoid being sliced."** The body is cut along a line and loses area. Darken the floor to a mid tone, contrast it with a bright body and sharp cut, and separate the value and roughness of the cut face from the outer surface.
+- **Verb: "locate enemies by sound in the dark."** Footsteps spread as waves. Keep the background at very low contrast, reveal silhouettes only when a wave reaches them, and show distance through wave spacing instead of HUD numbers.
+- **Verb: "balance heavy cargo between two people."** The object sags and cracks with tilt and load. Show durability through sag angle, cracks and creaking pitch, and mark the safe unloading area with a floor pattern.
 
 ---
 
-## 4. 3계층 명도 분리 (Figure-Ground & Value Separation)
+## 4. Three-layer value separation
 
-색상이나 텍스처를 고르기 전에 **흑백 명도(Luminance `L*`) 역할**을 먼저 배정합니다.
+Assign **grayscale value (luminance `L*`)** before choosing colors or textures.
 
-| 계층 | 역할 | 시작 목표치 *(튜닝 시작점)* |
+| Layer | Role | Starting target *(tune from here)* |
 |---|---|---|
-| **배경 (Background)** | 분위기·깊이 | 좁은 명도 범위, 낮은 디테일, 플레이어보다 강한 외곽선 금지 |
-| **플레이필드 (Midground)** | 이동 가능 공간·규칙 경계 | 중간 또는 안정된 단일 톤, 텍스처 대비가 액터 대비보다 낮음 |
-| **전경 (Foreground)** | 플레이어·위협·보상·상호작용 | **플레이어 vs 바닥 `ΔL* ≥ 25`**, **활성 위협 vs 바닥 `ΔL* ≥ 30`** |
+| **Background** | Mood and depth | Narrow value range, low detail, no outline stronger than the player |
+| **Playfield (midground)** | Walkable space and rule boundaries | One stable mid tone, with texture contrast lower than actor contrast |
+| **Foreground** | Player, threats, rewards and interaction | **Player vs floor `ΔL* ≥ 25`**, **active threat vs floor `ΔL* ≥ 30`** |
 
-- **반드시 실제 렌더 픽셀로 확인:** 코드의 알베도(hex) 값은 조명·금속성·톤매핑을 거치면 완전히 달라집니다.
-- **실눈(Squint) 테스트:** 실제 플레이 캡처를 흑백 선형 휘도로 변환해 폭 ~360px로 축소했을 때 **플레이어·위협·안전 공간**이 즉시 구분되어야 합니다. 평온한 순간이 아니라 **위협 최고조 프레임**으로 검사합니다.
-- **색각 이상 중복 채널:** 모든 활성 위협은 색상 외에 **모양·움직임·명도·위치·소리 중 최소 2개(그중 최소 1개는 시각)**를 반드시 겹칩니다.
-- **분리 실패 시 수정 순서:** ① 바닥 명도 조정 → ② 액터 명도 조정 → ③ 림라이트·접지 그림자 보강 → ④ 외곽선(마지막 수단).
+- **Measure rendered pixels.** Lighting, metalness and tone mapping change the albedo hex value.
+- **Squint test.** Convert a real capture to linear grayscale luminance at about 360 px wide. **Player, threat and safe space** should be distinct at once. Use **the frame with the most threats**, since a calm frame hides problems.
+- **Redundant channels.** Every active threat uses **at least two of shape, motion, value, position and sound** besides color, and at least one must be visual.
+- **Fix in this order.** ① Floor value, ② actor value, ③ rim light and contact shadow, ④ outline as the last resort.
+
+An early greybox may start from `ΔL* ≥ 20`, as described in [Reference 17](./17-prototype-to-studio-quality-up-playbook.md). Use the 25 and 30 targets above for release.
 
 ---
 
-## 5. 4계층 게임 UI 분류 (Diegetic / Spatial / Meta / Non-Diegetic)
+## 5. Four UI layers (Diegetic, Spatial, Meta, Non-Diegetic)
 
-정보가 **① 게임 세계관(Fiction) 안에 있는가**와 **② 3D/2D 게임 공간(Space) 안에 있는가** 두 질문으로 UI 계층을 결정합니다.
+Two questions decide the layer. Does the information exist **in the game's fiction**, and does it exist **in the game's space**?
 
-| 계층 | 세계관 안 | 공간 안 | 역할 예시 |
+| Layer | In fiction | In space | Examples |
 |---|---|---|---|
-| **Diegetic (다이이제틱)** | 예 | 예 | 실제로 깎이거나 금이 가는 본체, 바닥에 남는 흔적, 캐릭터 표정/자세 |
-| **Spatial (스페이셜)** | 아니오 | 예 | 바닥 위험 예고선, 착탄 지점 링, 머리 위 표식 *(세계관 밖이지만 공간에 부착)* |
-| **Meta (메타)** | 예 | 아니오 | 화면 가장자리 빗방울·열기·오염 등 플레이어 상태 연출 *(중앙 시야 침범 금지)* |
-| **Non-Diegetic (HUD)** | 아니오 | 아니오 | 정확한 수치(%, 거리, 점수), 음소거·일시정지·설정 버튼 |
+| **Diegetic** | Yes | Yes | A body that is cut or cracked, marks on the floor, character expression or pose |
+| **Spatial** | No | Yes | Floor telegraph, impact ring, marker above a head |
+| **Meta** | Yes | No | Raindrops, heat or dirt at the screen edge. Keep the center clear |
+| **Non-diegetic (HUD)** | No | No | Exact values (%, distance, score), mute, pause and settings |
 
-### 정보 배치 7대 우선 규칙 (처음 걸리는 규칙 적용)
-1. 일시정지·음소거·접근성 설정 등 **시스템 기능** → `non-diegetic` HUD/메뉴
-2. **1초 안에 반응**해야 하고 **특정 위치**에 묶인 경고 → 해당 위치의 `spatial` 신호
-3. 화면에 보이는 **물체/캐릭터 자체의 상태 변화** → 그 물체의 `diegetic` 변화
-4. 의사결정을 바꾸는 **정확한 수치** → `non-diegetic` HUD (가능하면 다이이제틱 변화와 병행)
-5. 플레이어의 **전반적 상태/환경 압박** → `meta` (플레이어 중앙 시야 비우기)
-6. **판과 판 사이**에만 필요한 정보 → 타이틀 또는 결과 화면
-7. 위 6개에 해당하지 않음 → **삭제**
+### Seven placement rules (use the first match)
+1. **System functions** such as pause, mute and accessibility → `non-diegetic` HUD or menu
+2. A warning that needs a **reaction within 1 second** and belongs to **one place** → `spatial` signal at that place
+3. A visible **object or character changing state** → `diegetic` change on that object
+4. An **exact number** that changes a decision → `non-diegetic` HUD, paired with a diegetic change where possible
+5. **Overall condition or environmental pressure** → `meta`, with the center view clear
+6. Information needed **only between rounds** → title or result screen
+7. Anything else → **remove it**
 
-- **중복 토스트 금지:** 화면에서 이미 크게 일어난 사건(예: 타격/절단)과 HUD에 바로 갱신된 숫자를 토스트 문구로 그대로 반복하지 않습니다. 토스트는 **새 패턴 전환·단계 상승**처럼 놓치기 쉬운 상태 변화에만 씁니다.
-- **390px 모바일 폴백:** 좁은 화면이나 최고조 위협에서 잘 안 보이는 다이이제틱 신호는 스페이셜 신호로 승격합니다.
+- **Do not repeat events in a toast.** A large on-screen event such as a hit or cut, or a number that just updated, needs no message. Use toasts for changes that are easy to miss, such as **a new pattern or stage increase**.
+- **390 px fallback.** Promote a diegetic signal to a spatial one when it is hard to see on a small screen or at peak threat.
 
 ---
 
-## 6. 3D · 2D 시각 완성도 가드레일 (AI 플라스틱 슬롭 방지)
+## 6. Visual quality guardrails for 3D and 2D
 
-### 조명 & 톤매핑 (엔진 사실 기반)
-- **조명 역할 분리:** 키 라이트(형태·그림자) + 필/반구 라이트(그림자 색감) + 림 라이트(실루엣 분리). 그림자 캐스팅 키 라이트 1개부터 시작해 실제 게임플레이 카메라에서 튜닝합니다.
-- **금속 재질 환경맵 필수 (엔진 사실):** PBR 엔진(Three.js `MeshStandardMaterial` 등)에서 `metalness ≥ 0.8`인데 `scene.environment`/`envMap`이 없으면 금속이 **검게(거의 흑색)** 렌더링됩니다. 고금속 재질을 쓰면 반드시 환경맵(`PMREMGenerator` + `RoomEnvironment` 등)을 연결하거나, 의도적으로 어두운 강철 + 밝은 날 대비를 설계합니다.
-- **톤매퍼 선확정:** 팔레트를 튜닝하기 전에 톤매퍼를 먼저 고정합니다. 원색 신호가 중요한 게임에는 **Khronos PBR Neutral**, 강한 영화적 대비에는 **ACESFilmic**, 고채도 하이라이트의 부드러운 롤오프에는 **AgX**를 동일 프레임에서 비교 선택합니다.
+### Lighting and tone mapping
+- **Give each light a job.** Key light shapes the form and shadow, fill or hemisphere light colors the shadow, and rim light separates the silhouette. Start with one shadow-casting key light and tune it from the play camera.
+- **Metals need an environment map.** In PBR engines such as Three.js `MeshStandardMaterial`, `metalness ≥ 0.8` without `scene.environment` or `envMap` renders **almost black**. Connect an environment (`PMREMGenerator` with `RoomEnvironment`, for example) or design a deliberately dark steel with bright edges.
+- **Choose the tone mapper before the palette.** Compare the same frame with **Khronos PBR Neutral** for important color signals, **ACESFilmic** for strong cinematic contrast and **AgX** for soft rolloff in saturated highlights.
 
-### 프리미티브 조립 출하 금지 — 그레이박스 전용 (`PRIMITIVE_ASSEMBLY_SHIP_BLOCKED`)
-- **`Sphere` / `Box` / `Cylinder` / `Cone`을 이어 붙여 만든 캐릭터·소품·수목·배경("AI 장난감 마감")은 오직 그레이박스 프로토타이핑 전용**이며, 완성작 비주얼로 출하할 수 없습니다.
-- 완성본은 장르와 차원에 맞춰 아래 중 하나를 반드시 충족합니다:
-  - **2D / 2.5D:** 동일 레퍼런스 시드에서 `i2i` 체인으로 일관된 화풍·광원·선 굵기를 맞춘 실생성 일러스트(투명 PNG 레이어·스프라이트)
-  - **3D:** 정식 모델링·리토포·UV·노멀을 거친 GLB/메시 + 리프카드/수관 클럼프 수목(원뿔·구 단독 나무 금지)
-- 그레이박스 단계(`visualTier: "greybox-primitive"` 또는 `pipeline: "primitive-assembly"`)는 개발 중(`draft`) `WARNING`, 출시(`--ship`)에서는 **`PRIMITIVE_ASSEMBLY_SHIP_BLOCKED` (`ERROR`)**로 차단합니다.
+### Primitive assemblies are for greyboxing (`PRIMITIVE_ASSEMBLY_SHIP_BLOCKED`)
+- **Characters, props, trees and backgrounds assembled from `Sphere`, `Box`, `Cylinder` and `Cone` are greybox prototypes** and cannot ship as finished visuals.
+- Finished work meets one of these standards.
+  - **2D or 2.5D.** Illustrations with one style, light direction and line weight, made through an `i2i` chain from the same reference (transparent PNG layers or sprites)
+  - **3D.** GLB meshes with proper modeling, retopology, UVs and normals, plus leaf-card or clumped-canopy trees. A cone or sphere alone is not a tree
+- A greybox (`visualTier: "greybox-primitive"` or `pipeline: "primitive-assembly"`) is a `WARNING` in draft and **`PRIMITIVE_ASSEMBLY_SHIP_BLOCKED` (`ERROR`)** with `--ship`.
 
-### 재질 & 접지 & 3D 도시 시각 결속력
-- **표면 응답 3종 분리:** 세계관 속 서로 다른 재질 3개(예: 건조한 표면 / 젖거나 잘린 단면 / 연마된 금속)의 거칠기(`roughness`)·가장자리·텍스처 스케일을 명확히 구분합니다. 균일한 거칠기와 마모 없는 완벽한 모서리가 전형적인 플라스틱 느낌을 만듭니다.
-- **공용 재질 포트 (Material Family Fork 방지):** 오픈월드 장소 모듈들이 각자 독립 `MeshStandardMaterial`을 복사 생성하면 같은 석재·아스팔트도 건물마다 밝기가 튀어 보입니다(`koreauni-gta` 253곳 분기 실측). 장소 모듈은 반드시 공용 재질 포트에서 팔레트·거칠기·노멀을 주입받습니다.
-- **접지 단서 & 고정 프롭 그림자 (`CITY_FACADE_OR_SHADOW_DEFECT`):** 모든 액터와 **높이 `>= 0.5m` 고정 프롭**은 `castShadow = true` 또는 바닥 접촉 AO/블롭 그림자로 지면과의 접점을 보여 줍니다(프롭 배치 전체에 `castShadow = false` 일괄 비활성화 금지). 공중 위협은 실제 착탄 지점에 바닥 마커를 둡니다.
-- **다중 시간대 조명 매트릭스 & 랜드마크 시선축 보호:** 기본 시각 1개만 확인하지 말고 **정오 · 황혼(저고도 태양) · 야간 · 우천** 4종을 모두 캡처해 원경 LOD가 약한 안개 뒤로 노출되지 않는지 확인합니다. 주요 랜드마크 반경 60m 안에는 장식 과밀과 주 시선 원뿔 침범을 제한합니다(시작 튜닝치: 60m 내 장식 ≤24개·모듈 ≤6개, 주 시선축 0개).
-- **반응 공간 중심 카메라:** 플레이어를 위협 진입 방향의 반대쪽에 배치하고, UI가 위협 진입 경로를 가리지 않게 합니다. **모바일 세로(390px) 화면은 가로 화면을 그대로 잘라내지 말고 카메라 거리·FOV를 재구성**해 플레이어와 위협이 하단 UI 위에 온전히 보이게 합니다.
-- **2D 동등 기준:** 단일 광원 방향, 일관된 선 굵기·픽셀 밀도, 계층별 명도 그룹핑, 실루엣 중심 키프레임 애니메이션.
+### Materials, grounding and city consistency
+- **Separate three surface responses.** Pick three materials from the world, such as a dry surface, a wet or cut section and polished metal, and vary their `roughness`, edges and texture scale. Uniform roughness and perfect edges create the plastic look.
+- **Share materials through one port.** When each open-world place copies its own `MeshStandardMaterial`, the same stone or asphalt changes brightness between buildings (253 forks found in `koreauni-gta`). Inject palette, roughness and normals from a shared port.
+- **Ground everything (`CITY_FACADE_OR_SHADOW_DEFECT`).** Every actor and every **fixed prop `>= 0.5m` tall** needs `castShadow = true`, contact AO or a blob shadow. Do not disable `castShadow` for a whole prop batch. Show a floor marker where an airborne threat will land.
+- **Check several lighting conditions and protect landmarks.** Capture **noon, low-sun dusk, night and rain**, and confirm that thin fog does not expose distant LODs. Within 60 m of a main landmark, start with ≤24 decorations, ≤6 modules and 0 objects on the main sightline.
+- **Place the camera for reaction time.** Put the player opposite the direction threats enter, and keep UI out of that path. **For 390 px portrait, recompose camera distance and FOV** instead of cropping the landscape view.
+- **2D equivalent.** Use one light direction, consistent line weight and pixel density, value groups per layer and silhouette-led keyframes.
 
-### 상태 전환 리듬 (State Rhythm)
+### State rhythm
 
-| 상태 | 시각적 임무 | 시작 기준 *(튜닝 시작점)* |
+| State | Visual job | Starting value *(tune from here)* |
 |---|---|---|
-| **타이틀 / 대기** | 핵심 동사가 살아 움직이는 월드 노출 | 데스크톱·390px 모두에서 플레이어 가림 0%, 시작 동작 1개 |
-| **플레이** | 조용한 바닥, 선명한 위협 | HUD 강조도 최소화 |
-| **타격 / 피격** | 읽히는 1개 결정적 포즈 | 히트스톱 경타 35~80ms / 강타 80~150ms |
-| **여운 (Aftermath)** | 결과(파괴·탈락·돌파)를 눈으로 목격 | 결과 모달 전 **250~400ms 유지** (단, 재도전 입력은 즉시 수락) |
-| **결과** | 손상·생존한 오브젝트가 주인공 | 오브젝트 + 핵심 숫자 1개 + 즉시 재도전 + 공유 |
+| **Title or idle** | Show the core verb in a living world | 0% player occlusion on desktop and 390 px, one start action |
+| **Play** | Quiet floor, clear threats | Minimal HUD emphasis |
+| **Hit** | One decisive readable pose | Hitstop 35–80 ms light, 80–150 ms heavy |
+| **Aftermath** | Let the player see the destruction, failure or breakthrough | **Hold 250–400 ms** before the result, and accept retry at once |
+| **Result** | Make the damaged or surviving object the main subject | Object, one key number, instant retry and share |
 
 ---
 
-## 7. 독립 시각 비평가 루프 & Gate G
+## 7. Independent visual critique and Gate G
 
-1. 작업을 시작하기 전에 `design/design-direction.md`(`templates/design-direction.md`)를 채우고 **동사 교체 테스트**(다른 게임 동사로 바꿔도 그대로 통하면 방향 재작성)를 통과합니다.
-2. 구현 후 데스크톱(1440px)과 모바일(390px)에서 **5개 상태(타이틀 · 평온 플레이 · 위협 최고조 · 타격/여운 · 결과)**를 실제 렌더 캡처해, 제작하지 않은 관점에서 **결함만** 점검합니다:
-   - 플레이어·위협·안전 공간이 즉시 구분되는가?
-   - HUD를 가렸을 때 읽히지 않는 핵심 규칙은 무엇인가?
-   - 다른 게임으로 스킨만 바꿔도 그대로 남는 제네릭 UI는 어디인가?
-   - 대시보드/웹앱 카드처럼 보이는 패널이 있는가?
-   - 390px에서 잘리거나 줄바꿈이 깨지거나 플레이어를 가리는 UI가 있는가?
-3. `design/visual-spec.json`을 `status: "approved"`로 확정하면 `opengame lint` **Gate G**가 미완성 필드, 색상 단독 위협(`HAZARD_COLOR_ONLY`), 잘못된 UI 계층(`INFO_LAYER_INVALID`), 환경맵 없는 고금속(`METAL_WITHOUT_REFLECTION`), 그림자 맵 미활성(`SHADOWS_NOT_ENABLED`), `<button>` 이모지 아이콘(`UI_EMOJI_ICON`), 웹앱식 UI 크롬 방치(`UI_WEB_APP_CHROME`), 그리고 출시 시 그레이박스 프리미티브 조립(`PRIMITIVE_ASSEMBLY_SHIP_BLOCKED`)을 자동 차단합니다. 단, **Gate G와 `opengame verify` 통과는 명백한 결함 거절(Reject)이지 미감·재미 승인(Accept)이 아닙니다.** 사람의 최종 시각 승인은 `opengame verify`가 만든 컨택트 시트 PNG 해시에 바인딩된 별도 `qa/visual-signoff.json`으로 기록합니다(`QA_EVIDENCE_MISMATCH`).
+1. Before work starts, fill in `design/design-direction.md` (`templates/design-direction.md`) and pass the **verb swap test**. If the direction still works with another game's verb, rewrite it.
+2. After implementation, capture **five states (title, calm play, peak threat, hit and aftermath, result)** at 1440 px and 390 px. A reviewer who did not build it looks **only for defects**.
+   - Are the player, threat and safe space distinct at once?
+   - Which core rule becomes unreadable without the HUD?
+   - Which generic UI would survive a reskin into another game?
+   - Does any panel look like a dashboard or web-app card?
+   - At 390 px, is anything cut off, badly wrapped or covering the player?
+3. Set `design/visual-spec.json` to `status: "approved"` once the direction is settled. `maga lint` **Gate G** then rejects incomplete fields, color-only threats (`HAZARD_COLOR_ONLY`), invalid layers (`INFO_LAYER_INVALID`), metals without reflections (`METAL_WITHOUT_REFLECTION`), missing shadow maps (`SHADOWS_NOT_ENABLED`), emoji `<button>` icons (`UI_EMOJI_ICON`), web-app chrome (`UI_WEB_APP_CHROME`) and, at release, primitive assemblies (`PRIMITIVE_ASSEMBLY_SHIP_BLOCKED`).
+
+**Gate G and `maga verify` can reject an obvious defect. They cannot approve beauty or fun.** A person records final visual approval in `qa/visual-signoff.json`, bound to the hash of the contact sheet PNG from `maga verify` (`QA_EVIDENCE_MISMATCH`).

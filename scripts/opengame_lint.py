@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""OpenGame Deterministic Linter & Pre-Ship Quality Gate CLI.
+"""MAGA Deterministic Linter & Pre-Ship Quality Gate CLI.
 
-Validates an OpenGame project across 4 deterministic gates:
+Validates a MAGA project across deterministic gates, including:
   (A) Asset & License Firewall Gate (`assets/asset-manifest.json`)
   (B) Coordinate & World Geometry Gate (`world/world-spec.json`)
   (C) Quest Graph & Softlock Gate (`narrative/quest-graph.json`)
-  (D) Edge-Case & Safety Guard Gate (`opengame.json` + `qa/`)
+  (D) Edge-Case & Safety Guard Gate (`maga.json` + `qa/`)
+
+The project config is `maga.json`. `opengame.json`, its name before MAGA 1.4.0, is still read when `maga.json` is absent.
 
 Returns exit code 0 on PASS (no CRITICAL/ERROR findings) and 1 on FAIL.
 """
@@ -44,9 +46,13 @@ UEFN_CRITICAL_GUARDS = {
 
 # Left-bounded tokens: "tripo3d", "tripo-api" and "trellis2" match, while "tripod" and "hair_cards" do not.
 AI_MESH_GENERATOR_RE = re.compile(
-    r"(?<![a-z0-9])(?:tripo(?!ds?(?![a-z0-9]))|meshy|openmodeling|trellis|rodin|hunyuan-?3d)"
+    r"(?<![a-z0-9])(?:tripo(?!ds?(?![a-z0-9]))|meshy|openmodeling|trellis|rodin|hyper-?3d|hunyuan)"
 )
-POSTPROCESS_REQUIRED_RE = re.compile(r"(?<![a-z0-9])(?:tripo(?!ds?(?![a-z0-9]))|meshy)")
+# Every AI mesh generator needs postprocessed=true to ship. Cloud APIs return raw meshes, so they need it in drafts too.
+POSTPROCESS_REQUIRED_RE = AI_MESH_GENERATOR_RE
+POSTPROCESS_ALWAYS_REQUIRED_RE = re.compile(r"(?<![a-z0-9])(?:tripo(?!ds?(?![a-z0-9]))|meshy)")
+# Written by `maga init` for a planned mesh that has not been generated yet. It is never accepted by --ship.
+POSTPROCESS_PENDING = "pending"
 AI_PIPELINE_RE = re.compile(r"(?<![a-z0-9])(?:ai|genai|aigc)(?![a-z])|(?:text|image)-to-3d")
 NONCOMMERCIAL_LICENSE_RE = re.compile(
     r"(?<![a-z0-9])(?:by-nc|cc-nc|non-?commercial)(?![a-z0-9])|(?<![a-z0-9])(?:personal|academic)-use-only(?![a-z0-9])"
@@ -74,7 +80,7 @@ AUDIO_REVENUE_CAP_WARNING = (
 )
 WEB_LIGHTWEIGHT_PROFILES = {"threejs-webgpu", "threejs-webgl", "phaser4", "defold", "cocos-creator"}
 PORTAL_NO_INLINE_VIDEO_PROFILES = {"threejs-webgl", "phaser4", "defold", "cocos-creator"}
-# Starters that `opengame verify` can run in a browser, so --ship requires its report
+# Starters that `maga verify` can run in a browser, so --ship requires its report
 BROWSER_VERIFIED_PROFILES = {"threejs-webgl", "threejs-webgpu", "phaser4"}
 ALLOWED_VIDEO_FORMATS = {".mp4", ".webm", ".ogv"}
 
@@ -83,7 +89,7 @@ ALLOWED_VIDEO_FORMATS = {".mp4", ".webm", ".ogv"}
 class Finding:
     gate: str
     code: str
-    severity: str  # CRITICAL | ERROR | WARNING
+    severity: str  # CRITICAL | ERROR | WARNING | INFO (INFO and WARNING never fail a run)
     file: str
     target: str
     message: str
@@ -107,8 +113,10 @@ _ENTITY_SCHEMA = {
     "id": "scalar", "zoneId": "scalar", "assetId": "scalar", "position": "vec3", "radius": "count",
     "slopeDeg": "num", "scale": "scale",
 }
+CONFIG_FILE = "maga.json"
+LEGACY_CONFIG_FILE = "opengame.json"
 JSON_SCHEMAS: Dict[str, Dict[str, Any]] = {
-    "opengame.json": {
+    "maga.json": {
         "profile": "scalar", "profilePath": "scalar", "worldSource": "scalar", "funMode": "scalar", "modeling": "scalar",
         "optimizationStage": {
             "chunkSizeMeters": "num", "expectedNpcCount": "count", "maxShaderMsPerFrame": "num",
@@ -174,7 +182,16 @@ JSON_SCHEMAS: Dict[str, Dict[str, Any]] = {
     "visual-signoff.json": {"status": "scalar", "humanVisualSignOff": "scalar"},
 }
 
+JSON_SCHEMAS[LEGACY_CONFIG_FILE] = JSON_SCHEMAS[CONFIG_FILE]
+
 _INVALID = object()
+
+
+def find_config_file(project_dir: Path) -> Path:
+    """maga.json, or the older opengame.json when only that one exists."""
+    legacy = project_dir / LEGACY_CONFIG_FILE
+    current = project_dir / CONFIG_FILE
+    return legacy if legacy.is_file() and not current.is_file() else current
 
 
 def _sanitize(value: Any, schema: Any, where: str, report: Any) -> Any:
@@ -303,7 +320,7 @@ def resolve_profile(project_dir: Path, config: Dict[str, Any], override: Optiona
         return json.loads(Path(profile_path).read_text(encoding="utf-8"))
 
     raise FileNotFoundError(
-        f"Could not resolve target profile from {project_dir / 'opengame.json'} (profile={profile_id!r})"
+        f"Could not resolve target profile from {find_config_file(project_dir)} (profile={profile_id!r})"
     )
 
 
@@ -332,10 +349,10 @@ def _matches_alias(value: str, aliases: List[str]) -> bool:
 def resolve_commercial(
     config: Dict[str, Any], manifest: Dict[str, Any], rel_file: str, gate: str, findings: List[Finding]
 ) -> bool:
-    """opengame.json decides whether the project is commercial; a manifest may never relax it."""
+    """maga.json decides whether the project is commercial; a manifest may never relax it."""
     project_flag = config.get("commercial", True)
     manifest_flag = manifest.get("commercial", project_flag)
-    for flag, where in ((project_flag, "opengame.json"), (manifest_flag, rel_file)):
+    for flag, where in ((project_flag, "maga.json"), (manifest_flag, rel_file)):
         if not isinstance(flag, bool):
             findings.append(
                 Finding(
@@ -351,8 +368,8 @@ def resolve_commercial(
                 "ERROR",
                 rel_file,
                 "commercial",
-                f"{rel_file} declares commercial={manifest_flag} but opengame.json resolves to commercial={project_flag}. "
-                "opengame.json is authoritative; make both files agree.",
+                f"{rel_file} declares commercial={manifest_flag} but maga.json resolves to commercial={project_flag}. "
+                "maga.json is authoritative; make both files agree.",
             )
         )
     return project_flag is not False or manifest_flag is not False
@@ -669,8 +686,33 @@ def lint_gate_a_assets(
 
         # AI 3D post-processing & fallback checks
         postprocessed = asset.get("postprocessed")
-        needs_postprocess_proof = bool(POSTPROCESS_REQUIRED_RE.search(origin))
-        if (needs_postprocess_proof and postprocessed is not True) or (is_ai_mesh and postprocessed is False):
+        # openmodeling also builds plain procedural geometry, which has no raw AI mesh to clean up
+        is_ai_geometry = (
+            is_ai_mesh
+            and (bool(POSTPROCESS_REQUIRED_RE.search(origin)) or fmt in MESH_EXTS or tris > 0)
+            and not (pipeline.startswith("procedural") and set(AI_MESH_GENERATOR_RE.findall(origin)) <= {"openmodeling"})
+        )
+        needs_postprocess_proof = bool(POSTPROCESS_ALWAYS_REQUIRED_RE.search(origin)) or (ship and is_ai_geometry)
+        is_planned = (
+            not ship
+            and _norm_token(postprocessed) == POSTPROCESS_PENDING
+            and (not output_path or _find_asset_file(project_dir, output_path) is None)
+        )
+        if is_planned and is_ai_mesh:
+            findings.append(
+                Finding(
+                    gate,
+                    "AI_MESH_POSTPROCESS_PENDING",
+                    "WARNING",
+                    rel_file,
+                    aid,
+                    "AI mesh is planned but not generated yet. Generate it, run the post-processing pipeline, and only then "
+                    "set postprocessed=true. --ship rejects it until that is done.",
+                )
+            )
+        elif (needs_postprocess_proof and postprocessed is not True) or (
+            is_ai_mesh and (postprocessed is False or _norm_token(postprocessed) == POSTPROCESS_PENDING)
+        ):
             findings.append(
                 Finding(
                     gate=gate,
@@ -1305,7 +1347,7 @@ def lint_gate_d_guards(
     findings: List[Finding],
 ) -> None:
     gate = "D:SafetyGuards"
-    rel_file = "opengame.json"
+    rel_file = "maga.json"
     guards = config.get("safetyGuards")
     if not isinstance(guards, dict):
         findings.append(
@@ -1491,6 +1533,113 @@ def _strip_comments(source: str, suffix: str) -> str:
     if style is None:
         return source
     return _COMMENT_SCANNERS[style].sub(lambda m: m.group("keep") or " ", source)
+
+
+_IMPORT_RE = re.compile(
+    r"""(?:^|[;}\n])\s*(?:import|export)\s+(?!type\b)(?:[\w*{}\s,$]+?\sfrom\s*)?["']([^"'\n]+)["']"""
+    r"""|\bimport\s*\(\s*["']([^"'\n]+)["']|\bnew\s+URL\s*\(\s*["']([^"'\n]+)["']\s*,\s*import\.meta\.url"""
+)
+_SCRIPT_SRC_RE = re.compile(r"""<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
+_SOURCE_SUFFIXES = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".json")
+
+
+def _resolve_module(starter: Path, importer_dir: Path, spec: str) -> Optional[Path]:
+    spec = spec.split("?")[0]
+    if spec.startswith("."):
+        base = importer_dir / spec
+    elif spec.startswith("/"):
+        base = starter / spec.lstrip("/")
+    elif spec.startswith(("@/", "~/")):
+        base = starter / "src" / spec[2:]
+    else:
+        return None  # npm package
+    candidates = [base] + [Path(f"{base}{ext}") for ext in _SOURCE_SUFFIXES] + [base / f"index{ext}" for ext in _SOURCE_SUFFIXES]
+    if base.suffix in (".js", ".mjs"):  # TypeScript sources may be imported with their output extension
+        candidates.append(base.with_suffix(".ts"))
+    return next((c.resolve() for c in candidates if c.is_file() and c.suffix in _SOURCE_SUFFIXES), None)
+
+
+def reachable_starter_sources(starter: Path) -> Dict[Path, str]:
+    """Comment-free text of every module that starter/index.html (or src/main.ts) actually imports."""
+    queue: List[Path] = []
+    html = starter / "index.html"
+    if html.is_file():
+        markup = re.sub(r"<!--.*?-->", "", html.read_text(encoding="utf-8", errors="ignore"), flags=re.DOTALL)
+        for src in _SCRIPT_SRC_RE.findall(markup):
+            found = _resolve_module(starter, starter, src if src.startswith((".", "/")) else f"./{src}")
+            if found:
+                queue.append(found)
+    if not queue:
+        queue = [p.resolve() for p in (starter / "src" / "main.ts", starter / "src" / "main.js") if p.is_file()][:1]
+    sources: Dict[Path, str] = {}
+    while queue:
+        path = queue.pop()
+        if path in sources:
+            continue
+        sources[path] = _strip_comments(path.read_text(encoding="utf-8", errors="ignore"), path.suffix)
+        if path.suffix == ".json":
+            continue
+        for groups in _IMPORT_RE.findall(sources[path]):
+            found = _resolve_module(starter, path.parent, next(g for g in groups if g))
+            if found:
+                queue.append(found)
+    return sources
+
+
+_ESCALATION_WORD = r"(?:[Ee]scalat|ESCALAT|[Dd]ifficult|DIFFICULT)"
+_DIRECTOR_RE = re.compile(rf"([\w$]+)\s*(?::[^=;\n]+)?=\s*new\s+\w*{_ESCALATION_WORD}\w*\s*\(")
+_ESCALATION_FUNCTION_RE = re.compile(
+    rf"\bfunction\s+(\w*{_ESCALATION_WORD}\w*)\s*[<(]|\b(?:const|let)\s+(\w*{_ESCALATION_WORD}\w*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|\w+)\s*(?::[^=]+)?=>"
+)
+_ESCALATION_STATE_RE = re.compile(rf"\.(\w*{_ESCALATION_WORD}\w*)\s*(?:\+\+|[+*]=|=(?![=>]))")
+_STAGE_TABLE_RE = re.compile(
+    r"\b(?:const|let|var|readonly)\s+\w*(?:STAGE|LEVEL|WAVE|LADDER|BEAT|PHASE|TIER)\w*\s*(?::[^=]+)?=\s*(?:Object\.freeze\(\s*)?\[",
+    re.IGNORECASE,
+)
+_NUMERIC_FIELD_RE = re.compile(r"""["']?\b([A-Za-z_]\w*)["']?\s*:\s*(-?\d+(?:\.\d+)?)\b""")
+_LABEL_FIELDS = {"id", "stage", "level", "index", "order", "atSec", "wave"}
+
+
+def _bracket_block(text: str, start: int) -> str:
+    """text[start] is '['. Return the text up to its closing bracket."""
+    depth = 0
+    for i in range(start, len(text)):
+        depth += {"[": 1, "]": -1}.get(text[i], 0)
+        if depth == 0:
+            return text[start : i + 1]
+    return text[start:]
+
+
+def find_escalation_evidence(sources: Dict[Path, str]) -> Optional[str]:
+    """What makes the running game harder, or None. Only code that the entry point imports is looked at."""
+    code = {
+        path: re.sub(_STRING_PATTERN, '""', text) for path, text in sources.items() if path.suffix != ".json"
+    }
+    everything = "\n".join(code.values())
+    for name in _DIRECTOR_RE.findall(everything):
+        if re.search(rf"\b{re.escape(name)}[?!]?\.(?:step|update|tick|advance)\s*\(", everything):
+            return f"{name}.step()"
+    for groups in _ESCALATION_FUNCTION_RE.findall(everything):
+        name = groups[0] or groups[1]
+        if len(re.findall(rf"(?<!function )\b{name}\s*\(", everything)) > 0:
+            return f"{name}()"
+    for name in _ESCALATION_STATE_RE.findall(everything):
+        reads = re.findall(rf"\.{name}\b(?!\s*(?:\+\+|[+*]=|=(?!=)))", everything)
+        if reads:
+            return f"state field '{name}'"
+    # A stage table counts when a numeric rule differs between stages and other code reads that rule.
+    tables = [text for path, text in sources.items() if path.suffix == ".json"]
+    for path, text in sources.items():
+        if path.suffix != ".json":
+            tables += [_bracket_block(text, m.end() - 1) for m in _STAGE_TABLE_RE.finditer(text)]
+    for table in tables:
+        values: Dict[str, Set[str]] = {}
+        for field, number in _NUMERIC_FIELD_RE.findall(table):
+            values.setdefault(field, set()).add(number)
+        for field, numbers in values.items():
+            if field not in _LABEL_FIELDS and len(numbers) >= 2 and re.search(rf"\.{field}\b", everything):
+                return f"per-stage rule '{field}'"
+    return None
 
 
 def lint_starter_integrity(
@@ -2124,7 +2273,7 @@ def lint_gate_5_multiview_osm_opt(
                 )
             )
 
-    # 5-C. opengame.json must not plan chunk streaming or crowds that world-spec.json rules out
+    # 5-C. maga.json must not plan chunk streaming or crowds that world-spec.json rules out
     streaming_disabled = _world_streaming_disabled(world_data or {})
     contradictions = _config_world_contradictions(config, world_data or {}, streaming_disabled)
     if contradictions:
@@ -2133,7 +2282,7 @@ def lint_gate_5_multiview_osm_opt(
                 gate,
                 "CONFIG_WORLD_CONTRADICTION",
                 "ERROR" if ship else "WARNING",
-                "opengame.json",
+                "maga.json",
                 "optimizationStage",
                 "optimizationStage contradicts world/world-spec.json: " + "; ".join(contradictions) + ". Make both files describe the same world.",
             )
@@ -2158,7 +2307,7 @@ def lint_gate_5_multiview_osm_opt(
                             gate,
                             "OPTIMIZATION_STAGE_VIOLATION",
                             "ERROR",
-                            "opengame.json",
+                            "maga.json",
                             "optimizationStage.maxShaderMsPerFrame",
                             f"maxShaderMsPerFrame={shader_ms} exceeds open-world stutter cap 5.0ms (recommended 3.5ms).",
                         )
@@ -2170,7 +2319,7 @@ def lint_gate_5_multiview_osm_opt(
                             gate,
                             "OPTIMIZATION_STAGE_VIOLATION",
                             "ERROR",
-                            "opengame.json",
+                            "maga.json",
                             "optimizationStage.maxUploadMbPerFrame",
                             f"maxUploadMbPerFrame={upload_mb} exceeds open-world GPU upload cap 8.0MB/frame (recommended 4.0MB).",
                         )
@@ -2182,7 +2331,7 @@ def lint_gate_5_multiview_osm_opt(
                             gate,
                             "OPTIMIZATION_STAGE_VIOLATION",
                             "ERROR",
-                            "opengame.json",
+                            "maga.json",
                             "optimizationStage.atomicChunkSwap",
                             "atomicChunkSwap=false risks floating signs/windows before ground/walls finish shader rehearsal (Arrival pattern required).",
                         )
@@ -2193,7 +2342,7 @@ def lint_gate_5_multiview_osm_opt(
                             gate,
                             "OPTIMIZATION_STAGE_VIOLATION",
                             "ERROR",
-                            "opengame.json",
+                            "maga.json",
                             "optimizationStage.crowdInstancing",
                             f"expectedNpcCount={expected_npcs} (>30) requires crowdInstancing=true (pose-texture InstancedMesh + 28m/31m rigged tier).",
                         )
@@ -2206,7 +2355,7 @@ def lint_gate_5_multiview_osm_opt(
                             gate,
                             "OPTIMIZATION_STAGE_VIOLATION",
                             "ERROR",
-                            "opengame.json",
+                            "maga.json",
                             "optimizationStage.crowdPromoteRadiusM",
                             f"crowdPromoteRadiusM ({promote_r}) must be strictly less than crowdDemoteRadiusM ({demote_r}) for hysteresis.",
                         )
@@ -2221,6 +2370,7 @@ def lint_gate_f_fun(
     config: Dict[str, Any],
     profile: Dict[str, Any],
     findings: List[Finding],
+    ship: bool = False,
 ) -> None:
     rel_file = "design/fun-spec.json"
     fun_path = project_dir / rel_file
@@ -2234,7 +2384,7 @@ def lint_gate_f_fun(
                     "ERROR",
                     rel_file,
                     "funMode",
-                    "opengame.json declares funMode='viral-mechanic' but design/fun-spec.json is missing.",
+                    "maga.json declares funMode='viral-mechanic' but design/fun-spec.json is missing.",
                 )
             )
         return
@@ -2338,6 +2488,24 @@ def lint_gate_f_fun(
                     f"stageLadder has only {len(stage_ladder)} stage(s); include >=3 escalating stages so players have genuine mastery progression beyond a single easy run.",
                 )
             )
+
+        # A declared escalation must exist in the code that runs, not only in the spec
+        starter = project_dir / "starter"
+        declares_escalation = bool(fspec.get("escalationBeats") or fspec.get("stageLadder"))
+        if declares_escalation and starter.exists() and profile["id"] in BROWSER_VERIFIED_PROFILES:
+            if find_escalation_evidence(reachable_starter_sources(starter)) is None:
+                findings.append(
+                    Finding(
+                        gate,
+                        "FUN_ESCALATION_NOT_WIRED",
+                        "ERROR" if ship else "WARNING",
+                        "starter/src",
+                        "escalationBeats",
+                        "design/fun-spec.json declares escalation, but no code imported from the entry point applies it. Step an "
+                        "EscalationDirector, change an escalation or difficulty value that gameplay reads, or read per-stage "
+                        "numbers from a stage table (comments and unimported files do not count).",
+                    )
+                )
 
         # Verify viralLoop.ts helper when web starter exists
         if (project_dir / "starter").exists() and profile["id"] in ("threejs-webgpu", "threejs-webgl", "phaser4"):
@@ -2469,7 +2637,7 @@ def _check_report_hash_binding(
                 "ERROR" if ship else "WARNING",
                 rel_file,
                 "buildContentSha256",
-                f"{rel_file} is missing 'buildContentSha256' (run `opengame verify` to bind report to current build).",
+                f"{rel_file} is missing 'buildContentSha256' (run `maga verify` to bind report to current build).",
             )
         )
     elif declared != expected_hash.lower():
@@ -2480,7 +2648,7 @@ def _check_report_hash_binding(
                 "ERROR" if ship else "WARNING",
                 rel_file,
                 "buildContentSha256",
-                f"{rel_file} buildContentSha256={declared[:12]}... does not match current project content hash {expected_hash[:12]}... (re-run `opengame verify`).",
+                f"{rel_file} buildContentSha256={declared[:12]}... does not match current project content hash {expected_hash[:12]}... (re-run `maga verify`).",
             )
         )
 
@@ -2777,7 +2945,7 @@ def lint_gate_g_design(
                 ):
                     signoff_approved = True
 
-    # Measured visual report from `opengame verify` (`qa/visual-report.json`): optional in drafts, required to ship a web starter
+    # Measured visual report from `maga verify` (`qa/visual-report.json`): optional in drafts, required to ship a web starter
     vrep_path = project_dir / "qa" / "visual-report.json"
     report_required = ship and profile["id"] in BROWSER_VERIFIED_PROFILES and (project_dir / "starter").exists()
     if report_required and not vrep_path.exists():
@@ -2788,13 +2956,39 @@ def lint_gate_g_design(
                 "ERROR",
                 "qa/visual-report.json",
                 "status",
-                "A web starter needs a passing browser run before --ship. Build starter/ and run `opengame verify --project <dir> --ship`.",
+                "A web starter needs a passing browser run before --ship. Build starter/ and run `maga verify --project <dir> --ship`.",
             )
         )
     if vrep_path.exists():
         vrep = load_json_file(vrep_path, findings, gate)
         if vrep is not None:
-            _check_report_hash_binding(vrep, "qa/visual-report.json", expected_hash, gate, ship, findings)
+            if vrep.get("externalUrl") is True:
+                findings.append(
+                    Finding(
+                        gate,
+                        "VISUAL_REPORT_EXTERNAL_URL",
+                        "ERROR" if ship else "WARNING",
+                        "qa/visual-report.json",
+                        "externalUrl",
+                        f"The report was made from {str(vrep.get('targetUrl'))[:120]!r}, which cannot be tied to this project's "
+                        "sources. Build starter/ and run `maga verify` without --url.",
+                    )
+                )
+            else:
+                _check_report_hash_binding(vrep, "qa/visual-report.json", expected_hash, gate, ship, findings)
+            play = vrep.get("playLoop")
+            if isinstance(play, dict) and _is_number(play.get("ticksDelta")) and play["ticksDelta"] <= 0:
+                findings.append(
+                    Finding(
+                        gate,
+                        "PLAY_LOOP_STALLED",
+                        "ERROR",
+                        "qa/visual-report.json",
+                        "playLoop.ticksDelta",
+                        f"The simulation did not advance after the game was started and given input (ticksDelta={play['ticksDelta']}, "
+                        f"status {play.get('statusBefore')} -> {play.get('statusAfter')}).",
+                    )
+                )
             if report_required and _norm_token(vrep.get("status")) != "pass":
                 findings.append(
                     Finding(
@@ -2803,7 +2997,7 @@ def lint_gate_g_design(
                         "ERROR",
                         "qa/visual-report.json",
                         "status",
-                        f"qa/visual-report.json status={vrep.get('status')!r} must be 'PASS' before --ship (fix the game and re-run `opengame verify`).",
+                        f"qa/visual-report.json status={vrep.get('status')!r} must be 'PASS' before --ship (fix the game and re-run `maga verify`).",
                     )
                 )
             runtime_errors = [
@@ -2832,7 +3026,7 @@ def lint_gate_g_design(
                         "ERROR" if ship else "WARNING",
                         "qa/visual-report.json",
                         "distStale",
-                        "starter/dist was older than the starter sources when verified; rebuild and re-run opengame verify.",
+                        "starter/dist was older than the starter sources when verified; rebuild and re-run maga verify.",
                     )
                 )
             if vrep.get("hudClipped") is True:
@@ -2901,7 +3095,7 @@ def lint_gate_g_design(
                         "ERROR",
                         "design/patch-spec.json",
                         "openP0Count/openP1Count",
-                        f"OpenGame House Policy blocks CONTENT patches and decorative prop additions (+{added_deco}) while P0={open_p0}/P1={open_p1} defects remain open.",
+                        f"MAGA House Policy blocks CONTENT patches and decorative prop additions (+{added_deco}) while P0={open_p0}/P1={open_p1} defects remain open.",
                     )
                 )
             hand_edits = pspec.get("handEditedGeneratedFiles")
@@ -3069,6 +3263,18 @@ def lint_gate_g_design(
                 "3D humanoid character declared in asset-manifest.json requires qa/character-metrics.json before --ship.",
             )
         )
+    elif ship and not signoff_approved:
+        findings.append(
+            Finding(
+                gate,
+                "HUMAN_VISUAL_SIGN_OFF_PENDING",
+                "INFO",
+                "qa/visual-signoff.json",
+                "humanVisualSignOff",
+                "NOT RUN: human visual sign-off. Automated checks do not judge how the game looks. "
+                "A person can record approval in qa/visual-signoff.json.",
+            )
+        )
 
 
 def lint_project(
@@ -3076,26 +3282,58 @@ def lint_project(
     profile_override: Optional[str] = None,
     ship: bool = False,
 ) -> Dict[str, Any]:
+    config_path = find_config_file(project_dir)
+    report = _lint_project(project_dir, config_path, profile_override, ship)
+    if config_path.name == LEGACY_CONFIG_FILE:
+        # The gates speak of maga.json. Name the file this project really has.
+        for item in report["findings"]:
+            for key in ("file", "message"):
+                item[key] = item[key].replace(CONFIG_FILE, LEGACY_CONFIG_FILE)
+    return report
+
+
+def _lint_project(
+    project_dir: Path,
+    config_path: Path,
+    profile_override: Optional[str],
+    ship: bool,
+) -> Dict[str, Any]:
     findings: List[Finding] = []
-    config = load_json_file(project_dir / "opengame.json", findings, "D:SafetyGuards")
+    config = load_json_file(config_path, findings, "D:SafetyGuards")
+    if config_path.name == CONFIG_FILE and (project_dir / LEGACY_CONFIG_FILE).is_file() and config_path.is_file():
+        findings.append(
+            Finding(
+                "D:SafetyGuards",
+                "CONFIG_DUPLICATE",
+                "WARNING",
+                CONFIG_FILE,
+                "project",
+                "Both maga.json and opengame.json exist. Only maga.json is used, so delete the older file.",
+            )
+        )
     if config is None:
         return {
             "status": "FAIL",
             "projectDir": str(project_dir.resolve()),
             "profile": profile_override or "unknown",
-            "summary": {"critical": 0, "errors": len(findings), "warnings": 0},
+            "summary": {
+                "critical": 0,
+                "errors": sum(1 for f in findings if f.severity == "ERROR"),
+                "warnings": sum(1 for f in findings if f.severity == "WARNING"),
+                "infos": 0,
+            },
             "findings": [asdict(f) for f in findings],
         }
 
     try:
         profile = resolve_profile(project_dir, config, profile_override)
     except Exception as exc:
-        findings.append(Finding("Init", "PROFILE_NOT_FOUND", "CRITICAL", "opengame.json", "profile", str(exc)))
+        findings.append(Finding("Init", "PROFILE_NOT_FOUND", "CRITICAL", "maga.json", "profile", str(exc)))
         return {
             "status": "FAIL",
             "projectDir": str(project_dir.resolve()),
             "profile": str(config.get("profile", "unknown")),
-            "summary": {"critical": 1, "errors": 0, "warnings": 0},
+            "summary": {"critical": 1, "errors": 0, "warnings": 0, "infos": 0},
             "findings": [asdict(f) for f in findings],
         }
 
@@ -3146,7 +3384,7 @@ def lint_project(
     run_gate("C:Quest&Softlock", lint_gate_c_quests, project_dir, zone_ids or set(), findings, ship=ship)
     run_gate("D:SafetyGuards", lint_gate_d_guards, project_dir, config, profile, findings)
     run_gate("E:Audio&Video", lint_gate_e_media, project_dir, config, profile, findings)
-    run_gate("F:Fun&ViralLoop", lint_gate_f_fun, project_dir, config, profile, findings)
+    run_gate("F:Fun&ViralLoop", lint_gate_f_fun, project_dir, config, profile, findings, ship=ship)
     run_gate(
         "G:Design&Visual",
         lint_gate_g_design,
@@ -3176,14 +3414,15 @@ def lint_project(
             "critical": critical_count,
             "errors": error_count,
             "warnings": warning_count,
+            "infos": sum(1 for f in findings if f.severity == "INFO"),
         },
         "findings": [asdict(f) for f in findings],
     }
 
 
 def main(argv: List[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="OpenGame deterministic pre-ship linter (Gates A-G + Gate 5).")
-    parser.add_argument("--project", required=True, help="Path to OpenGame project directory")
+    parser = argparse.ArgumentParser(description="MAGA deterministic pre-ship linter (Gates A-G + Gate 5).")
+    parser.add_argument("--project", required=True, help="Path to MAGA project directory")
     parser.add_argument("--profile", default=None, help="Optional target profile ID or path override")
     parser.add_argument("--ship", action="store_true", help="Enforce release-gate checks (escalate unverified audits & human sign-offs to ERROR)")
     parser.add_argument("--json", action="store_true", help="Emit JSON report")
@@ -3196,7 +3435,7 @@ def main(argv: List[str] | None = None) -> int:
     else:
         s = report["summary"]
         print(
-            f"[{report['status']}] OpenGame Lint — profile={report['profile']} | "
+            f"[{report['status']}] MAGA Lint — profile={report['profile']} | "
             f"critical={s['critical']}, errors={s['errors']}, warnings={s['warnings']}"
         )
         for item in report["findings"]:

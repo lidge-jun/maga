@@ -33,7 +33,7 @@ import {
 } from './audio/synthSfx';
 import {
   buildChallengeUrl,
-  getDailySeedUTC,
+  parseShareUrl,
   guardInAppSwipe,
   shareOrCopyResult,
 } from './runtime/viralLoop';
@@ -82,6 +82,16 @@ interface GameDiagnostics {
 declare global {
   interface Window {
     __GAME_DIAGNOSTICS__?: GameDiagnostics;
+    __OPENGAME_QA__?: {
+      status: string;
+      fixedTicks: number;
+      drawCalls: number;
+      stage: number;
+      rescueCount: number;
+      start: () => void;
+      retry: () => void;
+      teleport: (x: number, y: number, z: number) => void;
+    };
   }
 }
 
@@ -421,15 +431,10 @@ function drawShareCard(
 }
 
 function bootstrap(): void {
-  const params = new URLSearchParams(window.location.search);
-  const urlSeed = params.get('seed') || getDailySeedUTC();
-  const initialStageParam = Number(params.get('stage') || '1');
-  let selectedStageId =
-    Number.isFinite(initialStageParam) && initialStageParam >= 1 && initialStageParam <= STAGES.length
-      ? initialStageParam
-      : 1;
-  const hashMatch = window.location.hash.match(/ghost=([^&]+)/);
-  const urlGhost = hashMatch ? decodeURIComponent(hashMatch[1]) : undefined;
+  const challenge = parseShareUrl(window.location.href, STAGES.length);
+  const urlSeed = challenge.seed;
+  const urlGhost = challenge.ghost;
+  let selectedStageId = challenge.stage;
 
   let stageRecords: Record<number, StageRecord> = loadStageRecords();
   let reducedMotion =
@@ -677,7 +682,7 @@ function bootstrap(): void {
   const cutPreview = document.getElementById('cut-preview') as HTMLCanvasElement;
   const woodCanvas = boardTex.image as HTMLCanvasElement;
   const ticketImg = new Image();
-  ticketImg.src = '/ui/paper-ticket.webp';
+  ticketImg.src = './ui/paper-ticket.webp';
   const shareCanvas = document.createElement('canvas');
   shareCanvas.width = 1200;
   shareCanvas.height = 630;
@@ -701,9 +706,7 @@ function bootstrap(): void {
     pauseOverlay.classList.toggle('hidden', !next);
     hudEl.inert = next;
     startShell.inert = next;
-    keys.clear();
-    dashQueued = false;
-    endPointerDrag();
+    clearInputs();
     if (next) {
       const onTitle = state.status === 'ready';
       resumeBtn.textContent = onTitle ? '돌아가기' : '계속 달리기';
@@ -807,8 +810,9 @@ function bootstrap(): void {
 
   function resetRun(autoStart: boolean, stageId = selectedStageId): void {
     selectedStageId = stageId;
+    clearInputs();
     clearDynamicMeshes();
-    state = createInitialState(selectedStageId, urlSeed, urlGhost);
+    state = createInitialState(selectedStageId, urlSeed, stageId === challenge.stage ? urlGhost : undefined);
     if (autoStart) {
       state.status = 'playing';
     }
@@ -933,6 +937,12 @@ function bootstrap(): void {
   window.addEventListener('keyup', (e) => {
     keys.delete(e.code);
   });
+  function clearInputs(): void {
+    keys.clear();
+    dashQueued = false;
+    endPointerDrag();
+  }
+  window.addEventListener('blur', clearInputs);
 
   function pointerToBoardX(clientX: number): number {
     const norm = (clientX / window.innerWidth) * 2 - 1;
@@ -1011,13 +1021,9 @@ function bootstrap(): void {
   // Share with real PNG file when supported, falling back to URL/clipboard
   document.getElementById('btn-share')!.addEventListener('click', () => {
     const ghost = getEncodedGhost(state);
-    const url = buildChallengeUrl(
-      window.location.href.split('?')[0].split('#')[0],
-      `${state.seed}&stage=${state.stageId}`,
-      ghost,
-    );
+    const url = buildChallengeUrl(window.location.href, state.seed, state.stageId, ghost);
     const rank = getRankTitle(state.status, state.remainingPct, state.stageId);
-    const text = `[도마 탈출 치즈 · ${state.stage.code} ${state.stage.name}] ${rank} — 치즈 ${state.remainingPct}% 생존! 같은 도마 도전: ${url}`;
+    const text = `[도마 탈출 치즈 · ${state.stage.code} ${state.stage.name}] ${rank} — 치즈 ${state.remainingPct}% 생존! 같은 도마 도전!`;
 
     shareCanvas.toBlob(async (blob) => {
       try {
@@ -1249,6 +1255,16 @@ function bootstrap(): void {
       });
     },
   };
+  window.__OPENGAME_QA__ = {
+    get status() { return state.status; },
+    get fixedTicks() { return state.tick; },
+    get drawCalls() { return renderer.info.render.calls; },
+    get stage() { return state.stageId; },
+    get rescueCount() { return state.rescueCount; },
+    start: () => resetRun(true, selectedStageId),
+    retry: () => resetRun(true, selectedStageId),
+    teleport: window.__GAME_DIAGNOSTICS__.teleport,
+  };
 
   function frame(now: number): void {
     requestAnimationFrame(frame);
@@ -1348,8 +1364,8 @@ function bootstrap(): void {
       sweatDrop.position.y = 0.52 + Math.sin(animMs * 0.025) * 0.035;
     }
 
+    ghostMesh.visible = state.ghostX !== null && state.status === 'playing';
     if (state.ghostX !== null) {
-      ghostMesh.visible = state.status === 'playing';
       ghostMesh.position.x = state.ghostX;
     }
 

@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "1.0.0",
+  "commercial": true,
+  "audio": [
+    {
+      "id": "rail",
+      "kind": "sfx",
+      "pipeline": "procedural-audio",
+      "generator": "procedural-webaudio",
+      "license": "MIT",
+      "sourcePath": "starter/src/audio/subwaySfx.ts",
+      "exportName": "playRailClack",
+      "trigger": "Rail rhythm during the ride",
+      "loop": false,
+      "fileSizeMb": 0,
+      "pitchJitterPct": 5
+    },
+    {
+      "id": "warning",
+      "kind": "sfx",
+      "pipeline": "procedural-audio",
+      "generator": "procedural-webaudio",
+      "license": "MIT",
+      "sourcePath": "starter/src/audio/subwaySfx.ts",
+      "exportName": "playCurveWarning",
+      "trigger": "Boarding and hazard telegraphs",
+      "loop": false,
+      "fileSizeMb": 0,
+      "pitchJitterPct": 5
+    },
+    {
+      "id": "coffee",
+      "kind": "sfx",
+      "pipeline": "procedural-audio",
+      "generator": "procedural-webaudio",
+      "license": "MIT",
+      "sourcePath": "starter/src/audio/subwaySfx.ts",
+      "exportName": "playCoffeeSip",
+      "trigger": "Successful coffee sip",
+      "loop": false,
+      "fileSizeMb": 0,
+      "pitchJitterPct": 5
+    },
+    {
+      "id": "save",
+      "kind": "sfx",
+      "pipeline": "procedural-audio",
+      "generator": "procedural-webaudio",
+      "license": "MIT",
+      "sourcePath": "starter/src/audio/subwaySfx.ts",
+      "exportName": "playNearMissSave",
+      "trigger": "Recovery from the danger zone",
+      "loop": false,
+      "fileSizeMb": 0,
+      "pitchJitterPct": 5
+    },
+    {
+      "id": "thunk",
+      "kind": "sfx",
+      "pipeline": "procedural-audio",
+      "generator": "procedural-webaudio",
+      "license": "MIT",
+      "sourcePath": "starter/src/audio/subwaySfx.ts",
+      "exportName": "playShoulderThunk",
+      "trigger": "Shoulder impact",
+      "loop": false,
+      "fileSizeMb": 0,
+      "pitchJitterPct": 5
+    },
+    {
+      "id": "arrival",
+      "kind": "sfx",
+      "pipeline": "procedural-audio",
+      "generator": "procedural-webaudio",
+      "license": "MIT",
+      "sourcePath": "starter/src/audio/subwaySfx.ts",
+      "exportName": "playStationClear",
+      "trigger": "Safe arrival",
+      "loop": false,
+      "fileSizeMb": 0,
+      "pitchJitterPct": 5
+    }
+  ],
+  "targetProfile": "threejs-webgl",
+  "audioStrategy": "procedural-audio",
+  "videos": [],
+  "note": "Web Audio synthesizes all cues at play time. No audio or video files are bundled. Loudness has not been measured."
+}

@@ -1,16 +1,25 @@
-# OpenGame Master Blueprint — AI 기반 오픈소스 게임 제작 오케스트레이터 통합 설계 청사진
+# MAGA (Make Any Game Advanced) Master Blueprint — AI 기반 오픈소스 게임 제작 오케스트레이터 통합 설계 청사진
 
-> **기준일:** 2026년 12월 27일 (v1.3.0)  
+> **기준일** 2026년 12월 28일 (v1.4.0)
 > **근거 데이터:** 5개 독립 리서치 트랙 교차 검증 결과 (2025~2026 Three.js/WebGPU 배포 웹게임 브라우저 실측, `koreauni-gta` 프로덕션 아키텍처 정적 감사, 엔진·3대 OS·3D 모델링·기하학·리깅·타격감 오픈소스/논문, 시나리오·맵·엣지케이스·자동 QA·AI 게임 생태계, 2026-12 공식 검증 Roblox 생태계)  
 > **대상 독자:** 의사결정자(비개발자 포함)와 게임 엔진·AI 파이프라인 구현 엔지니어 모두가 **한 문서에서 전략 판단과 실측 규격을 동시에 확인**할 수 있도록 핵심 요약·비교표·아키텍처 도식을 병행했다.
 
 ---
 
+## v1.4.0 적용 범위
+
+이름 충돌을 피하고 게임 제작과 완성도 개선에 집중하기 위해 OpenGame을 [MAGA](https://github.com/lidge-jun/maga)로 변경했다. 기본 명령은 `maga`이며 기존 `opengame` 명령과 프로젝트 파일 `opengame.json`은 호환성을 위해 유지한다.
+
+- **제작** — 요청이 구체적이면 한 판을 먼저 만든다. 선택이 필요한 경우에만 `maga choices`를 열고 `maga recipe game-feel`로 조작감 개선 단계를 확인한다.
+- **자료** — 가이드 18편(00–17) 중 8편은 영어 정본과 한국어판을 함께 제공하고 나머지 10편은 한국어로 제공한다. [03 모델링 조사](../references/03-modeling-hybrid-pipeline.ko.md), [16 재미의 과학](../references/16-science-of-fun-and-player-psychology.ko.md), [17 완성도 개선](../references/17-prototype-to-studio-quality-up-playbook.ko.md)을 제작 단계별로 활용한다. 모든 AI 생성 3D 메시의 후처리와 Gate F·G 검사를 적용한다.
+- **검증** — 웹에서는 `maga verify --project . --ship`이 브라우저에 입력을 보내 게임 진행을 확인하고, 캔버스 영역을 따로 검사한다. `qa/visual-report.json`의 해시로 검증 대상과 증거를 연결한다. 사람의 시각 검토와 재미 평가는 별도로 진행한다.
+- **배포** — [MAGA Arcade](https://lidge-jun.github.io/maga/)에 `dont-nod-off`, `push-it-cat`, `cheese-dash` 세 게임을 배포한다. GitHub Pages 워크플로에서 세 게임의 빌드와 출시 검사가 모두 성공해야 배포할 수 있다.
+
 ## 0. Executive Summary (비개발자용 1분 요약)
 
-1. **왜 지금 OpenGame을 만드는가:** 2026년 현재 AI 게임 제작 오픈소스 생태계는 **"마크다운 프롬프트 스킬 모음"**(`awesome-gamedev-agent-skills` 18.1k★, `threejs-game-skills` 4k★)과 **"엔진 조작 MCP"**(`unity-mcp`, `mcp-for-blender`, Roblox 내장 MCP)로 양분되어 있다. 하지만 정작 **게임을 재미있고, 안 망가지며, 법적/성능 사고 없이 출시까지 끌고 가는 중간 설계 규격(IR)과 자동 검증 린터 계층**은 비어 있다.
-2. **OpenGame의 정체성:** 검증된 오픈소스 도구들을 단일 오케스트레이터로 묶고, 스킬·레퍼런스·결정론적 린터(`opengame_lint.py`)로 명백한 구조·예산·라이선스·UI 슬롭 결함을 자동 차단(Reject)하며, 실전 운영 프로젝트 `koreauni-gta`와 `openmodeling`의 검증된 수치·가드레일을 기본 탑재한다. *(린트/verify 통과는 결함 거절선이며, 미감·재미 최종 승인은 사람 플레이와 시각 확인으로 확정한다.)*
-3. **한 번 설계하고 11개 타깃으로 분기:** 게임 디자인·시각 가독성·월드 좌표·에셋/미디어 매니페스트·바이럴 재미·패치 거버넌스·퀘스트 그래프(DAG)를 **엔진 중립 중간 표현(IR)** 으로 작성하면, 타깃별 프로파일(`threejs-webgpu`, `threejs-webgl`, `phaser4`, `defold`, `cocos-creator`, `renpy`, `roblox`, `uefn`, `godot4`, `unity6`, `unreal5`)에 맞춰 자동으로 예산·좌표·라이선스·안전장치·시각 가독성·출시 게이트(**Gate A~G + Gate 5 + `--ship` + 제로-의존성 `opengame verify`**)를 검증한다. *(현재 리포지토리 구성: v1.3.0 · 7대 선택지 · 11개 프로파일 · 16개 레퍼런스 `00..15` · 10개 템플릿 · 9개 어댑터 · 8대 린트 게이트)*
+1. **왜 지금 MAGA를 만드는가:** 2026년 현재 AI 게임 제작 오픈소스 생태계는 **"마크다운 프롬프트 스킬 모음"**(`awesome-gamedev-agent-skills` 18.1k★, `threejs-game-skills` 4k★)과 **"엔진 조작 MCP"**(`unity-mcp`, `mcp-for-blender`, Roblox 내장 MCP)로 양분되어 있다. 하지만 정작 **게임을 재미있고, 안 망가지며, 법적/성능 사고 없이 출시까지 끌고 가는 중간 설계 규격(IR)과 자동 검증 린터 계층**은 비어 있다.
+2. **MAGA의 정체성:** 검증된 오픈소스 도구들을 단일 오케스트레이터로 묶고, 스킬·레퍼런스·결정론적 린터(`opengame_lint.py`)로 명백한 구조·예산·라이선스·UI 슬롭 결함을 자동 차단(Reject)하며, 실전 운영 프로젝트 `koreauni-gta`와 `openmodeling`의 검증된 수치·가드레일을 기본 탑재한다. *(린트/verify 통과는 결함 거절선이며, 미감·재미 최종 승인은 사람 플레이와 시각 확인으로 확정한다.)*
+3. **한 번 설계하고 11개 타깃으로 분기:** 게임 디자인·시각 가독성·월드 좌표·에셋/미디어 매니페스트·바이럴 재미·패치 거버넌스·퀘스트 그래프(DAG)를 **엔진 중립 중간 표현(IR)** 으로 작성하면, 타깃별 프로파일(`threejs-webgpu`, `threejs-webgl`, `phaser4`, `defold`, `cocos-creator`, `renpy`, `roblox`, `uefn`, `godot4`, `unity6`, `unreal5`)에 맞춰 자동으로 예산·좌표·라이선스·안전장치·시각 가독성·출시 게이트(**Gate A~G + Gate 5 + `--ship` + 제로-의존성 `maga verify`**)를 검증한다. *(현재 리포지토리 구성: v1.4.0 · 선택형 7개 항목 · 11개 프로파일 · 18개 레퍼런스 `00..17` · 플래그십 예제 3종 · 10개 템플릿 · 9개 어댑터 · 8대 린트 게이트)*
 4. **치명적 사고 사전 차단 4가지:**
    - **라이선스 지뢰 차단:** `Hunyuan3D` 계열(한국·EU·UK 지역 제외 조항)과 `Roblox Cube 3D`(RAIL-MS 연구 전용)를 상업 파이프라인에서 자동 차단한다.
    - **모바일·포털 이탈 차단:** Poki 기준 +1MB마다 2~3% 이탈, iOS Safari ~300MB GPU 무통보 종료, Roblox 2GB 모바일 600~800MB RAM 상한을 빌드 전 강제한다.
@@ -19,9 +28,9 @@
 
 ---
 
-## 1. OpenGame 오케스트레이션 아키텍처
+## 1. MAGA 오케스트레이션 아키텍처
 
-OpenGame은 자체 렌더링 엔진을 새로 만드는 프로젝트가 아니다. **단일 설계 IR(Intermediate Representation)** 과 **결정론적 린터(`opengame_lint.py`)** 를 중심에 두고, 검증된 오픈소스 도구(Manifold, TRELLIS.2, gltf-transform, Three.js, Rapier, Ink, Rojo, Lune, Playwright 등)를 타깃 어댑터로 연결하는 **메타-오케스트레이터**다.
+MAGA는 자체 렌더링 엔진을 새로 만드는 프로젝트가 아니다. **단일 설계 IR(Intermediate Representation)** 과 **결정론적 린터(`opengame_lint.py`)** 를 중심에 두고, 검증된 오픈소스 도구(Manifold, TRELLIS.2, gltf-transform, Three.js, Rapier, Ink, Rojo, Lune, Playwright 등)를 타깃 어댑터로 연결하는 **메타-오케스트레이터**다.
 
 ```mermaid
 flowchart TD
@@ -56,9 +65,9 @@ flowchart TD
     AD --> QA["3-Tier Automated QA (Static Lint -> Headless Fuzzing -> E2E Playtest)"]
 ```
 
-### 기존 AI 게임 제작 생태계 대비 OpenGame 포지셔닝 비교
+### 기존 AI 게임 제작 생태계 대비 MAGA 포지셔닝 비교
 
-| 생태계 축 | 대표 오픈소스 (2026-12 실측) | 강점 | 확인된 구조적 공백 | **OpenGame의 차별화 해자** |
+| 생태계 축 | 대표 오픈소스 (2026-12 실측) | 강점 | 확인된 구조적 공백 | **MAGA의 차별화 해자** |
 |---|---|---|---|---|
 | **프롬프트 스킬 팩** | `awesome-gamedev-agent-skills` (18.1k★), `threejs-game-skills` (4k★), `gamedev-craft` (414★) | 방대한 도메인 가이드, 빠른 바이브코딩 착수 | 순수 Markdown 지침뿐 — 실행 검증기·소프트락 증명기·라이선스 차단기 없음 | **Executable Design Specs** + 결정론적 `opengame_lint.py` 8대 게이트 |
 | **에셋 QA / 생성** | `GameFactory-3A` (1.9k★), `WorldGen` (2.2k★), `mcp-for-blender` (41.4k★) | 3D 메시·VFX 생성 및 기초 스모크 플레이테스트 | 시나리오·퀘스트 DAG, 맵 토폴로지 바인딩, 게임 브레이킹 엣지케이스 부재 | **하이브리드 폴백 파이프라인** + 한국/EU/UK 라이선스 방화벽 |
@@ -97,7 +106,7 @@ flowchart TD
 
 ### 3.1 3대 OS별 PSO 스터터·텍스처·메모리 정석
 
-| 최적화 축 | Windows | macOS (Apple Silicon) | Linux | OpenGame 공통 규칙 |
+| 최적화 축 | Windows | macOS (Apple Silicon) | Linux | MAGA 공통 규칙 |
 |---|---|---|---|---|
 | **PSO 셰이더 스터터** | DX12 PSO Library + `D3DSCache` / WebGPU `createRenderPipelineAsync` | Metal `MTLBinaryArchive` 사전 트레이싱 (MoltenVK 회피) | Vulkan `VK_EXT_graphics_pipeline_library` + RADV + Steam Fossilize | 셰이더 변형 억제, 로딩 커튼 뒤 비동기 사전 워밍업, WebGPU는 **3.5ms/프레임 분할 컴파일** |
 | **GPU 텍스처 포맷** | **BC7** (`texture-compression-bc`) | **ASTC 4x4/6x6** (`texture-compression-astc`) | **BC7 / ETC2** (`texture-compression-etc2`) | WebP는 VRAM 절감 불가(2K WebP 21MB vs **2K KTX2 2.7MB**) → **KTX2(UASTC 노멀 / ETC1S 알베도)** 필수 |
@@ -132,7 +141,7 @@ flowchart TD
 ### 5.1 실측 근거: "원본 AI GLB 직투입은 실패한다"
 출시 웹게임 중 모델링 도구를 공개한 13개 프로젝트 조사에서 Tripo 9·Meshy 6·Rodin 2가 쓰였으나 **13명 중 9명이 Blender 후처리**를 거쳤다. 동일 상자 테스트에서 Tripo H3.1은 **146만 tris**, Rodin은 **50만 tris(16,939개 미용접 조각)**를 출력했고, 구멍(최대 4cm)·무기/다리 동시 휨·Mixamo 차렷 자세 거부·UV 밉맵 흰 점(bleeding)이 반복 발생했다.
 
-### 5.2 OpenGame 3트랙 라우팅 & 폴백 우선 원칙
+### 5.2 MAGA 3트랙 라우팅 & 폴백 우선 원칙
 1. **순수 코드 / 프로시저럴 (지형·건축·실내·도로·콜라이더·기계부품):** `elalish/manifold` (Apache-2.0, 수밀 CSG), `gkjohnson/three-bvh-csg`, 치수 JSON 기반 Blender Python (`bpy`, `--check` 해시 검증). 최신 연구 **Procedura**(Aug 2026)·**MeshCoder**(Aug 2025)로 파라메트릭 코드 복원 확장.
 2. **AI 3D + 자동 후처리 (캐릭터·크리처·식생·히어로 조형물):** **Microsoft TRELLIS.2 (4B, MIT)** 를 오픈소스 1순위로 라우팅하고(상용 API: Tripo/Meshy 선택), 반드시 `weld → decimate/3단 LOD(예: 20k/12k/4.5k) → xatlas UV → normal/roughness bake → 단일 머티리얼/아틀라스 → KTX2 → Meshopt` 자동 정제 게이트를 통과시킨다.
 3. **가동 파츠·차량·무기 (하이브리드):** 프레임/힌지/소켓은 프로시저럴 + 외피는 AI 3D 또는 파트 분리 모델(**PartCrafter** `arXiv:2506.05573`, **PartPacker** `NVlabs/PartPacker` NeurIPS 2025, **KaiNinja** 2026).
@@ -151,7 +160,7 @@ flowchart TD
 ## 6. 좌표계 · 기하학 · 물리 계산 단계 (항목 6)
 
 ### 6.1 11개 타깃 좌표계 및 3대 변환 함정
-OpenGame Canonical IR은 **glTF 2.0 (오른손 RH, `+Y` Up, `1 unit = 1 meter`, CCW, 바닥 중앙 피벗 `(0, minY=0, 0)`)** 이다.
+MAGA Canonical IR은 **glTF 2.0 (오른손 RH, `+Y` Up, `1 unit = 1 meter`, CCW, 바닥 중앙 피벗 `(0, minY=0, 0)`)** 이다.
 - **Three.js (WebGPU / WebGL) / Godot 4 / Defold / Cocos Creator:** RH, `+Y` Up, `-Z` Forward, `1m` (Three.js는 인제스트 시 1회 Y축 180° 정규화)
 - **Phaser 4 / Ren'Py 8:** 2D 화면 좌표, `-Y` Up, `+X` Forward (Phaser는 `64px/m`, Ren'Py는 1920×1080 캔버스 기준)
 - **Roblox:** RH, `+Y` Up, `-Z` Forward, **`1 stud = 0.28 m`** (`1 m ≈ 3.5714 studs`, 3D Importer `Scale Unit = Meter` 강제)
@@ -166,7 +175,7 @@ OpenGame Canonical IR은 **glTF 2.0 (오른손 RH, `+Y` Up, `1 unit = 1 meter`, 
   - **로드 타임 (Web Worker):** KTX2→BC7/ASTC/ETC2 트랜스코딩, 직렬화 콜라이더/NavMesh 역직렬화, **PSO 비동기 워밍업**.
   - **런타임 (60Hz 고정 루프):** Glenn Fiedler 고정 타임스텝(`FIXED_DT = 1/60`, `MAX_SUBSTEPS = 5`) + 렌더 보간, 타임슬라이스 경로 쿼리.
 - **실제 지도(OSM + DEM) 기반 3D 도시·지형·도로 파이프라인 (`--world-source realworld-osm`, `references/10-realworld-osm-map-pipeline.md`, `adapters/realworld-osm.md`):**
-  - 유저는 가상 수동 맵(`fictional-handcrafted`), 절차적 맵(`fictional-pcg`), **실제 지도 기반(`realworld-osm`)** 중 선택 가능(`bin/opengame choices --topic world`).
+  - 유저는 가상 수동 맵(`fictional-handcrafted`), 절차적 맵(`fictional-pcg`), **실제 지도 기반(`realworld-osm`)** 중 선택 가능(`bin/maga choices --topic world`).
   - **데이터·툴체인 & 투영 보정:** `Overpass`/`Osmium`/`Protomaps PMTiles`, `OSM2World`/`Blosm`, `Copernicus GLO-30 DEM`/`Mapbox Terrain-RGB`(`-10000 + (R·65536+G·256+B)·0.1`)/`국토정보플랫폼 NGII 5m·10m DEM`(`EPSG:5179/5186`→`gdalwarp`, Bare-earth DEM과 수직 기준면 단일화; *Google Photorealistic 3D Tiles 오프라인 리핑/베이킹 전면 금지*). Web Mercator(`EPSG:3857`) 직접 사용 시 서울 기준 길이 `+26.2%`/면적 `+59.2%` 왜곡을 차단하기 위해 `WGS84→ECEF→Local ENU`(`x=East, y=Up, z=-North`) + `RTC_CENTER` 타일 로컬 `Float32` 오프셋을 강제한다.
   - **도로 평탄화(Road Grading / Cut-and-Fill) & 건물 정제:** 4m `TerrainGrid` 대각선과 Rapier `heightfield`(`FIX_INTERNAL_EDGES`) 100% 일치(`heightfieldDiagonalAligned: true`), `castSure`(`+1.1cm, +0.7cm`), 도로 종단 경사 클램핑(`maxRoadSlopePct <= 12%`, 36% 초과 보행로 계단 승격) + 횡단 코리더 절토/성토 스탬핑(`4~8m` 블렌드, `+0.03~0.05m` 오프셋 + `0.3m` 스커트, 교량/터널 분기), 보도 `13~15cm` 연석 오프셋·하향 레이캐스트, 건물 Footprint 직각화(`80°~100°→90°`)·층고 추론·`-1.0m` Foundation Skirt, 차도 침범 `0건`·도로 요철 `<1cm` 감사 및 Gate 5 린터(`OSM_WORLD_SPEC_INVALID`) 검증.
 
@@ -196,7 +205,7 @@ OpenGame Canonical IR은 **glTF 2.0 (오른손 RH, `+Y` Up, `1 unit = 1 meter`, 
 ## 8. 장르 분류 · 시나리오/사이드퀘스트 · 스토리↔맵 토폴로지 (항목 10~12)
 
 ### 8.1 8대 장르 코어 루프 & 2-Layer 내러티브 아키텍처
-단일 LLM 프롬프트로 장기 서사를 운영하면 반드시 세계 논리가 붕괴한다(2024~2026 Symbolic-Fuzzy Hybrid & DREAM EMG 논문). OpenGame은 **결정론적 Macro Layer**와 **표현적 Micro Layer**를 분리한다:
+단일 LLM 프롬프트로 장기 서사를 운영하면 반드시 세계 논리가 붕괴한다(2024~2026 Symbolic-Fuzzy Hybrid & DREAM EMG 논문). MAGA는 **결정론적 Macro Layer**와 **표현적 Micro Layer**를 분리한다:
 - **Macro Layer (`narrative/quest-graph.json`):** 전역 `facts` DB(*The Witcher 3*, CDPR GDC) + `npcs`(보호/대체 정책) + `quests[]` DAG(선행조건·완료분기·`failForwardQuests`·`zoneId`·`stateBasedTracking`).
 - **Micro Layer (`dialogue/*.ink` / `*.yarn` / Rule DB):**
   - 오픈소스 표준 **Ink** (`inkle/ink`, 5.1k★, MIT — Git/LLM 최강), **Yarn Spinner** (2.9k★, MIT — 보이스오버/번역), **Dialogic** (6.2k★, Godot).
@@ -284,7 +293,7 @@ Roblox는 단순 렌더 타깃이 아니라 **추천 알고리즘 + 무료 자�
 
 | 단계 | 목표 & 핵심 산출물 | 완료 검증 게이트 (DoD) |
 |---|---|---|
-| **Phase 0 (완료 — 현재 스캐폴딩)** | OpenGame 코어 킷 구축: 11개 타깃 프로파일과 스타터, 16개 레퍼런스, 10개 템플릿, 9개 어댑터, 8대 린트 게이트, 통합 CLI(`setup` / `uninstall` / `update` / `doctor` / `choices` / `route` / `init` / `lint` / `verify` / `test`), 마스터 청사진 | `opengame test` 100% PASS (11개 프로파일 정상 통과 + 의도적 위반 전건 FAIL 검출) |
+| **Phase 0 (완료 — 현재 스캐폴딩)** | MAGA 코어 킷 구축: 11개 타깃 프로파일과 스타터, 18개 레퍼런스(`00..17`), 플래그십 예제 3종, 10개 템플릿, 9개 어댑터, 8대 린트 게이트, 통합 CLI(`setup` / `uninstall` / `update` / `doctor` / `choices` / `route` / `init` / `recipe` / `lint` / `verify` / `test`), 마스터 청사진 | `maga test` 100% PASS (11개 프로파일 정상 통과 + 의도적 위반 전건 FAIL 검출) |
 | **Phase 1 (WebGPU & WebGL 실행 스타터)** | `threejs-webgpu` / `threejs-webgl` 스타터 런타임(6단계 틱, `Arrival` 청크 스왑, 3.5ms 셰이더 분할, Rapier/BVH, WebAudio, `__GAME_DIAGNOSTICS__`) + Playwright CDP QA 러너 | 빈 스타터 초기 용량 ≤1.5MB, 200프레임 제로-할당 통과, WebGL2 폴백 회귀 0건 |
 | **Phase 2 (Hybrid Asset Factory 자동화)** | `openmodeling batch` 연동 CLI: Manifold/bpy 프로시저럴 생성 + TRELLIS.2/Tripo API 후처리(`weld → decimate/LOD → xatlas → KTX2 → Meshopt`) + 자동 라이선스 감사 | 테스트 캐릭터/프롭 10종 자동 인제스트 후 `opengame_lint.py` 0건 위반 + `fallbackProcedural` 무중단 스왑 |
 | **Phase 3 (Roblox & Godot 4 타깃 컴파일러)** | IR → Roblox(`Rojo` + `Pesde` + `Lune` + `Jecs` + `Blink` + `ProfileStore` + Server Authority + 내장 Studio MCP QA) 및 Godot 4(`GdUnit4` + `.tscn` 생성) 어댑터 구현 | Roblox `.rbxl` 헤드리스 빌드 & Studio MCP RAM ≤800MB 통과, Godot 4 `--headless` GdUnit4 통과 |

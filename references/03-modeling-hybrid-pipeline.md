@@ -1,59 +1,162 @@
 # Reference 03 — Hybrid 3D Modeling Pipeline (Procedural vs AI 3D)
 
-> 근거: 2025~2026 최신 오픈소스 3D 생성 모델/논문, 출시 웹게임 13종 AI 3D 실사용·파손 실측, `koreauni-gta` 이중 파이프라인 및 법적 라이선스 감사.
+> Korean mirror: [03-modeling-hybrid-pipeline.ko.md](./03-modeling-hybrid-pipeline.ko.md)
+>
+> **Evidence labels.** **[Opened]** means the source page, paper or post was read. **[Abstract]** means only the abstract or index record was read. **[Internal]** means a project measurement that has not been independently reproduced. **[Default]** means a MAGA starting value or house rule.
+
+MAGA (Make Any Game Advanced, formerly OpenGame) starts from procedural geometry, upgrades selected assets with AI 3D, and blocks raw generator output from release. Run `maga choices --topic modeling` to compare the options in a terminal. The legacy command `opengame` still works.
 
 ---
 
-## 1. 왜 하이브리드인가? (실측 파손 사례)
+## 1. Why hybrid
 
-출시된 웹게임 중 도구를 공개한 13개 프로젝트 조사에서 **Tripo 9, Meshy 6, Rodin 2**(중복)가 사용됐으나 **원본 AI GLB를 그대로 쓴 사례는 극소수**였고, **13명 중 9명이 Blender 후처리**를 거쳤다.
-- **동일 상자 생성 실측:** Tripo H3.1 **146만 tris**, Rodin **50만 tris (16,939개 미용접 조각)**, Hunyuan3D 4만 tris, Meshy 2.6만 tris.
-- **실전 파손 유형:** 메시 구멍/틈(최대 4cm), 자동 리깅 시 무기가 다리와 함께 휘어짐, Tripo 차렷 자세를 Mixamo가 거부(넓은 A-포즈 필요), 미세 UV 패치로 인한 원거리 밉맵 흰 점(bleeding).
+An internal review of 13 released web games whose authors disclosed their tools found Tripo in 9, Meshy in 6 and Rodin in 2, with overlap. Very few shipped a raw AI GLB, and **9 of the 13 went through Blender cleanup**. [Internal]
 
-따라서 OpenGame은 **“프로시저럴 기본 보장 + AI 3D 비동기 업그레이드 + 엄격한 자동 정제 게이트”**를 표준으로 채택하며, 로컬 GPU 보유 여부에 따라 5대 정식 모델링 백엔드를 1급 선택지로 지원한다:
+- **Same crate, four generators.** Tripo H3.1 produced **1.46M triangles**, Rodin **500K triangles in 16,939 unwelded pieces**, Hunyuan3D 40K and Meshy 26K. [Internal]
+- **Breakage seen in practice.** Holes and gaps up to 4 cm, weapons that bend with a leg after auto-rigging, a Tripo attention pose that Mixamo rejected because it needs a wide A-pose, and white specks at distance caused by mipmap bleeding across tiny UV patches. [Internal]
 
-| 백엔드 (`--modeling`) | 기본 생성기 | 로컬 GPU | API 비용 | 자동 패킹 & 후처리 | 어댑터 |
+MAGA therefore uses **a playable procedural base, asynchronous AI 3D upgrades and a strict cleanup gate**. Five modeling backends are supported.
+
+| Backend (`--modeling`) | Default generator | Local GPU | API cost | Packing and cleanup | Adapter |
 |---|---|---|---|---|---|
-| `procedural` | `procedural` | 불필요 | 0원 | 코드/치수 JSON 직접 빌드 | - |
-| `hybrid-openmodeling` (`hybrid` 호환) | `openmodeling` (TRELLIS.2 MIT) | 필요 (RTX 16GB+) | 0원 | 배치 공장 자동 내장(SkinTokens + LOD/KTX2/Meshopt) | `adapters/openmodeling.md` |
-| `hybrid-tripo` | `tripo` (Tripo API) | 불필요 | 유료 (`TRIPO_API_KEY`) | 필수 후처리(weld/decimate/LOD/xatlas/KTX2/Meshopt) | `adapters/tripo-meshy.md` |
-| `hybrid-meshy` | `meshy` (Meshy API) | 불필요 | 유료 (`MESHY_API_KEY`) | 필수 후처리(weld/decimate/LOD/xatlas/KTX2/Meshopt) | `adapters/tripo-meshy.md` |
-| `manual-store` | `manual` | 불필요 | 0원(CC0)~구매비 | Blender / `gltf-transform` 검수·패킹 | - |
+| `procedural` | `procedural` | None | Free | Built directly from code and dimension JSON | None |
+| `hybrid-openmodeling` (`hybrid` maps here) | `openmodeling` (TRELLIS.2, MIT) | **NVIDIA, at least 24 GB VRAM, tested on Linux** for the official Microsoft repo | Free | Batch pipeline with SkinTokens, LOD, KTX2 and Meshopt | `adapters/openmodeling.md` |
+| `hybrid-tripo` | `tripo` (Tripo API) | None | Paid (`TRIPO_API_KEY`) | Cleanup required (weld, decimate, LOD, xatlas, KTX2, Meshopt) | `adapters/tripo-meshy.md` |
+| `hybrid-meshy` | `meshy` (Meshy API) | None | Paid (`MESHY_API_KEY`) | Cleanup required (weld, decimate, LOD, xatlas, KTX2, Meshopt) | `adapters/tripo-meshy.md` |
+| `manual-store` | `manual` | None | Free (CC0) to purchase price | Inspected and packed with Blender or `gltf-transform` | None |
+
+### TRELLIS.2 hardware
+
+The official [microsoft/TRELLIS.2](https://github.com/microsoft/TRELLIS.2) README says the code is currently tested only on Linux and needs an NVIDIA GPU with at least 24 GB of memory. It was verified on A100 and H100 cards. [Opened]
+
+Earlier versions of this guide said "RTX 16GB+". Treat that figure as unverified. Community ports may run with less VRAM or on other systems, and each port needs its own measurement before you rely on it. The requirement applies to running the official generator. A GLB that already exists can be cleaned and shipped from any machine.
+
+The model and code are MIT licensed. Check the licenses of dependencies and the rights to your input images separately.
 
 ---
 
-## 2. 자산 유형별 라우팅 매트릭스
+## 2. Route each asset by its role
 
-| 자산 유형 | 권장 파이프라인 | 핵심 오픈소스 스택 | 이유 |
+| Asset role | Start with | Main stack | Main risk | Human check |
+|---|---|---|---|---|
+| **Static background props, foliage, sculptures** | AI 3D candidates, then selection and cleanup | TRELLIS.2, Tripo or Meshy, with instancing | Excess triangles, mismatched materials, baked lighting | Side by side with approved assets under game lighting |
+| **Architecture, modular kits, roads, machine parts, colliders** | **Procedural code** | `elalish/manifold` (Apache-2.0, watertight CSG), `gkjohnson/three-bvh-csg` (MIT), Blender `bpy` built from dimension JSON | Wrong dimensions, seams or pivots | Snap grid, collision walk, socket alignment |
+| **Hero characters, bosses, animated creatures** | A proven rigged base, with AI drafts as input | Manual or scripted rig, shared skeleton, deformation tests | Hands, faces, weapons and joints break when they move | Every shipped action from the play camera |
+| **Weapons, vehicles and furniture with moving parts** | Procedural frame with part-separated AI | **PartCrafter** (`arXiv:2506.05573`), **PartPacker** (`NVlabs/PartPacker`, NeurIPS 2025), **KaiNinja** (2026) | Hinges and sockets do not line up | Full range of motion |
+| **Fixed-view 2D illustration** | Hand-drawn art or reference-based `i2i` | Single style anchor, see [Reference 17](./17-prototype-to-studio-quality-up-playbook.md) | Style and proportion drift | Contact sheet of every state |
+| **Multi-direction 2D or 2.5D animation** | Compare drawn sprites with a sheet baked from a rigged 3D model | Blender Python and a locked camera | Frame count, weapon placement, shadows | Every direction and action at play size |
+| **Realistic environments** | Photogrammetry with scan QA | RealityScan or similar | Occlusion, uneven light, missing coverage | Coverage report before import |
+
+**Compare the full cost of reaching a usable in-game asset.** Generation is the short part. Selection, retopology, UVs, rigging and review often take longer.
+
+*Shape-as-code papers.* **Procedura** (arXiv Aug 2026, parametric assemblies built from mates), **MeshCoder** (arXiv Aug 2025, point cloud to editable `bpy`), and **Visual-to-Executable Procedural Reconstruction of Buildings** (arXiv Nov 2026, image to CGA building programs).
+*Native artistic mesh papers.* **FastMesh** (3DV 2026), **TaoFlowForge** (arXiv Sep 2026), **LATO.2** (2026).
+
+---
+
+## 3. What developers and players say (2025–2026)
+
+### 3.1 Surveys
+
+Each row has its own date, sample and question. **Never merge these rows into one trend or one average.**
+
+| Source and date | Who answered | Result |
+|---|---|---|
+| [GDC, 2025-01-21](https://gdconf.com/article/gdc-2025-state-of-the-game-industry-devs-weigh-in-on-layoffs-ai-and-more/) [Opened] | More than 3,000 game developers | 30% said generative AI has a negative impact on the industry. 36% used it personally and 52% worked at companies that had implemented it. |
+| [GDC, 2026-01-29](https://gdconf.com/article/gdc-2026-state-of-the-game-industry-reveals-impact-of-layoffs-generative-ai-and-more/) [Opened] | More than 2,300 game industry professionals | 52% negative and 7% positive. 36% used it at work. Visual and technical artists were 64% negative. |
+| [GDC, November 2026](https://gdconf.com/state-of-the-game-industry-november-2026/) [Opened] | Game industry professionals | 55% negative, 35% mixed and 8% positive. 40% use it as part of their job. Respondents saw value in repetitive tasks and early work, with large opposition to creative or player-facing use. |
+| [Quantic Foundry, 2025-12-18](https://quanticfoundry.com/2025/12/18/gen-ai/) [Opened] | 1,799 gamers, opt-in, weighted toward core PC and console players | 85% negative, with 63% choosing the most negative option. Art, music and narrative drew the strongest reaction. |
+| [SurveyMonkey, 2026-11-19](https://www.surveymonkey.com/curiosity/ask-the-market-gamers-and-ai/) [Opened] | 885 adult gamers, 573 in the US and 312 in the UK | About 4 in 10 said AI would make them less likely to play. 51% had noticed AI in games in the past year. |
+| [Bazzaz and Cooper, CHI PLAY 2026](https://hcirxiv.org/2026.pacm-chiplay.71/) [Abstract] | 508,192 English Steam reviews | Games that disclosed generative AI had lower recommendation rates than procedural-generation games. A thematic analysis of 600 reviews found that players read AI use as low developer investment. |
+
+**How to read them**
+- The GDC surveys cover people who make games. The others cover players.
+- The November 2026 GDC page compares its 55% with an earlier 54%, while the January 2026 article reports 52%. The published baselines differ, so do not draw a line through them.
+- The Steam study is observational. It does not show that disclosure itself lowers recommendations.
+- None of these sources measures lost sales.
+
+### 3.2 Developer reports
+
+These are individual accounts, several from an AI game jam. They show what can go wrong. They do not give failure rates.
+
+| Report | What happened | Practical lesson |
+|---|---|---|
+| [Moonlit Rocket, 2026-11-13](https://moonlitrocket.itch.io/mai-falls-up/devlog/1776329/how-i-built-mai-falls-up-with-ai-glass-box-dev-log) [Opened] | Reducing a **1.5M-triangle** Meshy character left too few triangles in the hands, and the fingers became flat spikes. The author repaired the hands, then kept the full-resolution model and copied skin weights from a lighter rig. | Protect hands and faces during decimation. Budget the final mesh, since this workaround would exceed MAGA web limits. |
+| [@terrylinooo, 2026-12-27 UTC](https://x.com/terrylinooo/status/2137209931111788833) [Opened] | A Tripo head arrived at 25 MB with 4K PBR maps, too heavy for a mobile RPG. Decimation damaged the material, jaw and ears. The author dropped the PBR maps, kept the clay geometry and hand-painted a matte palette. | Budget time to repaint. Generated PBR may not survive reduction. |
+| [SHANKHARAJ DATTA, 2026-11-16](https://shankharaj-datta.itch.io/scavenger/devlog/1781026/glass-box-devlog-the-exact-ai-toolkit-behind-scavenger) [Opened] | Combined 2D sprites with Tripo environment pieces. Meshy and Rodin tests were cut because they broke the gothic look. | Reject a good mesh that belongs to another game. |
+| [RealmsBuilder, 2026-12-13](https://realmsbuilder.itch.io/hunter-guild-master/devlog/1858953/how-i-spent-over-a-month-fighting-2d-sprites-before-figuring-out-i-could-fully-do-the-game-in-3d) [Opened] | Spent more than a month on 2D combat sprites with drifting proportions, weapon placement and shadows, then moved to real-time 3D characters on painted ground. | 2D is not automatically easier once directions, actions and equipment multiply. |
+| [podule-games, 2026-10-23](https://podule-games.itch.io/for-the-common-wealth/devlog/1741435/animating-in-25d) [Opened] | A Blender Python script applies Mixamo animation, sets the game's isometric camera and renders every frame from **8 directions** into one sheet. | A practical route to consistent 2.5D animation. |
+| [RealityScan and CD PROJEKT RED, 2025-07-16](https://www.realityscan.com/spotlights/how-cd-projekt-red-used-realityscan-to-create-the-witcher-4-unreal-engine-5-tech-demo) [Opened] | Real forest scans had uneven lighting, occlusion and clutter. Quality analysis found missing coverage before Unreal import. | Photogrammetry still needs scan QA. This was an AAA tech demo. |
+| [r/godot, undated](https://www.reddit.com/r/godot/comments/1t0ql5d/) [Opened] | Hundreds of separate trees and bushes raised draw calls, so the developer wrote a tool that converts them to `MultiMesh`. | Instance repeated props from any source. |
+
+### 3.3 Split sentiment
+
+Some players accept AI assistance when the game is fun and coherent. Others object to it in any visible art, interface, voice or store image. Both views appear in the same Steam discussions, such as [this thread](https://steamcommunity.com/app/3393280/discussions/0/562541634873735218/). [Opened]
+
+- **Never promise that a fun game avoids backlash.** No source supports that claim.
+- Give the store capsule, key art and visible UI human art direction and a final human review. Several players said a cheap-looking capsule stopped them from looking further.
+- Describe AI use accurately and specifically. Suspected concealment creates a separate trust problem.
+- Do not accuse a game of using AI from its appearance. Human-made art has been mistaken for AI output.
+
+---
+
+## 4. Store disclosure
+
+**Hiding AI use is not an option in MAGA projects.** Never recommend a technique because it avoids disclosure. Check the live policy before each submission.
+
+| Store | What the official page asks for |
+|---|---|
+| **Steam** ([Content Survey](https://partner.steamgames.com/doc/gettingstarted/contentsurvey)) [Opened] | Covers AI content that ships with the game and is consumed by players, including artwork, sound, narrative and localization. **Pre-generated** content is made with AI tools during development. **Live-generated** content is created while the game runs, and you must also describe the guardrails that prevent illegal output. Efficiency gains from AI-powered development tools are not the focus of this section. |
+| **itch.io** ([Quality Guidelines](https://itch.io/docs/creators/quality-guidelines)) [Opened] | Asks creators to tag projects that contain generative AI material in the AI Disclosure section. Mass-produced AI pages may be treated as spam and removed from browse and search. Enforcement is strict for game asset, soundtrack, physical game, comic and book pages, where a missing tag may lead to delisting. Self-contained algorithms such as procedural level generation do not need AI disclosure. |
+
+Pre-rendering an AI voice, image or mesh lowers latency and cost. It still counts as pre-generated content on Steam. An edited AI asset also remains subject to disclosure on itch.io.
+
+Record these items for every AI-assisted asset.
+- [ ] Generator, version, date, license and input image rights
+- [ ] Whether the asset is visible or audible to players
+- [ ] What a person changed and who approved it
+- [ ] Store disclosure text that matches the shipped build
+
+---
+
+## 5. Model licenses and the license firewall
+
+| Model | Repository or paper | Characteristics | License and **MAGA policy** |
 |---|---|---|---|
-| **지형·건축·실내·도로·콜라이더·기계부품** | **순수 코드 / 프로시저럴** | `elalish/manifold` (Apache-2.0, 수밀 CSG), `gkjohnson/three-bvh-csg` (MIT), Blender `bpy` 치수 JSON 빌드 | 정확한 미터 치수, 스냅 그리드, 비다양체 0건, 1~수 개 드로우콜 인스턴싱 |
-| **유기적 캐릭터·크리처·식생·히어로 조형물** | **AI 3D + 자동 후처리** | **Microsoft TRELLIS.2 (4B, MIT)** 1순위, 상용 API(Tripo/Meshy) | 코드로 구현 불가능한 유기적 실루엣·풀 PBR 질감 |
-| **가동 파츠가 있는 무기·차량·가구** | **하이브리드 / 파트 분리 AI** | 프로시저럴 프레임 + **PartCrafter**(`arXiv:2506.05573`) / **PartPacker**(`NVlabs/PartPacker`, NeurIPS 2025) / **KaiNinja**(2026) | 회전축·힌지·소켓 좌표 정합성 확보 |
-
-*최신 "3D Shape as Code" 논문 참고:* **Procedura** (arXiv Aug 2026, 메이트 기반 파라메트릭 어셈블리 코드), **MeshCoder** (arXiv Aug 2025, 포인트 클라우드→편집 가능 `bpy` 복원), **Visual-to-Executable Procedural Reconstruction of Buildings** (arXiv Nov 2026, 이미지→CGA 건축 프로그램).
-*Native Artistic Mesh(쿼드/저폴리 직접 생성) 참고:* **FastMesh** (3DV 2026), **TaoFlowForge** (arXiv Sep 2026), **LATO.2** (2026).
-
----
-
-## 3. 오픈소스 AI 3D 모델 비교 및 라이선스 방화벽
-
-| 모델 | 저장소 / arXiv | 특징 | 라이선스 & **OpenGame 정책** |
-|---|---|---|---|
-| **Microsoft TRELLIS.2 (4B)** | `microsoft/TRELLIS.2-4B` | O-Voxel + 4B DiT, 개방 곡면(옷/머리카락/잎)·내부 구조·$512^3 \sim 1536^3$ 풀 PBR | **MIT (지역 제한 없음)** — **상업 기본 1순위 (ALLOW)** |
-| **Tencent Hunyuan3D 2.0/2.1/2.5/3.0** | `Tencent-Hunyuan/Hunyuan3D-2` (`2501.12202`, `2506.15442`, `2506.16504`) | DiT+Paint+LATTICE 10B, 하드서피스 고품질 | **Tencent Community License (KR·EU·UK 명시적 사용 제외)** — **CRITICAL 자동 차단 (BLOCK)** |
-| **VAST-AI TripoSG** | `VAST-AI-Research/TripoSG` | Rectified Flow + SDF/Normal/Eikonal VAE | 루트 MIT이나 **`triposg/` 내부 FlashVDM 파생 코드에 Tencent 라이선스 혼재** — 미감사 시 차단 |
-| **Roblox Cube 3D (`v0.5`/`cubepart`)** | `Roblox/cube` (`2503.15475`) | Bounding-box 조건부 생성, 서브메시 분할 | **`CUBE3D Research-Only RAIL-MS` (학술·연구 전용)** — **상업 번들링/출하 차단 (BLOCK)** |
-| **Step1X-3D / Direct3D-S2** | `stepfun-ai/Step1X-3D` (`2505.07747`), `DreamTechAI/Direct3D-S2` (`2505.17412`) | SD-XL 텍스처 LoRA 전이 / $1024^3$ SSA 희소 SDF | 사용 전 가중치 라이선스 개별 확인 |
+| **Microsoft TRELLIS.2 (4B)** | `microsoft/TRELLIS.2` | O-Voxel with a 4B DiT, open surfaces such as cloth and leaves, internal structure, full PBR from $512^3$ to $1536^3$ | **MIT with no regional exclusion**. **Default commercial choice (ALLOW)**. Official hardware requirement in Section 1. |
+| **Tencent Hunyuan3D 2.0 and 2.1** | [2.0 license](https://github.com/Tencent-Hunyuan/Hunyuan3D-2/blob/main/LICENSE), [2.1 license](https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1/blob/main/LICENSE) (`2501.12202`, `2506.15442`) | DiT with Paint, strong on hard surfaces | Both licenses exclude **South Korea, the EU and the UK**, and §5(c) extends the territory limit to outputs. [Opened] **CRITICAL automatic block (BLOCK)** |
+| **Tencent Hunyuan3D 2.5 and 3.0** | `2506.16504` | LATTICE 10B | Terms for these versions were not re-read in the v1.4.0 review. **Kept on the block list** until someone verifies them. |
+| **VAST-AI TripoSG** | `VAST-AI-Research/TripoSG` | Rectified Flow with an SDF, normal and Eikonal VAE | MIT at the root, with **Tencent terms mixed into FlashVDM-derived code in `triposg/`**. Blocked until audited. |
+| **Roblox Cube 3D (`v0.5`, `cubepart`)** | `Roblox/cube` (`2503.15475`) | Bounding-box conditioning and submesh splitting | **`CUBE3D Research-Only RAIL-MS`**, for academic and research use. **Commercial bundling and release blocked (BLOCK)** |
+| **Step1X-3D and Direct3D-S2** | `stepfun-ai/Step1X-3D` (`2505.07747`), `DreamTechAI/Direct3D-S2` (`2505.17412`) | SD-XL texture LoRA transfer, $1024^3$ SSA sparse SDF | Check the weight license before use. |
 
 ---
 
-## 4. 필수 후처리 & 자동 거부 게이트 (`pack_npcs.mjs` + `opengame_lint.py`)
+## 6. Required cleanup and automatic rejection
 
-모든 AI 3D GLB는 엔진에 들어가기 전 아래 6단계 정제를 반드시 통과한다:
-1. **Weld & Topology Check:** 미용접 정점 병합, 비다양체 엣지·퇴화 삼각형·음수 행렬식(`det < 0`) 거부.
-2. **Decimate & LOD:** 타깃 프로파일 예산 준수(웹 프롭 500~3,000 tris, 웹 히어로 8,000~25,000 tris, Roblox MeshPart 하드 상한 20,000 tris). `koreauni-gta` 기준 3단 LOD(`20k / 12k / 4.5k` — 가시 LOD 2단은 UV 경계 보존, 그림자 LOD만 경계 무시) 생성.
-3. **UV & Atlas:** `xatlas`(`jpcy/xatlas`, MIT)로 겹침 0·`[0,1]` 범위·패딩 확보. `koreauni-gta` 팁: Tripo 미세 패치 밉맵 블리딩 방지를 위해 정점 속성 평탄색 블렌딩 또는 아틀라스 리베이크 적용.
-4. **Material & Draw Call Cap:** 에셋당 머티리얼/드로우콜 **1~2개** 상한(단일 머티리얼 + 압축 텍스처).
-5. **Rigging Normalization:** 휴머노이드는 넓은 A-포즈, 키/원점/전방 자동 정렬, 52본 공용 스켈레톤 검증, **정점당 최대 4본(`Limit Total = 4` + `Normalize All`)**.
-6. **Compression:** `donmccurdy/glTF-Transform` + `zeux/meshoptimizer` (`EXT_meshopt_compression`) + KTX2.
-7. **폴백 우선 (`koreauni-gta` 패턴) & 미후처리 원본 차단:** 프로시저럴 메시 + 충돌체로 즉시 플레이 가능하게 만든 뒤 AI GLB 도착 시 높이/접지 정규화(`fitAndGroundClone`) 후 비동기 치환한다. `assets/asset-manifest.json`에서 `tripo` / `meshy` 등 AI 에셋에 `"postprocessed": false`가 명시되면 `opengame_lint.py`가 **`RAW_AI_MESH_UNPROCESSED` (CRITICAL)**로 출하를 차단한다(`adapters/tripo-meshy.md` 참고).
+Every AI 3D GLB passes these seven steps before it enters the engine. The pipeline uses `pack_npcs.mjs` and the MAGA linter.
+
+1. **Weld and check topology.** Merge unwelded vertices. Reject non-manifold edges, degenerate triangles and negative determinants (`det < 0`) on closed objects and colliders. Leaves and cloth may be intentionally open.
+2. **Decimate and build LODs.** Stay inside the profile budget. Web props use 500–3,000 triangles, web heroes 8,000–25,000, and a Roblox MeshPart has a hard cap of 20,000. The `koreauni-gta` reference uses three LODs (`20k / 12k / 4.5k`). The two visible LODs preserve UV borders, and only the shadow LOD ignores them. Protect face and hand vertex groups.
+3. **Pack UVs.** Use `xatlas` (`jpcy/xatlas`, MIT) for zero overlap, the `[0,1]` range and padding. For tiny Tripo patches, blend toward a flat vertex color or rebake the atlas to stop mipmap bleeding.
+4. **Cap materials and draw calls.** Use **1–2** materials or draw calls per asset, ideally one material with compressed textures. Instance repeated props.
+5. **Normalize the rig.** Use a wide A-pose, align height, origin and forward axis, validate the shared 52-bone skeleton and limit skinning to **4 bones per vertex** (`Limit Total = 4`, then `Normalize All`). Play every shipped action and inspect hands, face, weapons and joints.
+6. **Compress.** Use `donmccurdy/glTF-Transform`, `zeux/meshoptimizer` (`EXT_meshopt_compression`) and KTX2.
+7. **Load the fallback first.** Make the game playable with a procedural mesh and collider, then swap in the AI GLB after height and ground alignment (`fitAndGroundClone`).
+
+### Release rule in v1.4.0
+
+`maga lint --ship` requires `"postprocessed": true` for **every shipped AI 3D mesh**, including Tripo, Meshy, TRELLIS, Rodin, Hyper3D and OpenModeling output. A missing or false value raises **`RAW_AI_MESH_UNPROCESSED` (CRITICAL)**. Hunyuan3D stays blocked by its license rule.
+
+Set the flag only after the cleanup has run and someone has inspected the result. A new project records `"pending"` for a planned mesh (`AI_MESH_POSTPROCESS_PENDING`), and that value never passes `--ship`. The flag is a declaration, so keep the triangle count, LOD levels and test images beside it. `ASSET_AI_FALLBACK_MISSING` reports an AI asset with no `fallbackProcedural`.
+
+See `adapters/tripo-meshy.md` for the command sequence.
+
+---
+
+## 7. Limits of this evidence
+
+- Game jam devlogs and voluntary posts are not a representative sample.
+- The review found no reliable figure for how many commercial AA or AAA games ship generated meshes.
+- **NOT RUN:** side-by-side generator tests, GLB analysis and GPU benchmarks for this update.
+- The 13-game review and the crate comparison are internal measurements that this survey did not reproduce.
