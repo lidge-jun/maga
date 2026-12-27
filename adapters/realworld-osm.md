@@ -1,13 +1,15 @@
 # Adapter: Real-World OSM + DEM World Generation (`realworld-osm`)
 
-> 목적: OpenStreetMap(Overpass/PBF)과 고도 DEM 데이터를 로컬 미터 좌표계(RH `+Y` Up, `-Z` Forward, `origin -> (0,0)`)로 투영해 OpenGame의 `world/world-spec.json` 및 `world/osm-config.json`과 연동하는 표준 어댑터 명세입니다.
+> **Purpose.** Project OpenStreetMap (Overpass or PBF) and DEM elevation data into local metric coordinates (RH `+Y` up, `-Z` forward, `origin -> (0,0)`), and connect them to `world/world-spec.json` and `world/osm-config.json` in a MAGA project.
+
+Commands below use `maga`. The legacy name `opengame` runs the same CLI.
 
 ---
 
-## 1. CLI 초기화로 OSM 월드 스캐폴딩 생성
+## 1. Scaffold an OSM world from the CLI
 
 ```bash
-bin/opengame init ./my-city-game \
+maga init ./my-city-game \
   --profile threejs-webgpu \
   --name "Anam Street Runner" \
   --genre open-world-action \
@@ -17,14 +19,14 @@ bin/opengame init ./my-city-game \
   --with-starter
 ```
 
-위 명령은 `world/world-spec.json`에 `worldSource: "realworld-osm"` 및 기본 `osm` 블록을 자동 생성하고, `opengame.json`의 `worldSource`와 `optimizationStage`를 오픈월드 실전 기본값으로 보정합니다.
+This command writes `worldSource: "realworld-osm"` and a default `osm` block to `world/world-spec.json`. It also sets `worldSource` and `optimizationStage` in `maga.json` to open-world production defaults. Projects that still use the older `opengame.json` keep working.
 
 ---
 
-## 2. Overpass / OSM 추출 → 로컬 미터 평면 투영 규격
+## 2. From Overpass or OSM extraction to a local metric plane
 
-### 2.1 Overpass 쿼리 추출 범위
-프로젝트 루트 `world/osm-config.json`에 대상 지역의 위경도 원점과 추출 반경(미터)을 선언합니다:
+### 2.1 Extraction area
+Declare the latitude and longitude of the origin and the extraction size in meters in `world/osm-config.json`.
 
 ```json
 {
@@ -54,7 +56,7 @@ bin/opengame init ./my-city-game \
 }
 ```
 
-### 2.2 로컬 미터 투영 공식 (WGS84 → RH `+Y` Up, `1 unit = 1m`)
+### 2.2 Local metric projection (WGS84 → RH `+Y` up, `1 unit = 1m`)
 
 ```python
 import math
@@ -67,12 +69,12 @@ def latlng_to_local_xz(lat: float, lng: float, origin_lat: float, origin_lng: fl
     return x, z
 ```
 
-- 모든 OSM 노드와 DEM 샘플은 위 공식을 통해 원점 `(0, 0)` 기준 로컬 미터 좌표로 1회 변환합니다.
-- 좌표계 변환 타깃(Unity LH / Unreal LH `+Z` Up `1cm` / Roblox `0.28m/stud`)이 다르면 **인제스트 경계에서 1회만 추가 변환**합니다.
+- Convert every OSM node and DEM sample once with this formula into local meters around the origin `(0, 0)`.
+- If the target uses another coordinate system (Unity LH, Unreal LH `+Z` up `1cm`, or Roblox `0.28m/stud`), **convert exactly once more at the ingestion boundary**.
 
 ---
 
-## 3. `world/world-spec.json` `osm` 블록 규격
+## 3. The `osm` block in `world/world-spec.json`
 
 ```json
 {
@@ -92,18 +94,21 @@ def latlng_to_local_xz(lat: float, lng: float, origin_lat: float, origin_lng: fl
 }
 ```
 
+The example shows an audited world. `maga init` writes `buildingRoadClearanceChecked: false`. Set it to `true` only after the audit in Section 4 has passed.
+
 ---
 
-## 4. 빌드 타임 지형·경사·감사 파이프라인 실행 순서
+## 4. Build-time order for terrain, slopes and audits
 
-1. **OSM + DEM 인제스트 & 1차 차도 평탄화 (`build_world`):**
-   - OSM 도로/건물 footprint 추출 → 차도 침범 건물 반평면 클리핑(`buildingRoadClearanceChecked: true`) → 4m `TerrainGrid` 샘플링 및 차도 경사 ≤12% 보정 → 초기 `world.json` + `nav.bin` 생성.
-2. **보도·보행로 경사 계획 & 적용 (`plan_slopes` → `world/slopes.json` → `apply_slopes`):**
-   - 랜드마크 지면 패치를 고정 핀(`pins.json`)으로 잠그고, 보도(13cm 연석 오프셋)·보행로·법면을 평탄화해 밀리미터 단위 diff를 `slopes.json`에 기록 후 멱등 적용.
-   - 36% 초과 급경사 보행로는 자동으로 `steps`(계단)으로 승격해 `nav.bin`에 반영.
-3. **자동 지형·경사·클리어런스 감사:**
-   - 4m 높이장 대각선 분할 == 물리 heightfield 대각선 일치 검증 (`heightfieldDiagonalAligned: true`)
-   - 도로 요철 `< 1cm`, 차도 급꺾임 `< 0.4%`, 보도 급꺾임 `< 2%`, 건물 차도 침범 `0건` 확인
-   - `bin/opengame lint --project <project_dir>` 실행해 `OSM_WORLD_SPEC_INVALID` 0건 확인.
+1. **Ingest OSM and DEM, then flatten roads (`build_world`)**
+   - Extract OSM road and building footprints, and clip buildings that intrude on a road with half planes (`buildingRoadClearanceChecked: true`).
+   - Sample the 4 m `TerrainGrid`, correct road slopes to ≤12%, and write the first `world.json` and `nav.bin`.
+2. **Plan and apply sidewalk and walkway slopes (`plan_slopes` → `world/slopes.json` → `apply_slopes`)**
+   - Lock landmark ground patches with fixed pins (`pins.json`). Flatten sidewalks (13 cm curb offset), walkways and embankments, record the millimeter-level diff in `slopes.json` and apply it idempotently.
+   - Promote walkways steeper than 36% to `steps` automatically and write them to `nav.bin`.
+3. **Audit terrain, slopes and clearance automatically**
+   - The diagonal split of the 4 m height field matches the physics heightfield (`heightfieldDiagonalAligned: true`).
+   - Road roughness is `< 1cm`, abrupt grade change is `< 0.4%` on roads and `< 2%` on sidewalks, and buildings intruding on roads number `0`.
+   - `maga lint --project <project_dir>` reports zero `OSM_WORLD_SPEC_INVALID` findings.
 
-> **주의:** `realworld-osm`으로 생성한 대규모 도시는 128m 청크 스트리밍, `Arrival` 원자적 스왑, 3.5ms 셰이더 분할, 4MB 업로드 예산이 필수이므로 반드시 [`references/11-production-optimization-stage.md`](../references/11-production-optimization-stage.md)의 Stage 5 최적화 게이트와 함께 적용하세요.
+> **Note.** A large city built with `realworld-osm` needs 128 m chunk streaming, atomic `Arrival` swaps, 3.5 ms shader slices and a 4 MB upload budget. Apply it together with the Stage 5 optimization gate in [`references/11-production-optimization-stage.md`](../references/11-production-optimization-stage.md).

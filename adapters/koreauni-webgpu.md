@@ -1,58 +1,59 @@
 # Adapter: KoreaUni-GTA WebGPU/TSL Production Runtime Guardrails
 
-> 목적: 공개 프로젝트 [`koreauni-gta`](https://github.com/lidge-jun/koreauni-gta)에서 실전 장애(300~500ms 스터터, 3.4GB 힙 팽창, Windows 1,027ms 롱태스크, 공중 간판, WebGPU varying 한도 초과)를 해결하며 확립한 **Three.js WebGPU + TSL + Rapier3D + Rust/WASM** 운영 패턴을 OpenGame 웹 타깃 표준 어댑터로 이식한다.
+> **Purpose.** Bring the **Three.js WebGPU + TSL + Rapier3D + Rust/WASM** operating patterns from the public project [`koreauni-gta`](https://github.com/lidge-jun/koreauni-gta) to MAGA web targets. The patterns were established while fixing real failures, including 300–500 ms stutters, a 3.4 GB heap, a 1,027 ms long task on Windows, signs floating in the air and an exceeded WebGPU varying limit.
 
 ---
 
-## 1. 6단계 틱 / 5단계 프레임 루프 계약
+## 1. Six-stage tick and five-stage frame contract
 
-- **Fixed Timestep (`FIXED_DT = 1/60`, `MAX_SUBSTEPS = 5`):**
-  - 6단계 틱: `input → script → control → sim → physics → resolve`
-  - 5단계 프레임: `camera → stream → animate → ui → render`
-- **오디오/게임 RNG 분리:** 오디오 랜덤 피치 생성기를 시뮬레이션 RNG와 분리해 사운드 유무와 무관한 결정론 보장.
+- **Fixed timestep (`FIXED_DT = 1/60`, `MAX_SUBSTEPS = 5`)**
+  - Six tick stages run as `input → script → control → sim → physics → resolve`.
+  - Five frame stages run as `camera → stream → animate → ui → render`.
+- **Separate audio and game RNG.** Keep the random pitch generator for audio apart from the simulation RNG, so the simulation stays deterministic with or without sound.
 
-## 2. 시간·바이트 예산 및 원자적 청크 스왑 (`Arrival`)
+## 2. Time and byte budgets, and atomic chunk swaps (`Arrival`)
 
-- **셰이더 컴파일 분할 (`compile.ts` 패턴):**
-  - 프레임당 첫 드로우 예산 `FIRST_DRAWS_MS = 3.5ms` (로딩 커튼 뒤 `16~50ms`), 프레임당 신규 파이프라인 제출 `2개`, 드라이버 동시 컴파일 큐 `12개` 제한, 지면/벽 우선순위 선점.
-  - 언로드 청크의 셰이더 파이프라인 캐시는 재질 수명 동안 유지(재진입 재컴파일 방지).
-- **버퍼 업로드 & 힙 회수 (`send.ts` 패턴):**
-  - `128m` 청크를 웹 워커 풀(3개)이 속도 기반 `1.6초 / 최대 36m` 선행 예측 생성.
-  - 프레임당 GPU 업로드 `4MB/프레임` 상한, 업로드 직후 CPU 측 `BufferAttribute` 배열 해제(`spare()`)로 JS 힙 절반 절감.
-  - `createImageBitmap` 오프스레드 디코딩 후 업로드 직후 `ImageBitmap.close()`.
-- **원자적 전환 (`Arrival`):** 지면/벽 버퍼 + 텍스처 + 물리 콜라이더 + 셰이더 리허설이 모두 완료될 때까지 기존 청크를 유지하고 한 프레임에 스왑(간판/창문 공중 부양 0건).
+- **Split shader compilation (`compile.ts` pattern)**
+  - Budget `FIRST_DRAWS_MS = 3.5ms` per frame for first draws (`16–50ms` behind a loading curtain). Submit at most `2` new pipelines per frame, cap concurrent driver compiles at `12`, and give ground and walls priority.
+  - Keep the shader pipeline cache of unloaded chunks for the lifetime of the material, which prevents recompilation on re-entry.
+- **Upload buffers and reclaim heap (`send.ts` pattern)**
+  - A pool of 3 web workers generates `128m` chunks ahead of the player, using velocity to look `1.6 s` and at most `36m` ahead.
+  - Cap GPU uploads at `4MB` per frame. Release CPU-side `BufferAttribute` arrays right after upload (`spare()`), which halves the JS heap.
+  - Decode off the main thread with `createImageBitmap` and call `ImageBitmap.close()` right after upload.
+- **Swap atomically (`Arrival`).** Keep the old chunk until ground and wall buffers, textures, physics colliders and the shader rehearsal are all complete. Then swap everything in one frame, with zero floating signs or windows.
 
-## 3. 기하·물리·압축 실전 규칙
+## 3. Geometry, physics and compression rules
 
-- **Meshopt 안전 압축:** `EXT_meshopt_compression` + 16-bit 법선 양자화 적용 시 **z-fighting 및 셰이딩 변화를 막기 위해 `POSITION` 비트와 삼각형 순서는 절대 변경하지 않음**.
-- **지형 대각선 일치 & `castSure`:** 4m `TerrainGrid`의 `(x0,z1)-(x1,z0)` 대각선 분할을 Rapier `heightfield`(`FIX_INTERNAL_EDGES`)와 수학적으로 일치시키고, 레이캐스트 누락 시 `(+1.1cm, +0.7cm)` 미세 오프셋 재시도.
-- **Rapier 0.21 소프트바디 훅 우회:** 사용하지 않는 소프트바디 콜라이더 전체 순회 훅을 비활성화해 스텝 비용 절감.
-- **군중 & WebGPU Varying 예산:** 원거리 군중은 포즈 텍스처(`DataTexture` / VAT) + 1드로우콜 인스턴싱, 카메라 `28m` 이내(`31m` 강등 히스테리시스)만 리깅 3D NPC 승격. WebGPU 정점 출력(varying) 한도 초과 방지를 위해 손상/상태 비트는 기존 varying의 미사용 채널에 패킹.
+- **Safe Meshopt compression.** When applying `EXT_meshopt_compression` with 16-bit normal quantization, **never change `POSITION` bits or triangle order**. Changing them causes z-fighting and shading differences.
+- **Matching terrain diagonals and `castSure`.** Split each cell of the 4 m `TerrainGrid` along the `(x0,z1)-(x1,z0)` diagonal so that it matches the Rapier `heightfield` (`FIX_INTERNAL_EDGES`) exactly. If a raycast misses, retry with a small `(+1.1cm, +0.7cm)` offset.
+- **Rapier 0.21 soft-body hook workaround.** Disable the unused hook that visits every collider for soft bodies, which lowers step cost.
+- **Crowds and the WebGPU varying budget.** Draw distant crowds with a pose texture (`DataTexture` or VAT) and instancing in one draw call. Promote only NPCs within `28m` of the camera to rigged 3D, and demote them at `31m` for hysteresis. Pack damage and state bits into unused channels of existing varyings to stay under the WebGPU vertex output limit.
 
-## 4. Playwright CDP 자동 QA 하네스
+## 4. Playwright CDP automated QA harness
 
-- `?test=1&seed=<seed>` 결정론 URL 파라미터 + `window.__GAME_DIAGNOSTICS__` 훅으로 헤드리스 자동 주행·전투·좌표 감사.
-- macOS/Linux에서 `page.screenshot()`의 DPR 리셋 함정과 셸 `nice` 우선순위 왜곡을 피하기 위해 **CDP 직접 캡처**와 정상 우선순위 실행을 사용.
-- iOS Safari 실기기 성능 측정은 반드시 **`https://`** 에서 수행(`http://`에서는 JIT 비활성화로 Rapier가 75~87배 저하됨).
+- Audit driving, combat and coordinates headlessly with the deterministic URL parameters `?test=1&seed=<seed>` and the `window.__GAME_DIAGNOSTICS__` hook.
+- On macOS and Linux, use **direct CDP capture** at normal process priority. This avoids the DPR reset caused by `page.screenshot()` and timing distorted by shell `nice`.
+- Always measure iOS Safari performance on a real device over **`https://`**. Over `http://` the JIT is disabled and Rapier runs 75–87 times slower.
 
-## 5. `koreauni-gta` 27회 배포 포스트모템 — 재발 방지 필수 체크리스트
+## 5. `koreauni-gta` postmortem of 27 deployments — required recurrence checklist
 
-실제 안암/고려대 3D 오픈월드 제작 과정에서 드러난 5대 구조적 결함과 OpenGame v1.1 대응 규약:
+Building a real 3D open world of Anam and Korea University exposed the nine structural defects below. Each entry includes the rule that MAGA adopted in response, starting in v1.1.
 
-1. **SK 미래관 3.28m 수직 절벽 사고 (`9b7ecb9b`):** 중앙광장 지형을 5.85m→2.20m로 낮추면서 인접 랜드마크(`sk_future.ts:8` 원점 Y=6.7m)를 재감사하지 않아 4/5 광장 접근로가 로비 밑(y=2.8m)으로 빠짐. 후속 패치가 생성기(`sk_future.mjs`)를 고치지 않고 `"Do not edit"` 생성파일을 수동 수정했으며, 테스트가 도로가 아닌 투명 발판 위에서 시작해 절벽을 놓침.
-   - **규약:** 지형 변경 시 반경 15m 랜드마크 전원 재감사, 모든 문은 **외부 도로 ≥8m 출발** 실 컨트롤러 왕복 검증, 생성 파일 수동 수정 금지(`PATCH_GENERATED_FILE_HAND_EDIT`, `WORLD_VERTICAL_DATUM_MISMATCH`, `COLLISION_SEAM_UNVERIFIED`).
-2. **공개 미러 상가 실측 누락 & 끼임 은폐:** 공개 미러에 `assets-src/city/shops`(6개 실측 파일)가 빠져 원격 12개 프롭 배치가 더미 1건으로 통과했고, `full_traversal_audit.test.ts`가 P0 151/P1 10,278건을 찾고도 `> 0`을 assert해 통과. `ground()`(0.5m) vs `stepUp`(0.35m) 불일치, 80개 장소 중 61개 콜라이더 부재.
-   - **규약:** `dataCompleteness == "full-bundle"` 미충족 시 `NOT RUN` 머지 차단(`SOAK_MIRROR_INCOMPLETE`), P0=0 및 자동구조=결함(`TRAVERSAL_STUCK_FOUND`), "main에서도 원래 실패" 면죄부 금지.
-3. **자율 개선의 프롭 스팸화:** SK 회귀 이후 347개 비머지 커밋 중 73건이 장식/프롭, `src/physics`는 7건뿐(96 GLB 중 32개 미사용, `sourceUrl: null` 96/96). 유휴 워커·GPU 가동을 위해 프롭 레인을 투입한 결과.
-   - **규약:** `design/patch-spec.json` 단일 패치 유형 + P0/P1 열림 시 `CONTENT`/신규 장식 잠금(`PATCH_SPRAWL_BLOCKED`), 실존 장소 `sourceGrade` 필수(`WORLD_PROP_UNSOURCED`). 스토리·미션 확장은 결함 정리 후 허용.
-4. **달리기 모션 어색함 (`hero_locomotion` 16/16 통과에도 잔존):** 구 2.4m 클립 상수가 3.42m 클립에 남아 보폭 3.98m 고정·체공 68%·골반 상하동 15.9cm·좌우 절뚝임(무릎 29~35° 차)·다리/발소리/카메라 3개 클럭 비동기(2.59 vs 2.31Hz).
-   - **규약:** 거리 기반 단일 위상 클럭 + 속도 연동 보폭 + `qa/character-metrics.json`(`GAIT_METRIC_OUT_OF_RANGE`) + 8프레임 컨택트 시트 사람 승인.
-5. **캐릭터 얼굴 깨짐:** NPC 매니페스트가 근거리에도 얼굴 보호 없이 데시메이션된 `.lod1.glb`를 단독 출하(`npc_cast.ts:262-274`), 구모델 기준 깜빡임 UV 하드코딩(`hero_look.ts:25`), `surface.ts` 피부 셰이딩 미배선(`m.skin`), 얼굴 UV 0.61%(~9 texels/cm).
-   - **규약:** 근거리 LOD0 강제 + 데시메이션 얼굴 보호 + 눈/눈꺼풀 분리 + `faceUvTexelsPerCm >= 12` + `skinShaderWired: true` + `computeVertexNormalsOnFace: false` + 8×2×5 포트레이트 시트 사람 승인(`FACE_QUALITY_DEFECT`, `HUMAN_VISUAL_SIGN_OFF_PENDING`).
-6. **도시 파사드 우회·무그림자 프롭·재질 분기 & GTAO 무효 파라미터:** `shop_facades.ts`가 `planBuilding`을 우회해 차양 338/401개 오부착·창 난간 중앙값 0.95m 이탈·옥상물 205/560개(최대 5.01m) 부양, 프롭 12배치 237곳 전부 `castShadow=false`, `src/places` 독립 재질 253곳, 원경 색 점프(`dE 6~36`), 랜드마크 60m 내 97~120개 과밀, `pipeline.ts:99` `GTAO.distanceExponent=1.4`(Three.js 0.188에서 폐기된 무효 파라미터).
-   - **규약:** 모든 부착물은 `planBuilding` 앵커만 사용(`<= 0.05m`), 고정 프롭(`>= 0.5m`) 그림자/접촉 AO 필수, 공용 재질 포트 단일화, 랜드마크 시선축/과밀 상한(`CITY_FACADE_OR_SHADOW_DEFECT`), Three.js 0.188 `CityGenerator.js`/`StreetTreeGenerator` 패턴 활용.
-7. **스토리 결과 단절 & 무음 리듬 미션:** 404개 선택지 중 67.1%가 지속 변화 없음, 196개 플래그 중 78개 미읽기·80개 자기 영수증만 읽기(타 미션 연계 3건), 단골 9명/스케줄 풀 4명, 51개 `way-*` 근접 자동 시작 + 동시 마커 상한 없음, 34개 리듬 미션에 가청 비트 없음, 한국어 자막 146줄 폭 초과.
-   - **규약:** `QUEST_FLAG_UNREAD` 차단, 8~12명 단골 3슬롯 일정·인물별 호감도, 동시 마커 `<= 3`, 리듬 미션 가청 비트 필수, 한국어 자막 16자/2줄/12자/초.
-8. **카메라·탑승·HUD 불일치:** `camera.ts:195-196` 다음 줄 `min()`이 줌인 스무딩 취소, 탑승 시 영웅 0.55초 블렌드 vs 카메라 즉시 스냅, 후진 강제 전방 정렬, 프리플레이 탑승 속도 체크 및 막힌 하차 피드백 부재, HUD `/130학점` vs 실제 졸업 `100학점`.
-   - **규약:** 줌인 감쇠 보존, 승하차 카메라-캐릭터 블렌드 동기화, 후진 역정렬 비활성화, HUD 목표치 단일 상수 참조.
-9. **리포트 위조 및 스타터 스모크 깨짐 방지:** 누락 숫자가 0으로 통과되는 허점과 `playwright` 미설치 실행 불가 문제 해결을 위해 npm 0-의존성 Node CDP `opengame verify` + `buildContentSha256`·PNG 해시 바인딩 + `QA_REPORT_INCOMPLETE/UNBOUND/STALE/EVIDENCE_MISMATCH`를 적용.
+1. **The 3.28 m vertical cliff at SK Future Hall (`9b7ecb9b`).** Central plaza terrain was lowered from 5.85 m to 2.20 m without re-auditing the neighboring landmark (`sk_future.ts:8`, origin Y=6.7m). Four of five plaza approaches ended below the lobby (y=2.8m). The follow-up patch hand-edited a generated file marked `"Do not edit"` and left the generator (`sk_future.mjs`) unfixed. The test missed the cliff because it started on an invisible platform instead of the road.
+   - **Rule.** After a terrain change, re-audit every landmark within 15 m. Verify every door as a round trip with the real controller, **starting on the outside road at least 8 m away**. Never hand-edit generated files (`PATCH_GENERATED_FILE_HAND_EDIT`, `WORLD_VERTICAL_DATUM_MISMATCH`, `COLLISION_SEAM_UNVERIFIED`).
+2. **Missing shop measurements in the public mirror and hidden stuck spots.** The public mirror lacked `assets-src/city/shops` (6 measurement files), so 12 remote prop batches passed with one dummy entry. `full_traversal_audit.test.ts` found 151 P0 and 10,278 P1 issues and still passed because it asserted `> 0`. `ground()` (0.5 m) disagreed with `stepUp` (0.35 m), and 61 of 80 places had no collider.
+   - **Rule.** Unless `dataCompleteness == "full-bundle"`, report `NOT RUN` and block the merge (`SOAK_MIRROR_INCOMPLETE`). Require P0=0 and count every automatic rescue as a defect (`TRAVERSAL_STUCK_FOUND`). "It already failed on main" is not an exemption.
+3. **Autonomous improvement turned into prop spam.** Of 347 non-merge commits after the SK regression, 73 added decoration or props and only 7 touched `src/physics`. Of 96 GLB files, 32 were unused, and all 96 had `sourceUrl: null`. Prop lanes had been started to keep idle workers and GPUs busy.
+   - **Rule.** Declare a single patch type in `design/patch-spec.json`. Lock `CONTENT` and new decoration while any P0 or P1 is open (`PATCH_SPRAWL_BLOCKED`). Require `sourceGrade` for real places (`WORLD_PROP_UNSOURCED`). Story and mission growth is allowed once the defects are cleared.
+4. **Awkward running that survived 16/16 passing `hero_locomotion` tests.** A constant from the old 2.4 m clip remained on a 3.42 m clip. Stride was fixed at 3.98 m, airtime was 68%, the pelvis bobbed 15.9 cm, and the run limped with a 29–35° knee difference between sides. Legs, footsteps and camera ran on three unsynchronized clocks (2.59 vs 2.31 Hz).
+   - **Rule.** Use one distance-based phase clock and a stride that follows speed. Record `qa/character-metrics.json` (`GAIT_METRIC_OUT_OF_RANGE`) and get human approval of an 8-frame contact sheet.
+5. **Broken character faces.** The NPC manifest shipped only a decimated `.lod1.glb` without face protection, even at close range (`npc_cast.ts:262-274`). Blink UVs were hardcoded for an older model (`hero_look.ts:25`), the skin shading in `surface.ts` was never wired (`m.skin`), and the face used 0.61% of the UV area (~9 texels/cm).
+   - **Rule.** Force LOD0 at close range, protect the face during decimation, and separate the eyes from the eyelids. Require `faceUvTexelsPerCm >= 12`, `skinShaderWired: true` and `computeVertexNormalsOnFace: false`. Get human approval of an 8×2×5 portrait sheet (`FACE_QUALITY_DEFECT`, `HUMAN_VISUAL_SIGN_OFF_PENDING`).
+6. **City facade bypass, props without shadows, split materials and an ineffective GTAO parameter.** `shop_facades.ts` bypassed `planBuilding`. As a result, 338 of 401 awnings were misattached, window railings were off by a median of 0.95 m, and 205 of 560 rooftop objects floated by up to 5.01 m. All 237 locations across 12 prop batches had `castShadow=false`. `src/places` had 253 separate materials, distant colors popped (`dE 6–36`), and 97–120 objects crowded the 60 m around landmarks. `pipeline.ts:99` set `GTAO.distanceExponent=1.4`, a parameter that was retired and has no effect in Three.js 0.188.
+   - **Rule.** Attach everything to `planBuilding` anchors only (`<= 0.05m`). Fixed props (`>= 0.5m`) need shadows or contact AO. Use one shared material port, and cap clutter along landmark sightlines (`CITY_FACADE_OR_SHADOW_DEFECT`). Follow the Three.js 0.188 `CityGenerator.js` and `StreetTreeGenerator` patterns.
+7. **Choices without consequences and silent rhythm missions.** Of 404 choices, 67.1% left no lasting change. Of 196 flags, 78 were never read and 80 were read only by their own receipt, with 3 links to other missions. There were 9 regulars and only 4 in the schedule pool. 51 `way-*` missions started automatically on approach with no cap on simultaneous markers. 34 rhythm missions had no audible beat, and 146 Korean subtitle lines exceeded the width limit.
+   - **Rule.** Block unread flags (`QUEST_FLAG_UNREAD`). Give 8–12 regulars a three-slot daily schedule and individual affinity. Show `<= 3` markers at once and require an audible beat in every rhythm mission. Limit Korean subtitles to 16 characters per line, 2 lines and 12 characters per second.
+8. **Camera, boarding and HUD mismatches.** The `min()` on the line after `camera.ts:195-196` canceled zoom-in smoothing. Boarding blended the hero over 0.55 s while the camera snapped at once. Reversing forced the camera to align forward. Free play had no speed check on boarding and no feedback for a blocked exit. The HUD showed a goal of 130 credits while graduation needed 100.
+   - **Rule.** Preserve zoom-in damping, synchronize camera and character blends when boarding or exiting, and disable auto-alignment in reverse. Read the HUD goal from a single constant.
+9. **Preventing forged reports and a broken starter smoke test.** Missing numbers used to pass as 0, and the smoke test could not run without `playwright`.
+   - **Rule.** Use `maga verify`, a Node CDP verifier with zero npm dependencies. It binds each report to `buildContentSha256` and PNG hashes, backed by `QA_REPORT_INCOMPLETE`, `QA_REPORT_UNBOUND`, `QA_REPORT_STALE` and `QA_EVIDENCE_MISMATCH`.

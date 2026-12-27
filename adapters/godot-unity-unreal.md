@@ -1,37 +1,37 @@
 # Adapter: Native Engines (Godot 4 / Unity 6 / Unreal Engine 5)
 
-> 목적: OpenGame의 설계 IR(`world-spec.json`, `asset-manifest.json`, `quest-graph.json`)을 네이티브 3대 엔진으로 내보낼 때 발생하는 **좌표계 변환, 3대 OS PSO/텍스처 최적화, 헤드리스 CI/MCP 자동 QA** 차이를 단일 어댑터 명세로 표준화한다.
+> **Purpose.** Standardize what changes when MAGA design IR (`world-spec.json`, `asset-manifest.json`, `quest-graph.json`) is exported to the three native engines. This covers **coordinate conversion, PSO and texture optimization on three desktop operating systems, and automated QA through headless CI and MCP**.
 
 ---
 
-## 1. 좌표계 변환 경계 (Canonical IR = glTF 2.0 RH `+Y` Up, `1m`)
+## 1. Coordinate conversion boundary (canonical IR is glTF 2.0 RH, `+Y` up, `1m`)
 
-| 타깃 엔진 | 손잡이 / 축 / 단위 | 임포트 변환 체크포인트 |
+| Target engine | Handedness, axes and unit | Import checkpoints |
 |---|---|---|
-| **Godot 4 (4.4–4.6+)** | RH, `+Y` Up, `-Z` Forward, `1m`, CCW | Three.js와 동일. glTF 2.0 직통 호환 최상. |
-| **Unity 6 (6.6+)** | **LH**, `+Y` Up, `+Z` Forward, `1m`, **CW** | `glTFast` 임포터로 X-미러링·와인딩 변환 일원화. 음수 스케일(`det < 0`) 잔존 금지. |
-| **Unreal 5 (5.5–5.9+)** | **LH**, **`+Z` Up**, **`+X` Forward**, **`1cm`**, **CW** | Interchange/glTF 임포트에서 `×100` 스케일 및 축 매핑 1회 고정. 물리 중력/속도 단위 cm 혼선 방지. |
+| **Godot 4 (4.4–4.6+)** | RH, `+Y` up, `-Z` forward, `1m`, CCW | Same as Three.js. glTF 2.0 imports directly with the best compatibility. |
+| **Unity 6 (6.6+)** | **LH**, `+Y` up, `+Z` forward, `1m`, **CW** | Let the `glTFast` importer own X mirroring and winding conversion. No negative scale (`det < 0`) may remain. |
+| **Unreal 5 (5.5–5.9+)** | **LH**, **`+Z` up**, **`+X` forward**, **`1cm`**, **CW** | Apply the `×100` scale and axis mapping exactly once in the Interchange/glTF import. Keep gravity and velocity in centimeters. |
 
-## 2. 3대 OS 최적화 규칙 (Windows · macOS · Linux)
+## 2. Optimization rules for Windows, macOS and Linux
 
-- **PSO 스터터 차단:**
-  - Windows DX12: PSO Library + `D3DSCache` 사전 워밍업
-  - macOS Metal: `MTLBinaryArchive` 사전 트레이싱 번들링 (MoltenVK 번역 오버헤드 회피)
-  - Linux Vulkan: `VK_EXT_graphics_pipeline_library` (GPL) + Steam Fossilize 호환, 셰이더 변형 수 억제
-- **텍스처 포맷:** 원본 PNG/JPEG 런타임 디코딩 금지 → **KTX2 / 엔진 네이티브 VRAM 압축** (`Windows/Linux: BC7`, `macOS/iOS Apple Silicon: ASTC 4x4/6x6`, `저사양/Android: ETC2`).
+- **Prevent PSO stutter**
+  - Windows DX12 uses a PSO Library with `D3DSCache` prewarming.
+  - macOS Metal bundles pretraced `MTLBinaryArchive` files, which avoids MoltenVK translation overhead.
+  - Linux Vulkan uses `VK_EXT_graphics_pipeline_library` (GPL), stays compatible with Steam Fossilize and keeps the number of shader variants low.
+- **Texture formats.** Never decode source PNG or JPEG files at run time. Use **KTX2 or the engine's native VRAM compression** (`Windows/Linux: BC7`, `macOS/iOS Apple Silicon: ASTC 4x4/6x6`, `low-end/Android: ETC2`).
 
-## 3. 헤드리스 CLI · MCP · 자동 QA 연결
+## 3. Headless CLI, MCP and automated QA
 
-| 엔진 | 헤드리스 CLI / 빌드 | AI 에이전트 MCP 브리지 | 자동 QA 러너 |
+| Engine | Headless CLI and build | MCP bridge for AI agents | Automated QA runner |
 |---|---|---|---|
-| **Godot 4** | `godot --headless --path .` (Docker 극경량, 텍스트 `.tscn`/`.tres`) | `IvanMurzak/Godot-MCP` | **GdUnit4** (MIT, GitHub Action) / **GUT** |
-| **Unity 6** | **Unity CLI 1.0 GA** + Headless Editor (`-runTests`, 컨테이너 플로팅 라이선스 확인) | `CoplayDev/unity-mcp` (50+ 툴) / `IvanMurzak/Unity-MCP` | **Unity Test Framework (UTF)** EditMode/PlayMode + `AltTester` |
-| **Unreal 5** | `UnrealEditor-Cmd` 커맨드릿 + PSO Precaching | `Unreal MCP` / `IvanMurzak/Unreal-MCP` | **Unreal Automation System** + **Gauntlet** |
+| **Godot 4** | `godot --headless --path .` (very small Docker image, text `.tscn` and `.tres`) | `IvanMurzak/Godot-MCP` | **GdUnit4** (MIT, GitHub Action) or **GUT** |
+| **Unity 6** | **Unity CLI 1.0 GA** with the headless Editor (`-runTests`, check floating license terms for containers) | `CoplayDev/unity-mcp` (50+ tools) or `IvanMurzak/Unity-MCP` | **Unity Test Framework (UTF)** EditMode and PlayMode, plus `AltTester` |
+| **Unreal 5** | `UnrealEditor-Cmd` commandlets with PSO precaching | `Unreal MCP` or `IvanMurzak/Unreal-MCP` | **Unreal Automation System** and **Gauntlet** |
 
-## 4. 공통 텔레메트리·테스트 계약 (OpenGame Testing Protocol)
+## 4. Shared telemetry and test contract (MAGA Testing Protocol)
 
-`GameFactory-3A`(`GetStateSnapshot` / `ApplyTestState`)와 `threejs-game-skills`(`__GAME_DIAGNOSTICS__` / `seed()`)를 통합한 최소 4개 계약을 각 엔진 어댑터가 구현한다:
-1. `setSeed(seed: number)` — 결정론적 난수 시드 고정
-2. `getStateSnapshot()` — 플레이어 좌표, 활성 퀘스트, Facts DB, 인벤토리, `rescued` 카운트, FPS/RAM 반환
-3. `applyTestState(patch)` — 특정 퀘스트/존/아이템 상태로 즉시 점프
-4. `stepInputs(plan)` — 결정론적 입력 시퀀스 주입 및 불변식(OOB, 소프트락, 복제) 검증
+Each engine adapter implements at least these four functions. They combine `GameFactory-3A` (`GetStateSnapshot`, `ApplyTestState`) and `threejs-game-skills` (`__GAME_DIAGNOSTICS__`, `seed()`).
+1. `setSeed(seed: number)` fixes the deterministic random seed.
+2. `getStateSnapshot()` returns player position, active quests, the Facts DB, inventory, the `rescued` count, FPS and RAM.
+3. `applyTestState(patch)` jumps directly to a given quest, zone or item state.
+4. `stepInputs(plan)` injects a deterministic input sequence and checks invariants (out of bounds, softlock, duplication).

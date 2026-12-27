@@ -1,3 +1,4 @@
+import { bindLanguage, tr } from './i18n';
 import * as THREE from 'three';
 import {
   FIXED_DT as CORE_FIXED_DT,
@@ -254,7 +255,7 @@ function drawIncidentTicket(
   // Header text
   g.fillStyle = '#f6fff8';
   g.font = '900 20px "Apple SD Gothic Neo", "Pretendard", sans-serif';
-  g.fillText('서울교통공사 2호선 · 졸음 단속표', 32, 46);
+  g.fillText(tr("Seoul Metro · Line 2 Sleep Ticket", '서울교통공사 2호선 · 졸음 단속표'), 32, 46);
 
   // Vertical dashed ticket stub divider
   g.strokeStyle = 'rgba(35, 25, 20, 0.28)';
@@ -270,42 +271,42 @@ function drawIncidentTicket(
   const isCleared = state.status === 'cleared';
   g.fillStyle = '#584336';
   g.font = '800 13px "Apple SD Gothic Neo", "Pretendard", sans-serif';
-  g.fillText(`${state.stage.code} · ${state.stage.difficultyLabel} · ${state.seed}`, 34, 96);
+  g.fillText(`${state.stage.code} · ${state.stage.difficultyLabel} · ${state.seed}`, 34, 96, 365);
 
   g.fillStyle = '#231914';
   g.font = '900 27px "Apple SD Gothic Neo", "Pretendard", sans-serif';
-  g.fillText(state.stage.routeLabel, 34, 132);
+  g.fillText(state.stage.routeLabel, 34, 132, 365);
 
   // Big hero metric
   g.fillStyle = isCleared ? '#1f7a4c' : '#c22534';
   g.font = '900 42px "Apple SD Gothic Neo", "Pretendard", sans-serif';
   const heroMetric = isCleared
-    ? `각성 ${getAlertnessPct(state)}%`
-    : `남은 ${Math.max(1, Math.round(state.distanceRemainingM))}m`;
-  g.fillText(heroMetric, 34, 190);
+    ? `${tr('Alert', '각성')} ${getAlertnessPct(state)}%`
+    : `${Math.max(1, Math.round(state.distanceRemainingM))}${tr(' m left', 'm 남음')}`;
+  g.fillText(heroMetric, 34, 190, 365);
 
   // Key incident rows
   const victim =
     state.thunkSide === 'left'
-      ? '좌측 헬스장 거구 어깨 착지'
+      ? tr("Bodybuilder’s shoulder (left)", '좌측 헬스장 거구 어깨 착지')
       : state.thunkSide === 'right'
-        ? '우측 예민한 부장님 어깨 착지'
-        : '이웃 피해 0건 · 품격 있는 하차';
+        ? tr("Boss’s shoulder (right)", '우측 예민한 부장님 어깨 착지')
+        : tr("No shoulders hit · Safe exit", '이웃 피해 0건 · 품격 있는 하차');
 
   g.fillStyle = '#231914';
   g.font = '800 15px "Apple SD Gothic Neo", "Pretendard", sans-serif';
-  g.fillText(`결과: ${victim}`, 34, 232);
+  g.fillText(`${tr('Result', '결과')} · ${victim}`, 34, 232, 365);
   g.fillStyle = '#584336';
   g.font = '700 14px "Apple SD Gothic Neo", "Pretendard", sans-serif';
   g.fillText(
-    `아슬아슬 생환 ${state.nearMissSaves}회  ·  최소 여유 ${state.closestSafeMarginDeg.toFixed(1)}°`,
+    `${tr('Saves', '아슬아슬 생환')} ${state.nearMissSaves}  ·  ${tr('Closest margin', '최소 여유')} ${state.closestSafeMarginDeg.toFixed(1)}°`,
     34,
-    262,
+    262, 365,
   );
   g.fillText(
-    `아아 섭취 ${state.coffeeSips}모금  ·  버틴 시간 ${state.elapsedSec.toFixed(1)}초`,
+    `${tr('Coffee sips', '아아 섭취')} ${state.coffeeSips}  ·  ${tr('Time', '버틴 시간')} ${state.elapsedSec.toFixed(1)}${tr('s', '초')}`,
     34,
-    288,
+    288, 365,
   );
 
   // Footer barcode-like lines
@@ -325,7 +326,7 @@ function drawIncidentTicket(
   g.fillStyle = '#584336';
   g.font = '800 12px "Apple SD Gothic Neo", "Pretendard", sans-serif';
   g.textAlign = 'center';
-  g.fillText('DON\'T NOD OFF! · LINE 2', 522, 324);
+  g.fillText(tr("DON’T NOD OFF! · LINE 2", '지하철 2호선 졸지 마!'), 522, 324, 180);
   g.textAlign = 'left';
 
   g.restore();
@@ -577,13 +578,11 @@ async function bootstrap(): Promise<void> {
   const nextStageBtn = document.getElementById('btn-next-stage') as HTMLButtonElement;
   const retryModalBtn = document.getElementById('btn-retry-modal') as HTMLButtonElement;
 
-  seedBadge.textContent = urlGhost.length > 0 ? `GHOST · ${urlSeed}` : `TODAY · ${urlSeed}`;
 
   function syncMotionBtn(): void {
     motionBtn.setAttribute('aria-pressed', reducedMotion ? 'true' : 'false');
-    motionLabelEl.textContent = reducedMotion ? '흔들림 꺼짐' : '흔들림 켜짐';
+    motionLabelEl.textContent = reducedMotion ? tr('Shake off', '흔들림 꺼짐') : tr('Shake on', '흔들림 켜짐');
   }
-  syncMotionBtn();
 
   function spawnCallout(text: string, xPct = 50, yPct = 36): void {
     const el = document.createElement('div');
@@ -632,8 +631,8 @@ async function bootstrap(): Promise<void> {
       btn.setAttribute('role', 'tab');
       btn.setAttribute('aria-selected', st.id === selectedStageId ? 'true' : 'false');
       const badge = rec?.cleared
-        ? `<span class="stage-clear">완주</span>`
-        : `<span class="stage-lv">${st.durationSec}s · ${st.failAngleDeg}°</span>`;
+        ? `<span class="stage-clear">${tr('Clear', '완주')}</span>`
+        : `<span class="stage-lv">${st.durationSec}${tr('s', '초')} · ${st.failAngleDeg}°</span>`;
       btn.innerHTML = `
         <div class="stage-top">
           <span class="stage-lv">${st.difficultyLabel}</span>
@@ -646,15 +645,19 @@ async function bootstrap(): Promise<void> {
       stageGridEl.appendChild(btn);
     }
     const active = getStageConfig(selectedStageId);
-    startBtnLabelEl.textContent = `${active.code} ${active.name} 승차`;
+    startBtnLabelEl.textContent = tr(`Board · ${active.code} ${active.name}`, `${active.code} ${active.name} 승차`);
+    document.getElementById('route-target')!.textContent =
+      `${active.routeLabel} · ${active.distanceM}m · ${active.durationSec}${tr('s', '초')} · ${active.failAngleDeg}°`;
+    stageGridEl.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   function selectStage(stageId: number): void {
     selectedStageId = Math.max(1, Math.min(STAGES.length, stageId));
     if (state.status === 'ready') {
       resetRun(false, selectedStageId);
+    } else {
+      renderStageSelector();
     }
-    renderStageSelector();
   }
 
   function resetRun(autoStart: boolean, stageId = selectedStageId): void {
@@ -681,11 +684,11 @@ async function bootstrap(): Promise<void> {
   }
 
   function updateHud(): void {
-    routeLabelEl.textContent = `2호선 ${state.stage.routeLabel}`;
-    savesLabelEl.textContent = `생환 ${state.nearMissSaves}`;
+    routeLabelEl.textContent = `${tr('L2', '2호선')} ${state.stage.routeLabel}`;
+    savesLabelEl.textContent = `${tr('Saves', '생환')} ${state.nearMissSaves}`;
     distLabelEl.textContent = `${Math.ceil(state.distanceRemainingM)}m`;
     const alertPct = getAlertnessPct(state);
-    alertLabelEl.textContent = `각성 ${alertPct}%`;
+    alertLabelEl.textContent = `${tr('Alert', '각성')} ${alertPct}%`;
     alertLabelEl.classList.toggle('low', alertPct <= 35);
     routeFillEl.style.width = `${(state.progress * 100).toFixed(1)}%`;
 
@@ -717,9 +720,9 @@ async function bootstrap(): Promise<void> {
     }
   }
 
-  function openResultTicket(): void {
+  function openResultTicket(record = true): void {
     const isCleared = state.status === 'cleared';
-    if (isCleared) {
+    if (record && isCleared) {
       stageRecords = saveStageRecord(state.stageId, getAlertnessPct(state), state.nearMissSaves);
       renderStageSelector();
     }
@@ -727,7 +730,7 @@ async function bootstrap(): Promise<void> {
     pauseOverlay.classList.add('hidden');
     resultTitle.textContent = getRankTitle(state);
     resultSummary.textContent = formatResultSummary(state);
-    resultStamp.textContent = isCleared ? '무사 하차' : '어깨 착지';
+    resultStamp.textContent = isCleared ? tr("SAFE EXIT", '무사 하차') : tr("THUNK!", '어깨 착지');
     resultStamp.className = `metro-stamp ${isCleared ? 'cleared' : 'thunked'}`;
 
     const hasNext = isCleared && state.stageId < STAGES.length;
@@ -869,7 +872,7 @@ async function bootstrap(): Promise<void> {
   muteBtn.addEventListener('click', () => {
     unlockAudio();
     const m = toggleMute();
-    muteLabelEl.textContent = m ? '소리 꺼짐' : '소리 켜짐';
+    muteLabelEl.textContent = m ? tr('Sound off', '소리 꺼짐') : tr('Sound on', '소리 켜짐');
   });
   motionBtn.addEventListener('click', () => {
     reducedMotion = !reducedMotion;
@@ -879,27 +882,27 @@ async function bootstrap(): Promise<void> {
   document.getElementById('btn-share')!.addEventListener('click', () => {
     const ghost = getEncodedGhost(state);
     const url = buildChallengeUrl(window.location.href, state.seed, state.stageId, ghost);
-    const text = `[지하철 2호선 졸지 마 · ${state.stage.code} ${state.stage.name}] ${getRankTitle(state)} — ${formatResultSummary(state)}`;
+    const text = `[${document.title} · ${state.stage.code} ${state.stage.name}] ${getRankTitle(state)} — ${formatResultSummary(state)}`;
     shareCanvas.toBlob(async (blob) => {
       try {
         if (blob && typeof navigator.share === 'function' && typeof navigator.canShare === 'function') {
           const file = new File([blob], `dont-nod-off-stage${state.stageId}.png`, { type: 'image/png' });
           if (navigator.canShare({ files: [file] })) {
-            await navigator.share({ title: '지하철 2호선 졸지 마!', text, url, files: [file] });
-            shareFeedback.textContent = '졸음 단속표 PNG와 도전 링크를 공유했습니다.';
+            await navigator.share({ title: tr("Don’t Nod Off!", '지하철 2호선 졸지 마!'), text, url, files: [file] });
+            shareFeedback.textContent = tr("Ticket PNG and challenge link shared.", '졸음 단속표 PNG와 도전 링크를 공유했습니다.');
             return;
           }
         }
       } catch {
         // Fallback below
       }
-      const mode = await shareOrCopyResult({ title: '지하철 2호선 졸지 마!', text, url });
+      const mode = await shareOrCopyResult({ title: tr("Don’t Nod Off!", '지하철 2호선 졸지 마!'), text, url });
       shareFeedback.textContent =
         mode === 'shared'
-          ? '공유 창을 열었습니다.'
+          ? tr("Share sheet opened.", '공유 창을 열었습니다.')
           : mode === 'copied'
-            ? '단속표 문구와 도전 링크를 복사했습니다.'
-            : '저장 버튼으로 티켓 이미지를 내려받아 공유하세요.';
+            ? tr("Ticket and challenge link copied.", '단속표 문구와 도전 링크를 복사했습니다.')
+            : tr("Use Save to share the ticket image.", '저장 버튼으로 티켓 이미지를 내려받아 공유하세요.');
     }, 'image/png');
   });
 
@@ -908,7 +911,7 @@ async function bootstrap(): Promise<void> {
     a.download = `dont-nod-off-stage${state.stageId}.png`;
     a.href = shareCanvas.toDataURL('image/png');
     a.click();
-    shareFeedback.textContent = '졸음 단속표 PNG를 저장했습니다.';
+    shareFeedback.textContent = tr("Ticket PNG saved.", '졸음 단속표 PNG를 저장했습니다.');
   });
 
   window.addEventListener('resize', () => {
@@ -916,6 +919,16 @@ async function bootstrap(): Promise<void> {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
+  bindLanguage(() => {
+    seedBadge.textContent = `${urlGhost.length > 0 ? tr('GHOST', '고스트') : tr('TODAY', '오늘')} · ${urlSeed}`;
+    muteLabelEl.textContent = getAudioState() === 'muted' ? tr('Sound off', '소리 꺼짐') : tr('Sound on', '소리 켜짐');
+    syncMotionBtn();
+    shareFeedback.textContent = '';
+    document.querySelectorAll('.float-callout').forEach(el => el.remove());
+    renderStageSelector();
+    updateHud();
+    if (!resultOverlay.classList.contains('hidden')) openResultTicket(false);
+  });
   resetRun(false, selectedStageId);
 
   let smoothedFps = 60;
@@ -1005,19 +1018,19 @@ async function bootstrap(): Promise<void> {
       if (ev.coffeeSipped) {
         playCoffeeSip();
         triggerCoffeeSparkles();
-        spawnCallout('아아 각성!', 50, 34);
+        spawnCallout(tr("Coffee boost!", '아아 각성!'), 50, 34);
       }
       if (ev.nearMissSaved) {
         playNearMissSave();
-        spawnCallout('아슬아슬 생환!', 50, 30);
+        spawnCallout(tr("Close save!", '아슬아슬 생환!'), 50, 30);
       }
       if (ev.thunkedSide) {
         playShoulderThunk();
-        spawnCallout(ev.thunkedSide === 'left' ? '쿵!! 헬스 형님 어깨!' : '쿵!! 부장님 어깨!', 50, 28);
+        spawnCallout(ev.thunkedSide === 'left' ? tr("Thunk! The bodybuilder!", '쿵!! 헬스 형님 어깨!') : tr("Thunk! Your boss!", '쿵!! 부장님 어깨!'), 50, 28);
       }
       if (ev.cleared) {
         playStationClear();
-        spawnCallout('무사 하차!', 50, 30);
+        spawnCallout(tr("Safe exit!", '무사 하차!'), 50, 30);
       }
       if (ev.openResult) openResultTicket();
 

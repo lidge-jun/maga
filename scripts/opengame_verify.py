@@ -337,8 +337,16 @@ def find_play_loop_defect(play: Dict[str, Any]) -> Optional[Tuple[str, str]]:
     status = f"status {play.get('statusBefore') or 'not reported'} -> {play.get('statusAfter') or 'not reported'}"
     if ticks is not None and ticks <= 0:
         return "PLAY_LOOP_STALLED", f"fixedTicks did not advance {window} ({status})."
-    if ticks is None and frames <= 0 and not play.get("offscreenCanvas"):
-        return "PLAY_LOOP_STALLED", f"The page ran no animation frame {window} ({status})."
+    if ticks is None and frames <= 0:
+        if not play.get("offscreenCanvas"):
+            return "PLAY_LOOP_STALLED", f"The page ran no animation frame {window} ({status})."
+        # A worker's frames cannot be counted from the page, so the probe has to see the canvas pixels change instead
+        if play.get("offscreenCanvasChanged") is not True:
+            return (
+                "PLAY_LOOP_STALLED",
+                f"The page ran no animation frame and the worker-rendered canvas was not seen to change {window} ({status}). "
+                "If the game is running, report its fixedTicks in window.__MAGA_QA__.",
+            )
     if play.get("started") is False:
         return (
             "PLAY_LOOP_STALLED",
@@ -377,7 +385,9 @@ def find_runtime_defect(
     ticking = ticks is not None and ticks > 0
     frames = liveness.get("rafFrames") or 0
     played = bool(play_loop) and ((play_loop.get("ticksDelta") or 0) > 0 or (play_loop.get("rafDelta") or 0) >= 2)
-    if frames < 2 and not ticking and not played and not liveness.get("offscreenCanvas"):
+    # A worker-rendered canvas is only excused while nothing can be counted. A reported counter that stays at 0 is a stall.
+    uncountable = bool(liveness.get("offscreenCanvas")) and ticks is None
+    if frames < 2 and not ticking and not played and not uncountable:
         return (
             "RENDER_LOOP_STALLED",
             f"The page ran {frames} animation frame(s) in {liveness.get('sampleMs')}ms, so its game loop is not running.",

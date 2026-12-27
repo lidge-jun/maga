@@ -170,6 +170,41 @@ GENRE_METADATA: Dict[str, Dict[str, str]] = {
 }
 
 
+# English QA text for profiles whose recommendedQa field is written in Korean
+QA_STACK_EN: Dict[str, str] = {
+    "cocos-creator": "TypeScript tsc + Jest logic tests + memory QA on real devices with mini-app DevTools (WeChat/Telegram/LINE)",
+    "phaser4": "Deterministic headless core + Playwright + touch/memory tests on real iOS Safari over HTTPS",
+    "renpy": "renpy lint (official static script check) + MAGA Quest DAG softlock linter + automatic branch traversal",
+    "threejs-webgl": "Deterministic headless core + Playwright + memory tests on real iOS Safari over HTTPS",
+}
+# English versions of coordinates.importConversionNote, which the profiles also write in Korean
+IMPORT_NOTES_EN: Dict[str, str] = {
+    "cocos-creator": "RH +Y Up, -Z Forward, 1m. Directly compatible with glTF 2.0. The 2D UI canvas is a separate layer in pixels.",
+    "defold": "RH +Y Up, -Z Forward. Works well with glTF 2.0 and 2D/3D scenes (state the PPU scale for 2D pixel coordinates).",
+    "godot4": "RH +Y Up, -Z Forward, 1m, identical to Three.js. Excellent glTF 2.0 import compatibility.",
+    "phaser4": "Phaser 4 screen coordinates are +X right, +Y down. Keep the design IR in meters and convert at runtime with PPU (64px/m).",
+    "renpy": "Ren'Py 2D screen coordinates at 1920x1080 (xalign/yalign). The zone/spawn map in the design IR maps to the scene connection topology.",
+    "roblox": (
+        "1 stud = 0.28m (1m = about 3.5714 studs). Set Scale Unit='Meter' in the 3D Importer when importing glTF (meters). "
+        "Never resize meshes that contain bones with the Studio scale gizmo."
+    ),
+    "threejs-webgl": "glTF 2.0 with RH +Y Up, 1m. Align the front to -Z and normalize to positive scale during ingest.",
+    "threejs-webgpu": (
+        "glTF 2.0 faces +Z and Three.js faces -Z, so rotate geometry, bones and colliders 180 degrees around Y exactly once during "
+        "ingest/packing. Never use negative scale (det < 0)."
+    ),
+    "uefn": "LH +Z Up, +X Forward, 1cm units, the same as Unreal 5. Apply the x100 scale exactly once when ingesting glTF (RH +Y Up, 1m).",
+    "unity6": (
+        "When converting the MAGA standard IR (glTF RH +Y Up) to Unity (LH +Y Up, +Z Forward), let the importer (glTFast) handle X-axis "
+        "mirroring and triangle winding consistently. No negative scale may remain."
+    ),
+    "unreal5": (
+        "When converting the MAGA standard IR (meters, RH +Y Up) to Unreal (cm, LH +Z Up, +X Forward), fix the x100 scale and axis "
+        "mapping exactly once in the import pipeline (Interchange/glTF)."
+    ),
+}
+
+
 def load_profile(profile_id: str) -> Dict[str, Any]:
     path = PROFILES_DIR / f"{profile_id}.json"
     if not path.exists():
@@ -211,87 +246,87 @@ def route(
     warnings: List[str] = []
     if genre_key not in GENRE_METADATA:
         warnings.append(
-            f"'{genre_key}'은(는) 내장 프리셋이 없는 커스텀 장르라 일반 기본값(hub_and_spoke)을 적용했습니다. "
-            f"내장 장르: {', '.join(sorted(GENRE_METADATA))}"
+            f"'{genre_key}' is a custom genre without a built-in preset, so generic defaults (hub_and_spoke) were applied. "
+            f"Built-in genres: {', '.join(sorted(GENRE_METADATA))}"
         )
 
     if target == "roblox":
         profile_id = "roblox"
         framework = "Rojo v7.8.1 + Rokit + Pesde + Lune + Asphalt + Jecs + ProfileStore + Blink (+ optional roblox-ts)"
-        physics = "Roblox Physics + Workspace.AuthorityMode=Server (Prediction/Rollback) + Spatial Query (.Touched 금지)"
+        physics = "Roblox Physics + Workspace.AuthorityMode=Server (Prediction/Rollback) + Spatial Query (do not use .Touched)"
         narrative = "MAGA Quest DAG -> Lune Luau Data Module + ProfileStore Facts"
-        rationale.append("Roblox 타깃은 내장 추천 트래픽, 무료 멀티플레이, 2026-07 정식 Server Authority 및 내장 Studio MCP(34툴)를 활용합니다.")
-        warnings.append("단일 MeshPart 20,000 tris / 정점당 4본 / 2GB 모바일 클라이언트 RAM 600~800MB 상한을 엄수해야 합니다.")
-        warnings.append("Roblox Cube 3D 가중치는 RAIL-MS 연구 전용이므로 상업 번들링을 금지합니다.")
+        rationale.append("The Roblox target gives you built-in discovery traffic, free multiplayer, Server Authority (generally available since 2026-07) and the built-in Studio MCP (34 tools).")
+        warnings.append("Stay within 20,000 tris per MeshPart, 4 bones per vertex, and a 600-800MB client memory ceiling on 2GB mobile devices.")
+        warnings.append("Roblox Cube 3D weights are under a research-only RAIL-MS license, so never bundle them commercially.")
     elif target == "uefn":
         profile_id = "uefn"
         framework = "Unreal Editor for Fortnite (UEFN) + Verse Creative Devices"
         physics = "Fortnite Server-Authoritative Physics & Devices"
         narrative = "MAGA Quest DAG -> Verse State Machine + Accolades/Tracker Devices"
-        rationale.append("UEFN은 포트나이트 내장 추천 트래픽, 무료 글로벌 멀티플레이·크로스플레이, UE5급 비주얼과 크리에이터 페이아웃을 제공합니다.")
-        warnings.append("아일랜드 전체 메모리 100,000 유닛 하드 캡(초과 시 퍼블리시 불가)과 커스텀 C++/외부 HTTP API 불가를 반드시 설계에 반영하세요.")
-        warnings.append("UEFN은 LH +Z Up, 1cm 단위이므로 glTF(RH +Y Up, 1m) 인제스트 시 ×100 스케일 변환을 1회 고정하세요.")
+        rationale.append("UEFN gives you Fortnite's built-in discovery traffic, free global multiplayer with crossplay, UE5-class visuals and creator payouts.")
+        warnings.append("Design around the hard cap of 100,000 memory units per island (publishing fails above it) and the lack of custom C++ and external HTTP APIs.")
+        warnings.append("UEFN uses LH +Z Up with 1cm units, so apply the x100 scale conversion exactly once when ingesting glTF (RH +Y Up, 1m).")
     elif target == "miniapp":
         profile_id = "cocos-creator"
         framework = "Cocos Creator 3.8+ (TypeScript + Mini-App Subpackages)"
-        physics = "Builtin AABB / Box2D (2D) or PhysX/Bullet WASM (경량 3D)"
+        physics = "Builtin AABB / Box2D (2D) or PhysX/Bullet WASM (lightweight 3D)"
         narrative = genre_info["narrative"]
-        rationale.append("위챗·틱톡·라인·카카오·텔레그램 미니앱 및 인스턴트 게임은 초기 메인 패키지 <=4MB + 원격 Asset Bundle 분할이 표준인 Cocos Creator가 최적입니다.")
-        warnings.append("미니앱 WebView 메모리(<=300MB)와 초기 메인 패키지 4MB 제한을 지키기 위해 대형 텍스처/씬은 반드시 원격 Asset Bundle로 분리하세요.")
+        rationale.append("Cocos Creator is the best fit for WeChat, TikTok, LINE, Kakao and Telegram mini-apps and instant games, where an initial main package <=4MB plus remote Asset Bundles is the standard.")
+        warnings.append("Move large textures and scenes into remote Asset Bundles to stay within mini-app WebView memory (<=300MB) and the 4MB initial package limit.")
     elif genre_key in ("visual-novel", "narrative-adventure", "dating-sim") and dimension == "2d":
         profile_id = "renpy"
         framework = "Ren'Py 8.3+ (Python 3 + .rpy Script + SDL2/WebGL)"
-        physics = "None (분기 서사 상태 머신 중심)"
+        physics = "None (driven by a branching narrative state machine)"
         narrative = genre_info["narrative"]
-        rationale.append("비주얼 노벨·스토리 중심 2D 게임은 100% 텍스트 스크립트(.rpy) + 롤백/세이브 내장 + Steam/모바일/웹 동시 빌드인 Ren'Py 8이 글로벌 표준입니다.")
-        warnings.append("Ren'Py 롤백 오염을 막기 위해 모든 가변 스토리 상태는 반드시 `default` 문으로 선언하세요.")
+        rationale.append("Ren'Py 8 is the global standard for visual novels and story-driven 2D games: fully text-based scripts (.rpy), built-in rollback and saves, and Steam, mobile and web builds from one project.")
+        warnings.append("Declare every mutable story variable with a `default` statement so Ren'Py rollback cannot corrupt state.")
     elif target == "web-portal":
         if dimension == "2d" and not open_source_only:
             profile_id = "phaser4"
             framework = "Phaser 4 (Beam WebGL + Canvas2D; alt: PixiJS v8)"
             physics = "Phaser Arcade Physics (AABB) or Matter.js"
-            rationale.append("포털 2D 배포는 SpriteGPULayer/TilemapGPULayer 단일 드로우콜과 초기 용량(<=5MB) 충족을 위해 전용 2D 프로파일인 Phaser 4가 최적입니다.")
-            warnings.append("텍스처 아틀라스 패킹(<=2048px)과 iOS Safari ~300MB VRAM 상한을 지키세요.")
+            rationale.append("For 2D portal releases, the dedicated 2D profile Phaser 4 fits best: SpriteGPULayer/TilemapGPULayer draw in a single call and the initial download stays small (<=5MB).")
+            warnings.append("Pack texture atlases (<=2048px) and stay under the ~300MB VRAM ceiling on iOS Safari.")
         elif open_source_only:
             profile_id = "defold"
             framework = "Defold 1.9+ (Lua + bob.jar Headless CLI + Poki/CrazyGames Extensions)"
-            physics = "Box2D (2D 내장) / Bullet3D (3D 내장)"
-            rationale.append("Unity(20~40MB)·Godot(~31MB)가 탈락하는 Poki <=5MB 포털에서, 1~2MB대 초경량 HTML5 번들과 씬 에디터를 동시에 제공하는 Defold가 최적입니다.")
-            warnings.append("초기 HTML5 번들 <=5MB 유지를 위해 Basis Universal 텍스처 압축과 아틀라스 배칭을 적용하세요.")
+            physics = "Box2D (built-in 2D) / Bullet3D (built-in 3D)"
+            rationale.append("Unity (20-40MB) and Godot (~31MB) miss Poki's <=5MB portal limit. Defold offers both a 1-2MB HTML5 bundle and a scene editor.")
+            warnings.append("Use Basis Universal texture compression and atlas batching to keep the initial HTML5 bundle <=5MB.")
         else:
             profile_id = "threejs-webgl"
             framework = "Three.js WebGLRenderer (or Defold / PlayCanvas 2 for editor-based portal)"
             physics = (
-                "three-mesh-bvh + custom capsule/AABB (초경량)"
+                "three-mesh-bvh + custom capsule/AABB (ultra-light)"
                 if genre_info["physicsStyle"] == "light"
-                else "Rapier3D WASM (Web Worker 분리 + 정적 콜라이더 청크 병합)"
+                else "Rapier3D WASM (in a Web Worker, with static colliders merged per chunk)"
             )
-            rationale.append("Poki(+1MB당 2~3% 이탈, 초기 <=5MB 권장)·CrazyGames·iOS Safari 호환성 기준 WebGL2가 가장 안전합니다.")
-            warnings.append("iOS Safari는 ~300MB GPU 메모리에서 예고 없이 탭을 종료하므로 KTX2 압축과 FXAA+pixelRatio 1.5~1.8 상한이 필수입니다.")
+            rationale.append("WebGL2 is the safest choice for Poki (2-3% drop-off per extra MB, <=5MB initial download recommended), CrazyGames and iOS Safari.")
+            warnings.append("iOS Safari closes the tab without warning at ~300MB of GPU memory, so KTX2 compression and FXAA with pixelRatio capped at 1.5-1.8 are required.")
         narrative = genre_info["narrative"]
     elif target == "web":
         if dimension == "2d":
             profile_id = "phaser4"
-            framework = "Phaser 4 (Beam WebGL 배터리 포함 2D) or PixiJS v8 (WebGPU 고밀도 VFX)"
+            framework = "Phaser 4 (batteries-included 2D on Beam WebGL) or PixiJS v8 (dense WebGPU VFX)"
             physics = "Phaser Arcade Physics / Matter.js / Rapier2D WASM"
-            rationale.append("웹 2D는 3D 엔진 오버헤드 없이 단일 드로우콜 레이어와 전용 2D 스타터/예산을 제공하는 Phaser 4 프로파일이 최적입니다.")
-            warnings.append("모바일 iOS VRAM(<=300MB) 방어를 위해 개별 PNG 대신 2048px 이하 스프라이트 아틀라스로 패킹하세요.")
+            rationale.append("For 2D web games, the Phaser 4 profile avoids 3D engine overhead and provides single-draw-call layers plus a dedicated 2D starter and budget.")
+            warnings.append("Pack sprites into atlases of 2048px or less instead of loading individual PNGs, to protect mobile iOS VRAM (<=300MB).")
         elif dimension == "2.5d":
             profile_id = "threejs-webgpu"
-            framework = "Three.js WebGPURenderer + TSL (Orthographic/좁은 FOV) or PixiJS v8"
+            framework = "Three.js WebGPURenderer + TSL (orthographic or narrow FOV) or PixiJS v8"
             physics = "three-mesh-bvh or Rapier3D WASM"
-            rationale.append("진성 3D 라이팅·그림자·Z-버퍼가 필요한 2.5D는 Three.js TSL이 단일 셰이더로 WebGPU/WebGL2를 동시 지원합니다.")
+            rationale.append("When 2.5D needs true 3D lighting, shadows and a Z-buffer, Three.js TSL supports both WebGPU and WebGL2 from a single shader source.")
         else:
             profile_id = "threejs-webgpu"
-            framework = "Three.js WebGPURenderer + TSL (WebGL2 자동 폴백; UI/에디터 레이어에만 R3F 선택 결합)"
+            framework = "Three.js WebGPURenderer + TSL (automatic WebGL2 fallback; add R3F only for UI/editor layers)"
             physics = (
                 "three-mesh-bvh + custom capsule/AABB"
                 if genre_info["physicsStyle"] == "light"
-                else "Rapier3D WASM (@dimforge/rapier3d-compat) + recast-navigation-js (빌드타임 NavMesh)"
+                else "Rapier3D WASM (@dimforge/rapier3d-compat) + recast-navigation-js (build-time NavMesh)"
             )
-            rationale.append("3D 웹 기본 트랙은 TSL(WGSL/GLSL 단일 코드베이스) + koreauni-gta 검증 예산(3.5ms 셰이더/4MB 업로드/Arrival 스왑)을 적용합니다.")
-            warnings.append("Three.js WebGPURenderer는 experimental 상태이므로 InstancedMesh/BatchedMesh 배칭과 WebGL2 폴백 별도 QA가 필수입니다.")
-            warnings.append("iOS 실기기 성능 계측은 반드시 https://에서 수행하세요(http://에서는 Safari JIT 비활성화로 Rapier가 75~87배 저하).")
+            rationale.append("The default 3D web track combines TSL (one codebase for WGSL and GLSL) with budgets proven in koreauni-gta (3.5ms shader compile, 4MB upload, Arrival swap).")
+            warnings.append("Three.js WebGPURenderer is still experimental, so InstancedMesh/BatchedMesh batching and separate QA of the WebGL2 fallback are required.")
+            warnings.append("Measure performance on real iOS devices over https:// only. Over http://, Safari disables JIT and Rapier runs 75-87x slower.")
         narrative = genre_info["narrative"]
     elif target in ("desktop", "console"):
         if photoreal and not open_source_only and dimension == "3d":
@@ -299,80 +334,80 @@ def route(
             framework = "Unreal Engine 5.5–5.9+ (Nanite + Lumen + World Partition)"
             physics = "Chaos Physics"
             narrative = "MAGA Quest DAG + Yarn Spinner / Gameplay Tags"
-            rationale.append("포토리얼리스틱 AAA/AA 3D PC·콘솔 타깃에는 Unreal 5의 Nanite/Lumen 파이프라인이 적합합니다.")
-            warnings.append("Unreal은 LH +Z Up, 1cm 단위이므로 glTF(RH +Y Up, 1m) 인제스트 시 ×100 스케일 및 축 매핑을 1회 고정하세요.")
+            rationale.append("For photorealistic AAA/AA 3D on PC and console, the Unreal 5 Nanite/Lumen pipeline is the right fit.")
+            warnings.append("Unreal uses LH +Z Up with 1cm units, so fix the x100 scale and axis mapping exactly once when ingesting glTF (RH +Y Up, 1m).")
         elif target == "console" and not open_source_only:
             profile_id = "unity6"
             framework = "Unity 6 (6.6+ URP/HDRP + Unity CLI 1.0 + Unity-MCP)"
             physics = "PhysX 5 / Unity Physics (DOTS)"
             narrative = "MAGA Quest DAG + Ink / Yarn Spinner"
-            rationale.append("콘솔 동시 출시 상용 프로젝트는 Unity 6의 콘솔 인증 파이프라인과 URP가 안정적입니다.")
-            warnings.append("Unity는 왼손(LH/CW) 좌표계이므로 glTFast 임포트 변환과 음수 스케일 금지를 반드시 검증하세요.")
+            rationale.append("For commercial projects that launch on consoles at the same time, Unity 6 offers a stable console certification pipeline and URP.")
+            warnings.append("Unity uses a left-handed (LH/CW) coordinate system, so verify the glTFast import conversion and make sure no negative scales remain.")
         else:
             profile_id = "godot4"
             framework = "Godot 4.4–4.6+ (MIT, Forward+/Mobile + GdUnit4 CI)"
-            physics = "Jolt Physics (Godot 4.4+ 내장)" if dimension != "2d" else "Godot 2D Physics"
+            physics = "Jolt Physics (built into Godot 4.4+)" if dimension != "2d" else "Godot 2D Physics"
             narrative = "MAGA Quest DAG + Dialogic / Godot Dialogue Manager / Ink"
-            rationale.append("MIT 로열티 0%, 텍스트 .tscn/.tres 씬, --headless Docker CI 친화성 기준 데스크톱 오픈소스 1순위입니다.")
+            rationale.append("Godot 4 is the first open-source choice for desktop: MIT with 0% royalties, text-based .tscn/.tres scenes, and --headless Docker CI.")
     else:  # mobile or cross-platform
         if open_source_only:
             profile_id = "godot4"
             framework = "Godot 4.4–4.6+ (MIT, Mobile Renderer + Jolt)"
             physics = "Jolt Physics" if dimension != "2d" else "Godot 2D Physics"
             narrative = "MAGA Quest DAG + Dialogic / Ink"
-            rationale.append("오픈소스(MIT) 제약 하의 모바일/크로스플랫폼은 Godot 4 Mobile 렌더러가 최적입니다.")
+            rationale.append("For mobile or cross-platform games limited to open source (MIT), the Godot 4 Mobile renderer is the best fit.")
         else:
             profile_id = "unity6"
             framework = "Unity 6 (6.6+ URP + Addressables + Unity-MCP)"
             physics = "PhysX 5" if dimension != "2d" else "Box2D (Unity Physics 2D)"
             narrative = "MAGA Quest DAG + Ink / Yarn Spinner"
-            rationale.append("iOS/Android 앱스토어·PC·콘솔 크로스플랫폼 상용 배포는 Unity 6 URP 생태계가 가장 성숙합니다.")
-            warnings.append("Unity 웹 빌드는 20~40MB+로 iOS Safari OOM 위험이 크므로 웹 병행 시 Three.js 타깃 분리를 검토하세요.")
+            rationale.append("Unity 6 URP has the most mature ecosystem for commercial releases across iOS/Android app stores, PC and consoles.")
+            warnings.append("Unity web builds are 20-40MB+ and risk iOS Safari out-of-memory crashes, so consider a separate Three.js target if you also ship on the web.")
 
     canonical_modeling, used_legacy_alias = normalize_modeling(modeling)
     modeling_backend = MODELING_TO_BACKEND[canonical_modeling]
 
     if used_legacy_alias:
         rationale.append(
-            f"호환 매핑: --modeling {modeling} -> {canonical_modeling} "
-            "(로컬 GPU가 없으면 --modeling hybrid-tripo 또는 --modeling hybrid-meshy를 선택할 수 있습니다)."
+            f"Compatibility mapping: --modeling {modeling} -> {canonical_modeling} "
+            "(without a local GPU, choose --modeling hybrid-tripo or --modeling hybrid-meshy)."
         )
 
     if canonical_modeling == "procedural":
         asset_pipeline = (
-            "순수 코드/프로시저럴 (GPU/API 불필요): Manifold(수밀 CSG) + three-bvh-csg + "
-            "Blender Python(bpy) 치수 JSON + Meshopt/KTX2"
+            "Pure code / procedural (no GPU or API needed): Manifold (watertight CSG) + three-bvh-csg + "
+            "Blender Python (bpy) dimension JSON + Meshopt/KTX2"
         )
     elif canonical_modeling == "hybrid-openmodeling":
         asset_pipeline = (
-            "하이브리드 openmodeling (로컬 GPU, API 비용 0원, TRELLIS.2 조건: NVIDIA >=24GB VRAM, Linux verified (official Microsoft repo; lower-VRAM/Windows ports are community/unverified)): "
-            "지형·건축·실내·콜라이더=Manifold/bpy 프로시저럴 | "
-            "캐릭터·크리처·히어로 프롭=openmodeling 배치 공장(TRELLIS.2 MIT + SkinTokens + 자동 LOD/KTX2/Meshopt) + fallbackProcedural"
+            "Hybrid openmodeling (local GPU, no API cost, TRELLIS.2 requires NVIDIA >=24GB VRAM, Linux verified (official Microsoft repo; lower-VRAM/Windows ports are community/unverified)): "
+            "terrain, buildings, interiors and colliders = procedural Manifold/bpy | "
+            "characters, creatures and hero props = openmodeling batch factory (TRELLIS.2 MIT + SkinTokens + automatic LOD/KTX2/Meshopt) + fallbackProcedural"
         )
     elif canonical_modeling == "hybrid-tripo":
         asset_pipeline = (
-            "하이브리드 Tripo API (로컬 GPU 불필요, TRIPO_API_KEY): "
-            "지형·건축·실내·콜라이더=Manifold/bpy 프로시저럴 | "
-            "캐릭터·크리처·히어로 프롭=Tripo API + 필수 자동 후처리(weld->decimate/LOD->xatlas->KTX2->Meshopt) + fallbackProcedural"
+            "Hybrid Tripo API (no local GPU needed, TRIPO_API_KEY): "
+            "terrain, buildings, interiors and colliders = procedural Manifold/bpy | "
+            "characters, creatures and hero props = Tripo API + mandatory automatic post-processing (weld->decimate/LOD->xatlas->KTX2->Meshopt) + fallbackProcedural"
         )
         warnings.append(
-            "Tripo 원본 과폴리곤 방어 필수: 동일 상자 146만 tris 실측 사례 존재. "
-            "postprocessed=false 원본 메시 직투입은 린터가 RAW_AI_MESH_UNPROCESSED(CRITICAL)로 차단합니다 (adapters/tripo-meshy.md 참고)."
+            "Guard against excessive polygon counts in raw Tripo output: one plain box was measured at 1.46M tris. "
+            "The linter blocks raw meshes with postprocessed=false as RAW_AI_MESH_UNPROCESSED (CRITICAL). See adapters/tripo-meshy.md."
         )
     elif canonical_modeling == "hybrid-meshy":
         asset_pipeline = (
-            "하이브리드 Meshy API (로컬 GPU 불필요, MESHY_API_KEY): "
-            "지형·건축·실내·콜라이더=Manifold/bpy 프로시저럴 | "
-            "캐릭터·크리처·히어로 프롭=Meshy API(빠른 생성·자동 리깅) + 필수 자동 후처리(weld->decimate/LOD->xatlas->KTX2->Meshopt) + fallbackProcedural"
+            "Hybrid Meshy API (no local GPU needed, MESHY_API_KEY): "
+            "terrain, buildings, interiors and colliders = procedural Manifold/bpy | "
+            "characters, creatures and hero props = Meshy API (fast generation, auto-rigging) + mandatory automatic post-processing (weld->decimate/LOD->xatlas->KTX2->Meshopt) + fallbackProcedural"
         )
         warnings.append(
-            "Meshy 원본 메시 방어 필수: UV 패치/과폴리곤/4본 정규화 후처리 없이 "
-            "postprocessed=false 원본 직투입 시 린터가 RAW_AI_MESH_UNPROCESSED(CRITICAL)로 차단합니다 (adapters/tripo-meshy.md 참고)."
+            "Clean up raw Meshy meshes before use: patched UVs, excessive polygons and unnormalized bone weights (4 per vertex) need post-processing. "
+            "The linter blocks raw meshes with postprocessed=false as RAW_AI_MESH_UNPROCESSED (CRITICAL). See adapters/tripo-meshy.md."
         )
     else:  # manual-store
         asset_pipeline = (
-            "수동 제작 · 외부 에셋 스토어: Blender 수동 제작 / Quaternius·Kenney(CC0) / Mixamo / 에셋스토어 + "
-            "glTF-Transform(KTX2/Meshopt/LOD) 패킹 + fallbackProcedural"
+            "Handmade and store assets: manual Blender work / Quaternius, Kenney (CC0) / Mixamo / asset stores + "
+            "glTF-Transform packing (KTX2/Meshopt/LOD) + fallbackProcedural"
         )
 
     audio_key = (audio or "hybrid-varco").strip().lower()
@@ -384,48 +419,48 @@ def route(
 
     if audio_key == "procedural-audio":
         audio_pipeline = (
-            "직접 작곡·프로시저럴 DSP (0원·초경량): koreauni-gta식 오프라인 TS/Python DSP 작곡 + "
-            "Web Audio/Tone.js/Strudel + ZZFX + LUFS/seam/스펙트로그램 자동 QA"
+            "AI-composed procedural DSP (free, ultra-light): offline TS/Python DSP composition in the koreauni-gta style + "
+            "Web Audio/Tone.js/Strudel + ZZFX + automatic LUFS/seam/spectrogram QA"
         )
     elif audio_key == "hybrid-varco":
         audio_pipeline = (
-            "하이브리드 NC AI VARCO Sound (VARCO_API_KEY) + 프로시저럴 폴백: "
-            "멀티트랙 BGM·SFX·앰비언스·크리처 보이스 + Loop/Variation API + FFmpeg loudnorm OGG 후처리"
+            "Hybrid NC AI VARCO Sound (VARCO_API_KEY) + procedural fallback: "
+            "multitrack BGM, SFX, ambience and creature voices + Loop/Variation API + FFmpeg loudnorm OGG post-processing"
         )
     elif audio_key == "local-acestep":
         audio_pipeline = (
-            "로컬 GPU 오픈소스 BGM (예: ACE-Step 계열 MIT — 실행 시점 최신 모델 검색) + 프로시저럴/VARCO SFX + "
-            "FFmpeg loudnorm(-16 LUFS) gapless OGG 후처리"
+            "Open-source BGM on a local GPU (e.g. the MIT-licensed ACE-Step family; search for the latest model when you run it) + procedural/VARCO SFX + "
+            "FFmpeg loudnorm (-16 LUFS) gapless OGG post-processing"
         )
     elif audio_key == "cloud-audio-api":
         audio_pipeline = (
-            "상용 오디오 서비스 (GPU 불필요, 실행 시점 최신 모델 검색: Suno 유료 BGM · ElevenLabs · Fish Audio · Grok TTS) + "
-            "FFmpeg loudnorm OGG 후처리 (무료 티어·Udio 상업 금지)"
+            "Commercial audio services (no GPU needed; search for the latest models when you run it: Suno paid BGM, ElevenLabs, Fish Audio, Grok TTS) + "
+            "FFmpeg loudnorm OGG post-processing (free tiers and Udio may not be used commercially)"
         )
     elif audio_key == "open-discovery":
         audio_pipeline = (
-            "최신 오픈소스 자유 검색·채택 (실행 시점 GitHub/HuggingFace 검색 — 예: ACE-Step·Qwen-TTS·CosyVoice·Fish Audio 오픈 계열 등) + "
-            "라이선스·매출캡 검증 + FFmpeg loudnorm OGG 후처리"
+            "Search for and adopt the latest open-source models (GitHub/HuggingFace at run time, e.g. ACE-Step, Qwen-TTS, CosyVoice, open Fish Audio models) + "
+            "license and revenue-cap check + FFmpeg loudnorm OGG post-processing"
         )
     else:
-        audio_pipeline = "수동 DAW / CC0 팩 (Kenney·OpenGameArt·Freesound CC0) + FMOD/Wwise + FFmpeg loudnorm"
+        audio_pipeline = "Manual DAW / CC0 packs (Kenney, OpenGameArt, Freesound CC0) + FMOD/Wwise + FFmpeg loudnorm"
 
     if video_key == "in-engine-cinematic":
-        video_pipeline = "엔진 내 리얼타임 컷신 (추가 용량 0MB, 다국어 자막·60fps 실시간 연출) + 트레일러는 엔진 캡처/Remotion/FFmpeg"
+        video_pipeline = "Real-time in-engine cutscenes (0MB extra download, multilingual subtitles, live 60fps direction) + trailers from engine capture/Remotion/FFmpeg"
     elif video_key == "procedural-video":
-        video_pipeline = "코드 기반 트레일러·모션: Remotion + 엔진 60fps 캡처(또는 Playwright 드래프트) + FFmpeg H.264/VP9"
+        video_pipeline = "Code-driven trailers and motion: Remotion + 60fps engine capture (or a Playwright draft) + FFmpeg H.264/VP9"
     elif video_key == "ai-video-hybrid":
         video_pipeline = (
-            "기존 이미지 기반 i2v 하이브리드 (실행 시점 최신 모델 검색: Higgsfield · Google Flow · Grok · 중국 Kling/Seedance · Runway) + FFmpeg 압축 "
-            "(웹/포털 초기 번들 포함 금지, 원격 스트리밍 전용)"
+            "Hybrid i2v from existing images (search for the latest models when you run it: Higgsfield, Google Flow, Grok, Kling/Seedance, Runway) + FFmpeg compression "
+            "(never in the initial web/portal bundle, remote streaming only)"
         )
     elif video_key == "open-discovery":
         video_pipeline = (
-            "최신 오픈소스 비디오 모델 자유 검색·채택 (예: Wan · LTX-Video 계열 등 실행 시점 최신 오픈 가중치) + "
-            "라이선스 검증 + FFmpeg H.264 faststart 압축"
+            "Search for and adopt the latest open-source video models (e.g. the Wan and LTX-Video families, or the newest open weights at run time) + "
+            "license check + FFmpeg H.264 faststart compression"
         )
     else:
-        video_pipeline = "수동 영상 제작 (Blender Sequencer / After Effects / DaVinci Resolve) + FFmpeg H.264 faststart"
+        video_pipeline = "Manual video production (Blender Sequencer / After Effects / DaVinci Resolve) + FFmpeg H.264 faststart"
 
     fun_mode_req = (fun_mode or "auto").strip().lower()
     if fun_mode_req not in VALID_FUN_MODES:
@@ -442,17 +477,17 @@ def route(
 
     if resolved_fun_mode == "viral-mechanic":
         fun_loop_guidance = (
-            "비서사·바이럴 메커닉 우선 (references/13-viral-fun-and-idea-to-playable.md): "
-            "Toy-First 그레이박스(1~2입력·눈에 보이는 손실·10~20초 에스컬레이션·1초 미만 즉시 재도전·결과 공유 카드·일일 시드/URL 고스트) -> "
-            "Quest DAG 강제 해제(mode='mechanics-only'), viralLoop.ts + Gate F 자동 검증."
+            "Mechanics first, no story required (references/13-viral-fun-and-idea-to-playable.md): "
+            "toy-first greybox (1-2 inputs, visible loss, escalation within 10-20s, instant retry in under 1s, shareable result card, daily seed/URL ghost) -> "
+            "Quest DAG requirement disabled (mode='mechanics-only'), checked automatically by viralLoop.ts + Gate F."
         )
     elif resolved_fun_mode == "narrative-quest":
         fun_loop_guidance = (
-            "시나리오·Quest DAG 중심: Macro Quest DAG + 전역 Facts DB + Micro 대사(Ink/Yarn/Ren'Py) + Gate C 소프트락 증명."
+            "Story and Quest DAG first: macro Quest DAG + global Facts DB + micro dialogue (Ink/Yarn/Ren'Py) + Gate C softlock proof."
         )
     else:
         fun_loop_guidance = (
-            "하이브리드 재미: 30초 촉각 마이크로 루프 + 에스컬레이션/클립성 + 중장기 Quest DAG/진행 루프 병행."
+            "Hybrid fun: a tactile 30-second micro loop + escalation and clip-worthy moments + a mid/long-term Quest DAG or progression loop."
         )
 
     profile = load_profile(profile_id)
@@ -466,8 +501,8 @@ def route(
                 "chosen": "phaser4",
                 "alternative": "defold / godot4",
                 "tradeoff": (
-                    "Phaser 4는 TypeScript 코드-퍼스트 + Poki <=5MB 초경량 2D 웹에 최적입니다. "
-                    "씬 에디터와 1~2MB HTML5+모바일 동시 빌드가 필요하면 Defold, Steam 네이티브 2D 중심이면 Godot 4가 유리합니다."
+                    "Phaser 4 is the best fit for code-first TypeScript 2D web games within Poki's <=5MB limit. "
+                    "Choose Defold if you need a scene editor plus 1-2MB HTML5 and mobile builds together, or Godot 4 for native 2D on Steam."
                 ),
             }
         )
@@ -478,8 +513,8 @@ def route(
                 "chosen": "defold",
                 "alternative": "threejs-webgl / phaser4",
                 "tradeoff": (
-                    "Defold는 1~2MB대 초경량 HTML5 빌드와 씬 에디터·Poki/CrazyGames SDK를 동시에 제공합니다. "
-                    "TypeScript/AI 웹 코드 중심이면 Three.js/Phaser 4, 대형 3D 네이티브는 Godot 4/Unity 6가 적합합니다."
+                    "Defold combines 1-2MB HTML5 builds with a scene editor and Poki/CrazyGames SDKs. "
+                    "Choose Three.js/Phaser 4 for TypeScript and AI-written web code, or Godot 4/Unity 6 for large native 3D games."
                 ),
             }
         )
@@ -490,8 +525,8 @@ def route(
                 "chosen": "cocos-creator",
                 "alternative": "threejs-webgl / phaser4",
                 "tradeoff": (
-                    "Cocos Creator는 위챗·틱톡·라인·카카오·텔레그램 미니앱의 <=4MB 메인 패키지+서브패키지 분할에 업계 표준입니다. "
-                    "에디터 없이 초경량 웹링크만 배포할 때는 Phaser 4/Three.js WebGL이 더 단순합니다."
+                    "Cocos Creator is the industry standard for WeChat, TikTok, LINE, Kakao and Telegram mini-apps that split a <=4MB main package into subpackages. "
+                    "Phaser 4 or Three.js WebGL is simpler if you only need an ultra-light web link without an editor."
                 ),
             }
         )
@@ -502,8 +537,8 @@ def route(
                 "chosen": "renpy",
                 "alternative": "godot4 / phaser4",
                 "tradeoff": (
-                    "Ren'Py 8은 100% 텍스트 스크립트(.rpy)와 롤백·세이브·다국어 내장으로 비주얼 노벨 제작 속도가 압도적입니다. "
-                    "실시간 액션·물리 탐험이 섞인 RPG는 Godot 4 + Ink/Dialogic이 적합합니다."
+                    "Ren'Py 8 is by far the fastest way to build a visual novel, with fully text-based scripts (.rpy) and built-in rollback, saves and localization. "
+                    "Godot 4 + Ink/Dialogic suits RPGs that mix in real-time action or physics exploration."
                 ),
             }
         )
@@ -514,9 +549,9 @@ def route(
                 "chosen": profile_id,
                 "alternative": "threejs-webgl / defold" if profile_id == "threejs-webgpu" else "threejs-webgpu / defold",
                 "tradeoff": (
-                    "WebGL2는 99%+ 지원·iPhone 첫 프레임 0.5~3.3초·Poki <=5MB 이탈 최소화에 유리하고, "
-                    "WebGPU(지원율 85~90%, iPhone 첫 프레임 6.9~13.5초)는 TSL 단일 셰이더·컴퓨트 셰이더·대형 오픈월드에 유리합니다. "
-                    "에디터 기반 1~2MB 포털 빌드가 필요하면 Defold도 강력한 대안입니다."
+                    "WebGL2 has 99%+ support, a 0.5-3.3s first frame on iPhone, and the least drop-off on Poki (<=5MB). "
+                    "WebGPU (85-90% support, 6.9-13.5s first frame on iPhone) is stronger for single-source TSL shaders, compute shaders and large open worlds. "
+                    "Defold is also a strong alternative if you want editor-based 1-2MB portal builds."
                 ),
             }
         )
@@ -527,8 +562,8 @@ def route(
                 "chosen": profile_id,
                 "alternative": "uefn" if profile_id == "roblox" else "roblox",
                 "tradeoff": (
-                    "Roblox는 Rojo/Lune/Studio MCP(34툴) 기반 AI·CI 자동화와 방대한 저연령/캐주얼 트래픽이 최강이고, "
-                    "UEFN(Verse)은 UE5급 고품질 그래픽과 포트나이트 크로스플레이 트래픽이 강점이지만 100k 메모리 캡 및 닫힌 CLI 제약이 있습니다."
+                    "Roblox leads in AI and CI automation through Rojo/Lune/Studio MCP (34 tools) and has huge younger and casual traffic. "
+                    "UEFN (Verse) offers UE5-class graphics and Fortnite crossplay traffic, with a 100k memory cap and a closed CLI."
                 ),
             }
         )
@@ -539,8 +574,8 @@ def route(
                 "chosen": profile_id,
                 "alternative": "unity6" if profile_id == "godot4" else "godot4",
                 "tradeoff": (
-                    "Unity 6는 모바일 앱스토어·광고/IAP SDK·콘솔 인증·에셋스토어에서 1순위이나 웹 배포(20~40MB+ OOM)·헤드리스 CI에 불리합니다. "
-                    "Godot 4는 MIT 로열티 0%·--headless CI 최강, Unreal 5는 Nanite/Lumen 포토리얼 AAA 전용입니다."
+                    "Unity 6 is the first choice for mobile app stores, ads/IAP SDKs, console certification and its asset store, but it is weak for web delivery (20-40MB+, OOM risk) and headless CI. "
+                    "Godot 4 has 0% royalties (MIT) and the best --headless CI. Unreal 5 is for photorealistic AAA with Nanite/Lumen."
                 ),
             }
         )
@@ -556,12 +591,12 @@ def route(
             "chosen": canonical_modeling,
             "alternative": modeling_alt,
             "tradeoff": (
-                "5대 정식 모델링 백엔드: procedural(GPU/API 불필요·초경량) | "
-                "hybrid-openmodeling(로컬 GPU·API 0원·TRELLIS.2 MIT 자동 패킹, NVIDIA >=24GB VRAM, Linux verified (official Microsoft repo; lower-VRAM/Windows ports are community/unverified)) | "
-                "hybrid-tripo(GPU 불필요·Tripo API·후처리 필수) | "
-                "hybrid-meshy(GPU 불필요·Meshy API·리깅/후처리 필수) | "
+                "5 supported modeling backends: procedural (no GPU/API, ultra-light) | "
+                "hybrid-openmodeling (local GPU, no API cost, TRELLIS.2 MIT with automatic packing, NVIDIA >=24GB VRAM, Linux verified (official Microsoft repo; lower-VRAM/Windows ports are community/unverified)) | "
+                "hybrid-tripo (no GPU, Tripo API, post-processing required) | "
+                "hybrid-meshy (no GPU, Meshy API, rigging/post-processing required) | "
                 "manual-store(Blender/Quaternius CC0/Mixamo). "
-                "Hunyuan3D(KR/EU/UK 제외) 및 Cube 3D(RAIL-MS 연구 전용)는 상업 차단."
+                "Hunyuan3D (license excludes KR/EU/UK) and Cube 3D (research-only RAIL-MS) are blocked for commercial use."
             ),
         }
     )
@@ -572,25 +607,25 @@ def route(
             "chosen": audio_key,
             "alternative": "open-discovery / procedural-audio / local-acestep / cloud-audio-api" if audio_key == "hybrid-varco" else "open-discovery / hybrid-varco / procedural-audio",
             "tradeoff": (
-                "버전·도구·실행 경로 고정 없이 실행 시점 각 계열의 가장 최신 모델과 최신 오픈소스(open-discovery: ACE-Step·Qwen-TTS·CosyVoice·Fish Audio 등)를 검색해 사용. "
-                "procedural-audio(koreauni-gta식 AI 직접 작곡·DSP) | hybrid-varco(NC AI VARCO Sound 유료 상업 영구권) | "
-                "local-acestep(MIT 로컬 무료 BGM) | cloud-audio-api(Suno 유료·ElevenLabs·Grok TTS·Fish Audio 최신 모델). "
-                "Meta AudioGen/MusicGen(CC-BY-NC), Udio(비상업), 무료 티어, 비상업 오픈 가중치는 상업 차단."
+                "Do not pin versions, tools or run paths. Search for the newest model in each family and the newest open-source options (open-discovery: ACE-Step, Qwen-TTS, CosyVoice, Fish Audio and others) when you run it. "
+                "procedural-audio (AI composition and DSP in the koreauni-gta style) | hybrid-varco (NC AI VARCO Sound, perpetual commercial rights on paid plans) | "
+                "local-acestep (free local BGM, MIT) | cloud-audio-api (latest Suno paid, ElevenLabs, Grok TTS and Fish Audio models). "
+                "Meta AudioGen/MusicGen (CC-BY-NC), Udio (non-commercial), free tiers and non-commercial open weights are blocked for commercial use."
             ),
         }
     )
 
     if world_source_key == "realworld-osm":
         world_pipeline = (
-            "실제 지도 기반(OSM + DEM): Overpass/OSM 도로·보도·건물 footprint·POI 추출 -> "
-            "원점 로컬 미터 평면 투영 -> 4m TerrainGrid 대각선 일치 -> slopes.json 경사 평탄화(<=12%) -> "
-            "보도 13cm 오프셋 레이캐스트 -> 건물 차도 침범 0건 & 도로 요철 <1cm 자동 감사 (adapters/realworld-osm.md)"
+            "Real map data (OSM + DEM): extract roads, sidewalks, building footprints and POIs from Overpass/OSM -> "
+            "project to a flat local plane in meters around the origin -> match 4m TerrainGrid diagonals -> flatten slopes with slopes.json (<=12%) -> "
+            "raycast 13cm sidewalk offsets -> automatic audit for 0 buildings on roadways and road roughness <1cm (adapters/realworld-osm.md)"
         )
         rationale.append(
-            "실제 지도(realworld-osm) 선택: koreauni-gta 실전 파이프라인(4m 높이장 대각선 일치, slopes.json <=12%, 보도 13cm 오프셋, 건물 차도 침범 0건)을 world/world-spec.json에 자동 구성합니다."
+            "Real map data (realworld-osm) selected: world/world-spec.json is set up with the pipeline proven in koreauni-gta (matching 4m heightfield diagonals, slopes.json <=12%, 13cm sidewalk offset, 0 buildings on roadways)."
         )
         warnings.append(
-            "실제 지도 오픈월드는 128m 청크 스트리밍, Arrival 원자적 스왑, 3.5ms 셰이더 분할, 4MB/프레임 업로드 예산(Stage 5)을 반드시 유지하세요."
+            "Open worlds built from real maps must keep 128m chunk streaming, atomic Arrival swaps, split 3.5ms shader compiles and the 4MB/frame upload budget (Stage 5)."
         )
         choice_tradeoffs.append(
             {
@@ -598,31 +633,31 @@ def route(
                 "chosen": "realworld-osm",
                 "alternative": "fictional-handcrafted / fictional-pcg",
                 "tradeoff": (
-                    "realworld-osm은 실존 도시·캠퍼스·상권의 도로·건물·고도를 1:1 미터 스케일로 자동 추출하지만 "
-                    "경사 평탄화(slopes.json)와 청크 스트리밍 최적화가 필수입니다. 소규모 스테이지는 fictional-handcrafted, "
-                    "무한 던전/로그라이크는 fictional-pcg가 유리합니다."
+                    "realworld-osm extracts the roads, buildings and elevation of real cities, campuses and shopping districts at 1:1 meter scale, "
+                    "but it requires slope flattening (slopes.json) and chunk streaming optimization. fictional-handcrafted suits small stages, "
+                    "and fictional-pcg suits endless dungeons and roguelikes."
                 ),
             }
         )
     elif world_source_key == "fictional-pcg":
-        world_pipeline = "절차적 생성(WFC / BSP / Mission-Space Graph): 시드 기반 방/구역 연결 + 소프트락 0건 증명"
+        world_pipeline = "Procedural generation (WFC / BSP / Mission-Space Graph): seeded room/zone connections + proof of 0 softlocks"
         choice_tradeoffs.append(
             {
                 "axis": "World Source (world-source)",
                 "chosen": "fictional-pcg",
                 "alternative": "fictional-handcrafted / realworld-osm",
                 "tradeoff": (
-                    "fictional-pcg는 시드 기반 무한 리플레이성에 최적이지만 모듈 다양성과 Mission-Space 소프트락 검증이 필수입니다."
+                    "fictional-pcg is best for endless seeded replayability, but it requires varied modules and Mission-Space softlock checks."
                 ),
             }
         )
     else:
-        world_pipeline = "가상 맵 수동/템플릿 제작: 기승전결 페이싱 + BotW 시선 랜드마크 배치"
+        world_pipeline = "Handmade or template-based fictional map: four-act pacing + BotW-style sightline landmarks"
 
     effective_multiview = bool(multiview or (dimension != "2d" and canonical_modeling.startswith("hybrid-")))
     if multiview:
         rationale.append(
-            "다각도 i2i 4면 턴어라운드(--multiview) 활성화: source_photos 수집 -> transparentBackground PNG 4면(front/left/right/back, 90도·균일조명·A-포즈) -> 3D 백엔드 라우팅(references/09-multiview-reference-pipeline.md)."
+            "4-view i2i turnaround enabled (--multiview): collect source_photos -> 4 transparentBackground PNG views (front/left/right/back, 90 degrees, even lighting, A-pose) -> route to the 3D backend (references/09-multiview-reference-pipeline.md)."
         )
 
     ws_flag = f" --world-source {world_source_key}" if world_source_key != "fictional-handcrafted" else ""
@@ -671,10 +706,13 @@ def route(
             "audioPipeline": audio_pipeline,
             "videoStrategy": video_key,
             "videoPipeline": video_pipeline,
-            "qaStack": profile["recommendedQa"],
+            "qaStack": QA_STACK_EN.get(profile_id, profile["recommendedQa"]),
         },
         "profileSummary": {
-            "coordinates": profile["coordinates"],
+            "coordinates": {
+                **profile["coordinates"],
+                "importConversionNote": IMPORT_NOTES_EN.get(profile_id, profile["coordinates"].get("importConversionNote")),
+            },
             "assetBudget": {
                 "maxAssetMb": profile["assetBudget"]["maxAssetMb"],
                 "maxCharacterTris": profile["assetBudget"]["maxCharacterTris"],

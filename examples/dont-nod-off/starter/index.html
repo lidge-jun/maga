@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="data:," />
-    <title>지하철 2호선 졸지 마! — Don't Nod Off!</title>
+    <title>Don’t Nod Off!</title>
     <style>
       :root {
         --bg-subway: #1c1915;
@@ -766,9 +766,40 @@
         .result-actions .metro-btn { padding: 0 6px; min-height: 44px; font-size: 12px; }
         .result-actions .btn-emerald { min-height: 48px; font-size: 13px; }
       }
+
+      .language-token {
+        position: fixed;
+        top: 16px;
+        right: 78px;
+        z-index: 40;
+        min-width: 54px;
+        min-height: 44px;
+        padding: 0 10px;
+        font-size: 14px;
+        font-weight: 900;
+        rotate: -3deg;
+      }
+      #seed-badge, #result-badge { overflow-wrap: anywhere; }
+      @media (max-width: 640px) {
+        .language-token { top: 10px; right: 64px; min-width: 48px; }
+        .title-header { max-width: calc(100vw - 132px); }
+      }
+
+      #btn-start { flex-direction: column; gap: 2px; min-height: 76px; }
+      #route-target { font-size: 13px; font-weight: 700; }
+      .hud-sign { width: min(290px, calc(100vw - 138px)); }
+      .hud-header-bar { white-space: nowrap; }
+      @media (max-width: 640px) {
+        #btn-start { padding: 0 15px; font-size: 16px; }
+        .stage-plaque { flex-basis: 160px; }
+        .stage-grid { padding: 12px 6px 4px; }
+        .hero-title { font-size: 1.6rem; }
+        .lean-pad { font-size: 13px; padding-inline: 6px; }
+      }
     </style>
   </head>
   <body>
+    <button class="metro-btn btn-ticket language-token" id="btn-language" type="button" aria-label="Switch language">KO</button>
     <div id="sleep-vignette" aria-hidden="true"></div>
     <div id="float-layer" aria-hidden="true"></div>
 
@@ -776,44 +807,45 @@
     <div id="hud" class="is-ready">
       <div class="hud-sign">
         <div class="hud-header-bar">
-          <span id="route-label">2호선 강남 ▶ 교대</span>
-          <span id="saves-label">생환 0</span>
+          <span id="route-label"></span>
+          <span id="saves-label"></span>
         </div>
         <div class="hud-body-row">
-          <span id="dist-label">380m</span>
-          <span id="alert-label">각성 82%</span>
+          <span id="dist-label"></span>
+          <span id="alert-label"></span>
         </div>
         <div class="route-track"><span id="route-fill"></span></div>
       </div>
 
-      <button class="metro-btn" id="btn-pause" type="button" aria-label="일시정지 및 설정" title="일시정지"></button>
+      <button class="metro-btn" id="btn-pause" type="button" aria-label="Pause and settings" data-aria-ko="일시정지 및 설정"></button>
     </div>
 
-    <div id="event-banner" class="hidden" role="status" aria-live="polite">강남 ▶ 교대 운행 중</div>
+    <div id="event-banner" class="hidden" role="status" aria-live="polite"></div>
 
     <!-- Bottom Gameplay Controls: Left Pull + Iced Americano Cup + Right Pull -->
     <div id="play-controls" class="hidden">
-      <button class="metro-btn btn-ticket lean-pad" id="btn-left" type="button">◀ 왼쪽 당기기</button>
-      <button id="btn-coffee" type="button" aria-label="아아 한 모금 각성">
+      <button class="metro-btn btn-ticket lean-pad" id="btn-left" type="button" data-ko="◀ 왼쪽 당기기">◀ Pull left</button>
+      <button id="btn-coffee" type="button" aria-label="Sip iced coffee" data-aria-ko="아아 한 모금 각성">
         <img class="coffee-art" src="./art/ui-coffee-cup.png" alt="" />
-        <span class="coffee-label">아아 한 모금</span>
+        <span class="coffee-label" data-ko="아아 한 모금">Sip coffee</span>
         <span class="coffee-meter"><span id="coffee-fill"></span></span>
       </button>
-      <button class="metro-btn btn-ticket lean-pad" id="btn-right" type="button">오른쪽 당기기 ▶</button>
+      <button class="metro-btn btn-ticket lean-pad" id="btn-right" type="button" data-ko="오른쪽 당기기 ▶">Pull right ▶</button>
     </div>
 
     <!-- Title Screen -->
-    <section id="start-shell" aria-label="게임 시작 및 구간 선택">
+    <section id="start-shell" aria-label="Start and select route" data-aria-ko="게임 시작 및 구간 선택">
       <header class="title-header">
-        <div class="seed-strip" id="seed-badge">TODAY · 2026-12-27</div>
-        <h1 class="hero-title">지하철 2호선 졸지 마!</h1>
-        <p class="hero-sub">이웃 어깨에 기댈 뻔한 고개를 세우고, 아아 한 모금으로 역까지 버티세요.</p>
+        <div class="seed-strip" id="seed-badge"></div>
+        <h1 class="hero-title" data-ko="지하철 2호선 졸지 마!">Don’t Nod Off!</h1>
+        <p class="hero-sub" data-ko="이웃 어깨에 기댈 뻔한 고개를 세우고, 아아 한 모금으로 역까지 버티세요.">Stay upright till your stop. Sip iced coffee to wake up!</p>
       </header>
 
       <div class="stage-shelf">
-        <div class="stage-grid" id="stage-grid" role="tablist" aria-label="2호선 구간 목록"></div>
+        <div class="stage-grid" id="stage-grid" role="tablist" aria-label="Line 2 routes" data-aria-ko="2호선 구간 목록"></div>
         <button class="metro-btn btn-emerald" id="btn-start" data-testid="start" type="button">
-          <span id="btn-start-label">STAGE 01 승차</span>
+          <span id="btn-start-label"></span>
+          <span id="route-target"></span>
         </button>
       </div>
     </section>
@@ -821,16 +853,16 @@
     <!-- Pause Overlay: Framed Enamel Metro Board -->
     <div id="pause-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
       <div class="pause-board">
-        <h2 class="pause-title" id="pause-title">잠시 신호 정차</h2>
-        <button class="metro-btn btn-emerald" id="btn-resume" type="button">계속 버티기</button>
-        <button class="metro-btn btn-amber" id="btn-retry-pause" type="button">다시 버티기</button>
-        <button class="metro-btn btn-ticket" id="btn-stages-pause" type="button">구간 고르기</button>
+        <h2 class="pause-title" id="pause-title" data-ko="잠시 신호 정차">Signal stop</h2>
+        <button class="metro-btn btn-emerald" id="btn-resume" type="button" data-ko="계속 버티기">Resume</button>
+        <button class="metro-btn btn-amber" id="btn-retry-pause" type="button" data-ko="다시 버티기">Retry</button>
+        <button class="metro-btn btn-ticket" id="btn-stages-pause" type="button" data-ko="구간 고르기">Choose a route</button>
         <div class="pause-toggles">
           <button class="metro-btn btn-ticket" id="btn-mute" type="button">
-            <span id="mute-label">소리 켜짐</span>
+            <span id="mute-label"></span>
           </button>
           <button class="metro-btn btn-ticket" id="btn-motion" type="button" aria-pressed="false">
-            <span id="motion-label">흔들림 켜짐</span>
+            <span id="motion-label"></span>
           </button>
         </div>
       </div>
@@ -839,22 +871,22 @@
     <!-- Result Screen: Direct Physical Seoul Metro Incident Ticket (Zero Outer Modal!) -->
     <div id="result-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
       <div class="result-stage">
-        <h2 id="result-title">무사 하차</h2>
+        <h2 id="result-title"></h2>
         <p id="result-summary"></p>
 
         <div class="ticket-wrap">
-          <canvas id="share-preview" width="640" height="350" aria-label="서울교통공사 졸음 단속표 공유 카드"></canvas>
-          <span class="metro-stamp" id="result-stamp">무사 하차</span>
+          <canvas id="share-preview" width="640" height="350" aria-label="Seoul Metro sleep ticket" data-aria-ko="서울교통공사 졸음 단속표 공유 카드"></canvas>
+          <span class="metro-stamp" id="result-stamp"></span>
         </div>
 
         <div class="result-actions">
           <button class="metro-btn btn-emerald" id="btn-next-stage" type="button" style="display:none;">
-            <span id="btn-next-label">다음 구간</span>
+            <span id="btn-next-label" data-ko="다음 구간">Next</span>
           </button>
-          <button class="metro-btn btn-emerald" id="btn-retry-modal" type="button">다시 버티기</button>
-          <button class="metro-btn btn-amber" id="btn-stages-modal" type="button">노선</button>
-          <button class="metro-btn btn-ticket" id="btn-share" type="button">공유</button>
-          <button class="metro-btn btn-ticket" id="btn-download-png" type="button">저장</button>
+          <button class="metro-btn btn-emerald" id="btn-retry-modal" type="button" data-ko="다시 버티기">Retry</button>
+          <button class="metro-btn btn-amber" id="btn-stages-modal" type="button" data-ko="노선">Routes</button>
+          <button class="metro-btn btn-ticket" id="btn-share" type="button" data-ko="공유">Share</button>
+          <button class="metro-btn btn-ticket" id="btn-download-png" type="button" data-ko="저장">Save</button>
         </div>
         <div id="share-feedback" role="status" aria-live="polite"></div>
       </div>

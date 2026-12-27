@@ -9,8 +9,11 @@ intentional violation scenarios to prove deterministic PASS/FAIL gate behavior.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -27,6 +30,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import opengame
 import opengame_verify
+import route_stack
 
 BIN_CLI = ROOT_DIR / "bin" / "maga"
 COMPAT_BIN_CLI = ROOT_DIR / "bin" / "opengame"
@@ -1827,7 +1831,8 @@ def test_v14_maga(tmp_root: Path) -> List[str]:
     for expected, change in (
         (None, {}),
         (None, {"ticksDelta": None}),
-        (None, {"ticksDelta": None, "rafDelta": 0, "offscreenCanvas": True}),
+        (None, {"ticksDelta": None, "rafDelta": 0, "offscreenCanvas": True, "offscreenCanvasChanged": True}),
+        ("PLAY_LOOP_STALLED", {"ticksDelta": None, "rafDelta": 0, "offscreenCanvas": True}),
         ("PLAY_LOOP_STALLED", {"ticksDelta": 0}),
         ("PLAY_LOOP_STALLED", {"ticksDelta": None, "rafDelta": 0}),
         ("PLAY_LOOP_STALLED", {"started": False}),
@@ -1924,6 +1929,149 @@ def test_v14_maga(tmp_root: Path) -> List[str]:
     return results
 
 
+def test_r2_english_cli_and_ai_mesh(tmp_root: Path) -> List[str]:
+    """English-only CLI output, AI 3D meshes hidden behind neutral pipelines, and worker-rendered canvases."""
+    results: List[str] = []
+    hangul = re.compile("[\\uac00-\\ud7a3]")
+
+    # 1. CLI output is English in every topic, profile and backend
+    commands: List[List[str]] = [
+        ["--help"], ["choices"], ["doctor"], ["recipe"],
+        ["route", "--genre", "arcade", "--dimension", "3d", "--target", "web-portal"],
+        ["route", "--genre", "my-own-genre", "--world-source", "realworld-osm", "--multiview", "--modeling", "hybrid"],
+        ["route", "--genre", "roguelike", "--world-source", "fictional-pcg"],
+        ["route", "--target", "desktop", "--photoreal"],
+    ]
+    commands += [["choices", "--topic", topic] for topic in opengame.VALID_TOPICS]
+    commands += [["recipe", name] for name in opengame.RECIPES]
+    for target in route_stack.VALID_TARGETS:
+        for dimension in route_stack.VALID_DIMENSIONS:
+            commands.append(["route", "--target", target, "--dimension", dimension])
+        commands.append(["route", "--target", target, "--open-source-only"])
+    commands += [["route", "--genre", "visual-novel", "--dimension", "2d"]]
+    commands += [["route", "--modeling", value] for value in route_stack.VALID_MODELING]
+    commands += [["route", "--audio", value] for value in route_stack.VALID_AUDIO]
+    commands += [["route", "--video", value] for value in route_stack.VALID_VIDEO]
+    commands += [["route", "--fun-mode", value] for value in route_stack.VALID_FUN_MODES]
+    commands += [args + ["--json"] for args in commands if args != ["--help"]]
+    commands += [[name, "--help"] for name in ("setup", "update", "uninstall", "doctor", "choices", "route", "init", "lint", "verify", "recipe")]
+    seen_profiles = set()
+    for args in commands:
+        if args[0] == "doctor":
+            rc, out, err = run_bin(args)
+        else:  # In-process, because about 140 commands would otherwise each start an interpreter
+            stdout, stderr = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+                rc = opengame.main(args)
+            out, err = stdout.getvalue(), stderr.getvalue()
+        assert rc == 0 and out.strip(), f"maga {' '.join(args)} failed: {err}"
+        found = hangul.search(out + err)
+        assert found is None, f"maga {' '.join(args)} printed Korean near {(out + err)[max(0, found.start() - 40):found.start() + 40]!r}"
+        if args[0] == "route" and args[-1] == "--json":
+            seen_profiles.add(json.loads(out)["recommendation"]["profileId"])
+    assert seen_profiles == set(EXPECTED_STARTER_FILES), f"Route text of these profiles was not checked: {set(EXPECTED_STARTER_FILES) - seen_profiles}"
+    for command in (["choices"], ["doctor"], ["recipe"], ["route"]):  # The real entry point as well
+        rc, out, err = run_bin(command)
+        assert rc == 0 and not hangul.search(out + err), f"bin/maga {command[0]} must print English: {err}"
+    results.append(f"PASS [r2:english_cli] {len(commands)} choices, route, doctor, recipe & help outputs contain no Korean (all 11 profiles)")
+
+    # 2. A neutral pipeline does not hide an AI mesh
+    p_mesh = tmp_root / "neutral_ai_mesh"
+    rc, _, err = run_bin(["init", str(p_mesh), "--profile", "threejs-webgl", "--no-starter"])
+    assert rc == 0, err
+    manifest = load_json(p_mesh / "assets/asset-manifest.json")
+    base = {k: v for k, v in manifest["assets"][0].items() if k not in ("model", "source", "postprocessed", "postprocessPipeline")}
+    base["license"] = "Commercial-License"
+    glb = p_mesh / base["outputPath"]
+    glb.parent.mkdir(parents=True, exist_ok=True)
+    glb.write_bytes(b"glTF mesh")
+
+    def mesh_report(**changes: Any) -> Dict[str, Any]:
+        save_json(p_mesh / "assets/asset-manifest.json", {**manifest, "defaults": {}, "assets": [{**base, **changes}]})
+        return run_lint_ship(p_mesh)[1]
+
+    raw = "RAW_AI_MESH_UNPROCESSED"
+    neutral = ("glb", "mesh", "hybrid", "3d", "model", "")
+    required = ("Stable Fast 3D", "SPAR3D", "Luma Genie", "CSM", "Sparc3D", "Kaedim")
+    for generator in required:
+        for pipeline in neutral:
+            rep = mesh_report(generator=generator, pipeline=pipeline)
+            hits = [f for f in rep["findings"] if f["code"] == raw]
+            assert rep["status"] == "FAIL" and [f["severity"] for f in hits] == ["CRITICAL"], f"{generator} shipped with pipeline={pipeline!r}: {rep}"
+            assert "pipeline='ai-3d'" in hits[0]["message"] and "ai_3d_postprocessed" in hits[0]["message"]
+        assert raw not in codes_of(mesh_report(generator=generator, pipeline="glb", postprocessed=True)), f"Processed {generator} mesh was rejected"
+    others = (
+        "stable-fast-3d", "stabilityai/stable-fast-3d", "sf3d", "stable-point-aware-3d", "genie", "genie-1.0", "csm.ai", "common_sense_machines",
+        "sloyd", "shap-e", "openai/shap-e", "shape", "TencentARC/InstantMesh", "Wonder3D", "3DTopia/LGM", "unique3d", "DreamFusion", "magic3d",
+        "point-e", "MasterpieceStudio", "Spline AI", "neural4d", "3DAI Studio", "trellis2", "rodin", "hyper3d", "openmodeling",
+    )
+    for generator in others:
+        assert raw in codes_of(mesh_report(generator=generator, pipeline="glb")), f"{generator} was not recognized"
+    for field in ("source", "model", "pipeline"):
+        for marker in ("ai-3d", "ai_3d", "image-to-3d", "text-to-3d", "img2mesh", "txt2mesh", "gen3d"):
+            changes = {"generator": "in-house-tool", "pipeline": "glb", field: f"{marker} v2" if field != "pipeline" else marker}
+            assert raw in codes_of(mesh_report(**changes)), f"{field}={marker!r} was not recognized"
+    rep = mesh_report(generator="hunyuan3d-2.1", pipeline="glb", postprocessed=True)
+    blocked = [f for f in rep["findings"] if f["code"] == "LICENSE_BLOCKED_GENERATOR"]
+    assert blocked and blocked[0]["severity"] == "CRITICAL" and not hangul.search(json.dumps(rep, ensure_ascii=False)), f"Hunyuan3D must stay blocked: {rep}"
+    for label, changes in (
+        ("sprite", {"generator": "gemini-image", "source": "image-to-3d reference", "pipeline": "i2i-sprite", "format": ".png", "outputPath": "assets/a.png", "triangles": 0}),
+        ("procedural", {"generator": "manifold", "source": "replaces an image-to-3d draft", "pipeline": "procedural_manifold"}),
+        ("manual", {"generator": "blender", "pipeline": "manual_store"}),
+        ("tripod", {"generator": "manual", "source": "camera-tripods-pack", "pipeline": "glb"}),
+        ("shape keys", {"generator": "blender-shape-keys", "source": "genie-lamp-photo", "pipeline": "mesh"}),
+        ("point end", {"generator": "manual", "source": "spline-airfoil point-end", "pipeline": "mesh"}),
+    ):
+        assert raw not in codes_of(mesh_report(**changes)), f"{label} is not an AI mesh"
+    results.append(f"PASS [r2:neutral_ai_mesh] {len(required)} generators x {len(neutral)} neutral pipelines, {len(others)} more names & 7 wordings need post-processing; sprites, procedural & manual pass")
+
+    # 3. A worker-rendered canvas is not an excuse for a stalled game
+    worker = {"started": True, "ticksDelta": None, "rafDelta": 0, "offscreenCanvas": True, "offscreenCanvasChanged": True}
+    for expected, change in (
+        (None, {}),
+        (None, {"ticksDelta": 12, "offscreenCanvasChanged": None}),
+        ("PLAY_LOOP_STALLED", {"ticksDelta": 0}),
+        ("PLAY_LOOP_STALLED", {"offscreenCanvasChanged": False}),
+        ("PLAY_LOOP_STALLED", {"offscreenCanvasChanged": None}),
+    ):
+        defect = opengame_verify.find_play_loop_defect({**worker, **change})
+        assert (defect[0] if defect else None) == expected, f"{change} gave {defect}, expected {expected}"
+    frame = {"distinctBuckets": 40, "lumaStdDev": 30.0}
+    waiting = {"sampleMs": 300, "rafFrames": 0, "ticksDelta": 0, "status": "ready", "offscreenCanvas": True}
+    assert (opengame_verify.find_runtime_defect(frame, waiting) or [None])[0] == "RENDER_LOOP_STALLED", "0 ticks and 0 frames is a stall"
+    assert opengame_verify.find_runtime_defect(frame, waiting, {**worker, "ticksDelta": 12}) is None, "A worker game may wait on its title screen"
+    paint = "for (let i = 0; i < 48; i += 1) { g.fillStyle = 'hsl(' + (i * 7.5 + t) + ' 80% ' + (20 + i) + '%)'; g.fillRect(i * 30, 0, 30, 900); }"
+    draw = "let g, t = 0; const paint = () => { " + paint + " t += 9; };"
+    animated = draw + "onmessage = (e) => { g = e.data.getContext('2d'); setInterval(paint, 50); };"
+    frozen = draw + "onmessage = (e) => { g = e.data.getContext('2d'); paint(); };"
+    playing = "window.__MAGA_QA__ = { status: 'playing' };"
+    for name, source, hook, expected in (
+        ("animated", animated, "", None),
+        ("animated_status", animated, playing, None),
+        ("frozen", frozen, "", "PLAY_LOOP_STALLED"),
+        ("frozen_status", frozen, playing, "PLAY_LOOP_STALLED"),
+        ("frozen_ticks", animated, "window.__MAGA_QA__ = { status: 'playing', fixedTicks: 0 };", "RENDER_LOOP_STALLED"),
+    ):
+        project = tmp_root / f"worker_{name}"
+        dist = project / "starter/dist"
+        dist.mkdir(parents=True)
+        (dist / "index.html").write_text(
+            "<!doctype html><meta charset='utf-8'><link rel='icon' href='data:,'><body style='margin:0;overflow:hidden'>"
+            f"<canvas id='c' width='1440' height='900'></canvas><script>{hook}"
+            f"const worker = new Worker(URL.createObjectURL(new Blob([{json.dumps(source)}])));"
+            "const canvas = document.getElementById('c').transferControlToOffscreen(); worker.postMessage(canvas, [canvas]);</script>",
+            encoding="utf-8",
+        )
+        rc, out, _ = run_bin(["verify", "--project", str(project), "--json"])
+        rep = json.loads(out)
+        if rc == 3:
+            results.append(f"SKIP [r2:worker_canvas] NOT RUN: {rep['reason']}")
+            return results
+        assert (rc, rep["reason"]) == (1 if expected else 0, expected), f"{name}: {rc} {rep['reason']} {rep['message']} {rep['playLoop']}"
+    results.append("PASS [r2:worker_canvas] frozen worker canvases fail with or without a status; animated ones pass by changing pixels")
+    return results
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory(prefix="maga_selftest_") as tmp:
         tmp_root = Path(tmp)
@@ -1935,8 +2083,9 @@ def main() -> int:
         v12 = test_v12_verify_and_gates(tmp_root)
         evidence = test_runtime_evidence_gates(tmp_root)
         v14 = test_v14_maga(tmp_root)
+        r2 = test_r2_english_cli_and_ai_mesh(tmp_root)
 
-    all_cases = happy + violations + unified + axes + gate_g_rea + v12 + evidence + v14
+    all_cases = happy + violations + unified + axes + gate_g_rea + v12 + evidence + v14 + r2
     skipped = sum(1 for line in all_cases if line.startswith("SKIP"))
     passed = len(all_cases) - skipped
     print("=== MAGA Self-Test Suite ===")

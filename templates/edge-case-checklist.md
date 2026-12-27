@@ -1,28 +1,28 @@
 # Edge-Case & Game-Breaking Safety Checklist
 
-모든 OpenGame 프로젝트는 릴리스 전 아래 8대 엣지케이스 가드레일을 구현하고 `opengame.json`의 `safetyGuards`에 검증 상태를 기록해야 합니다.
+Before release, every MAGA project implements the eight guardrails below and records their status in `safetyGuards` in `maga.json`. Older projects may still use `opengame.json`.
 
-- [ ] **1. OOB / 벽 뚫기 / 무한 낙하 (`kill_plane`, `boundary_wall`, `unstuck_rescue`)**
-  - Fixed Timestep (`1/60s`, `maxSubsteps <= 5`) + 고속 이동체 선택적 CCD 적용
-  - 4면 비가시 경계벽 및 지형 아래 낙하 임계면(`killPlaneY`)에서 마지막 안전 지면(`+0.3m`) 자동 구조(`stats.rescued == 0` 불변식)
-  - 3초 이상 낙하·진동·끼임 감지 시 자동/메뉴 Unstuck 복구
-- [ ] **2. 핵심 NPC 살해/적대/방해**
-  - `essential: true` 불사 설정, 또는 `fallbackProxy`(시체 쪽지/단말기/대리 NPC), 또는 `failForwardQuests` 대체 루트 중 최소 1개 보장
-- [ ] **3. 시퀀스 브레이킹 (`stateBasedTracking`)**
-  - 이벤트 순서 트리거 대신 상태 기반 추적(이미 조건 충족 시 즉시 완료/반응 분기)
-- [ ] **4. 소프트락 (진행 불가)**
-  - 필수 퀘스트 아이템 `non_droppable / non_sellable` 및 분실 시 Lost & Found 복구
-  - `opengame_lint.py`로 Quest DAG 도달성·사이클·막다른 노드 0건 통과
-- [ ] **5. 물리 버그 / 차량·오브젝트 끼임**
-  - 최대 속도/임펄스 클램프, 차량 전복 복구(Flip), 보행 통로 최소 폭 및 머리 위 여유 높이 검증
-- [ ] **6. 경제 악용 / 아이템 복제 (`Transaction Lock`)**
-  - 인벤토리 차감 커밋 → 월드 생성 → 저장 허용 원자 순서 준수
-  - Roblox 타깃: `ProfileStore` 세션 락킹 + `ProcessReceipt` `PurchaseId` 멱등 `UpdateAsync` 커밋
-- [ ] **7. 연타 / 동시 입력 / 일시정지 꼼수 (`input_debounce`)**
-  - FSM 전이 가드 + Input Buffer + Pause 시 시뮬레이션 틱 완전 동결
-- [ ] **8. 세이브/로드 손상 (`save_atomicity`)**
-  - 임시 파일 쓰기 → 플러시 → 원자적 스왑(`rename`) + `schemaVersion` 마이그레이션 + 로드 시 불변식 검증
-- [ ] **타깃별 추가 가드**
-  - WebGPU: `webgl2_fallback_tested`, `pso_prewarm`, `zero_gc_hot_loop`
-  - WebGL: `ios_vram_guard` (≤300MB), `webaudio_resume_on_gesture`
-  - Roblox: `server_authority` (`Workspace.AuthorityMode = Server`), `datastore_session_lock`, `process_receipt_idempotency`, `remote_rate_limit`, `streaming_enabled`
+- [ ] **1. Out of bounds, wall clipping and endless falling (`kill_plane`, `boundary_wall`, `unstuck_rescue`)**
+  - Use a fixed timestep (`1/60s`, `maxSubsteps <= 5`) and enable CCD selectively for fast objects.
+  - Add invisible boundary walls on four sides. Below the fall threshold (`killPlaneY`), return the player automatically to the last safe ground (`+0.3m`). In normal play the invariant is `stats.rescued == 0`.
+  - Detect falling, jittering or being stuck for 3 seconds or more, and recover automatically or through an Unstuck menu option.
+- [ ] **2. Killing, angering or blocking an essential NPC**
+  - Guarantee at least one of `essential: true` (cannot die), `fallbackProxy` (a note on the body, a terminal or a stand-in NPC) or an alternative route through `failForwardQuests`.
+- [ ] **3. Sequence breaking (`stateBasedTracking`)**
+  - Track state instead of event order. If a condition is already met, complete the step at once or branch to a matching reaction.
+- [ ] **4. Softlocks (progress becomes impossible)**
+  - Mark required quest items `non_droppable / non_sellable` and recover lost ones through Lost & Found.
+  - Pass `maga lint --project .` with zero unreachable quests, cycles or dead-end nodes in the quest DAG.
+- [ ] **5. Physics bugs and stuck vehicles or objects**
+  - Clamp maximum speed and impulse, let the player flip an overturned vehicle, and check minimum walkway width and headroom.
+- [ ] **6. Economy exploits and item duplication (`Transaction Lock`)**
+  - Keep the atomic order of committing the inventory deduction, spawning in the world, and then allowing a save.
+  - On Roblox, use `ProfileStore` session locking and commit the `PurchaseId` from `ProcessReceipt` with an idempotent `UpdateAsync`.
+- [ ] **7. Button mashing, simultaneous input and pause exploits (`input_debounce`)**
+  - Guard FSM transitions, use an input buffer, and freeze simulation ticks completely while paused.
+- [ ] **8. Damaged saves and failed loads (`save_atomicity`)**
+  - Write to a temporary file, flush it, then swap atomically (`rename`). Migrate by `schemaVersion` and check invariants on load.
+- [ ] **Additional guards per target**
+  - WebGPU needs `webgl2_fallback_tested`, `pso_prewarm` and `zero_gc_hot_loop`.
+  - WebGL needs `ios_vram_guard` (≤300MB) and `webaudio_resume_on_gesture`.
+  - Roblox needs `server_authority` (`Workspace.AuthorityMode = Server`), `datastore_session_lock`, `process_receipt_idempotency`, `remote_rate_limit` and `streaming_enabled`.

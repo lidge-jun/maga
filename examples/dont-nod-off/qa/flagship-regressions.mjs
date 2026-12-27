@@ -9,15 +9,30 @@ const root = new URL('../../', import.meta.url);
 const viral = {};
 const core = {};
 
-async function load(game, module) {
+async function load(game, module, lang = 'en') {
   const starter = new URL(game + '/starter/', root);
   const { build } = createRequire(new URL('package.json', starter))('esbuild');
   const src = fileURLToPath(new URL('src/' + module + '.ts', starter));
   const result = await build({ entryPoints: [src], bundle: true, format: 'esm', write: false });
-  return import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
+  const url = 'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64');
+  globalThis.location = { search: '?lang=' + lang };
+  try {
+    return await import(url + '#' + lang);
+  } finally {
+    delete globalThis.location;
+  }
 }
 
 for (const [index, game] of games.entries()) {
+  const { resolveLanguage } = await load(game, 'i18n');
+  const denied = () => { throw new Error('storage blocked'); };
+  assert.equal(resolveLanguage('?lang=en', () => 'ko', 'ko-KR'), 'en');
+  assert.equal(resolveLanguage('?lang=ko', denied, 'en-US'), 'ko');
+  assert.equal(resolveLanguage('?lang=bad', () => 'ko', 'en-US'), 'ko');
+  assert.equal(resolveLanguage('', () => 'en', 'ko-KR'), 'en');
+  assert.equal(resolveLanguage('', denied, 'KO-kr'), 'ko');
+  assert.equal(resolveLanguage('', () => null, 'fr-FR'), 'en');
+  assert.equal(resolveLanguage('', () => 'bad', 'kok'), 'en');
   const v = viral[game] = await load(game, 'runtime/viralLoop');
   const c = core[game] = await load(game, 'core/' + ['gameCore', 'catGameCore', 'nodGameCore'][index]);
   const base = 'https://example.org/maga/demos/' + game + '/';
@@ -84,22 +99,33 @@ for (const [i, mask] of replay.ghostInputs.entries()) {
 assert.deepEqual(replay.brokenItems, original.brokenItems);
 console.log('cat replay', positions.length, 'matching propProgress samples, final', replay.propProgress);
 
-for (let i = 0; i < 1000; i++) {
-  for (const hold of [true, false]) {
-    const s = play(cat, String(i));
-    for (let t = 0; t < 2500 && s.status === 'playing'; t++) {
-      cat.stepGame(s, { pushHeld: hold || s.ownerPhase === 'away', powerBatPressed: false });
-    }
-    assert.equal(s.status, hold ? 'caught' : 'cleared', 'seed ' + i);
-    assert.equal(s.caughtCount, hold ? 3 : 0);
-    assert.equal(s.hearts, hold ? 0 : 3);
-    if (!hold) {
-      assert.equal(s.brokenItems.length, 3);
-      assert(s.director.awayScale < 1 && s.director.warningScale < 1);
+for (const stage of [1, 2]) {
+  for (const bat of [false, true]) {
+    for (const hold of [true, false]) {
+      const outcomes = { cleared: 0, caught: 0, timeout: 0 };
+      for (let i = 0; i < 1000; i++) {
+        const s = cat.createInitialState(stage, String(i));
+        s.status = 'playing';
+        for (let t = 0; t < 2800 && s.status === 'playing'; t++) {
+          const pushHeld = hold || s.ownerPhase === 'away';
+          cat.stepGame(s, { pushHeld, powerBatPressed: bat && pushHeld });
+        }
+        outcomes[s.status]++;
+        if (s.status === 'caught') {
+          assert.equal(s.caughtCount, 3);
+          assert.equal(s.hearts, 0);
+        } else if (s.status === 'cleared' && !hold) {
+          assert.equal(s.caughtCount, 0);
+          assert.equal(s.hearts, 3);
+          assert.equal(s.brokenItems.length, s.stage.queue.length);
+          assert(s.director.awayScale < 1 && s.director.warningScale < 1);
+        }
+      }
+      console.log('Stage', stage, hold ? 'nonstop' : 'timed', { bat, ...outcomes });
+      assert.deepEqual(outcomes, { cleared: hold ? 0 : 1000, caught: hold ? 1000 : 0, timeout: 0 });
     }
   }
 }
-console.log('Stage 1, 1000 seeds each: held caught x3, 0 hearts | timed cleared 3 items, 3 hearts');
 
 const train = play(nod, 'impact');
 for (let i = 0; i < 120 && train.status === 'playing'; i++) nod.stepGame(train, lean(1));
@@ -166,8 +192,11 @@ const world = manifest('world/world-spec');
 const seat = world.spawns[0];
 assert.deepEqual([seat.assetId, ...seat.headAssetIds, ...world.props.map(p => p.assetId)].sort(),
   assets.filter(a => a.role !== 'ui').map(a => a.id).sort());
+const nodKo = await load('dont-nod-off', 'core/nodGameCore', 'ko');
+assert.equal(nod.getStageConfig(4).name, 'Last Train 11:58');
+assert.equal(nodKo.getStageConfig(4).routeLabel, '홍대 ▶ 시청');
 for (const row of manifest('design/fun-spec').stageLadder) {
-  const { id, name, durationSec, failAngleDeg, distanceM } = nod.getStageConfig(row.stage);
+  const { id, name, durationSec, failAngleDeg, distanceM } = nodKo.getStageConfig(row.stage);
   const { twist, ...actual } = row;
   assert.deepEqual(actual, { stage: id, name, durationSec, failAngleDeg, distanceM });
 }

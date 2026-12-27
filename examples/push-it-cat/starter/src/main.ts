@@ -1,3 +1,4 @@
+import { bindLanguage, tr } from './i18n';
 import * as THREE from 'three';
 import {
   CLIFF_X,
@@ -242,11 +243,11 @@ function drawReceiptCard(
 
   g.fillStyle = '#2B1E16';
   g.font = '900 17px -apple-system, BlinkMacSystemFont, sans-serif';
-  g.fillText('집사 파손 청구서', rx0 + 18, 56);
+  g.fillText(tr("Damage Receipt", '집사 파손 청구서'), rx0 + 18, 56);
 
   g.fillStyle = '#7A6354';
   g.font = '700 11px -apple-system, BlinkMacSystemFont, sans-serif';
-  g.fillText(`${state.stage.code} ${state.stage.name} · ${state.seed}`, rx0 + 18, 76);
+  g.fillText(`${state.stage.code} ${state.stage.name} · ${state.seed}`, rx0 + 18, 76, rw - 36);
 
   g.strokeStyle = 'rgba(43, 30, 22, 0.28)';
   g.setLineDash([4, 4]);
@@ -260,7 +261,7 @@ function drawReceiptCard(
   g.font = '700 13px -apple-system, BlinkMacSystemFont, sans-serif';
   if (items.length === 0) {
     g.fillStyle = '#8B7261';
-    g.fillText('파손 품목 없음 (현행범 검거)', rx0 + 18, 120);
+    g.fillText(tr("Nothing broken", '파손 품목 없음 (현행범 검거)'), rx0 + 18, 120);
   } else {
     items.slice(0, 6).forEach((item, idx) => {
       const y = 118 + idx * 25;
@@ -281,7 +282,7 @@ function drawReceiptCard(
 
   g.fillStyle = '#2B1E16';
   g.font = '900 13px -apple-system, BlinkMacSystemFont, sans-serif';
-  g.fillText('합계 TOTAL', rx0 + 18, h - 48);
+  g.fillText(tr("TOTAL", '합계'), rx0 + 18, h - 48);
   g.textAlign = 'right';
   g.fillStyle = state.status === 'cleared' ? '#D45430' : '#C82333';
   g.font = '900 21px -apple-system, BlinkMacSystemFont, sans-serif';
@@ -292,11 +293,11 @@ function drawReceiptCard(
   const colX = 342;
   g.fillStyle = '#644D3E';
   g.font = '800 12px -apple-system, BlinkMacSystemFont, sans-serif';
-  g.fillText(`PUSH IT, CAT! · ${state.stage.difficultyLabel}`, colX, 50);
+  g.fillText(`${tr('PUSH IT, CAT!', '집사 몰래 밀어')} · ${state.stage.difficultyLabel}`, colX, 50);
 
   g.fillStyle = '#2B1E16';
   g.font = '900 22px -apple-system, BlinkMacSystemFont, sans-serif';
-  g.fillText(getRankTitle(state), colX, 84);
+  g.fillText(getRankTitle(state), colX, 84, w - colX - 16);
 
   g.fillStyle = state.status === 'cleared' ? '#D45430' : '#C82333';
   g.font = '900 40px -apple-system, BlinkMacSystemFont, sans-serif';
@@ -304,10 +305,10 @@ function drawReceiptCard(
 
   g.fillStyle = '#4B372B';
   g.font = '700 13px -apple-system, BlinkMacSystemFont, sans-serif';
-  g.fillText(`파손 ${items.length}/${state.stage.queue.length}개 · 시치미 ${state.nerveSaves}회`, colX, 174);
+  g.fillText(`${tr('Broken', '파손')} ${items.length}/${state.stage.queue.length} · ${tr('Close calls', '시치미')} ${state.nerveSaves}`, colX, 174);
   g.fillStyle = '#7A6354';
   g.font = '600 12px -apple-system, BlinkMacSystemFont, sans-serif';
-  g.fillText(`시간 ${state.elapsedSec.toFixed(1)}초 · 발각 ${state.caughtCount}회`, colX, 196);
+  g.fillText(`${tr('Time', '시간')} ${state.elapsedSec.toFixed(1)}${tr('s', '초')} · ${tr('Caught', '발각')} ${state.caughtCount}`, colX, 196);
 
   // Stamp the actual illustrated cat sprite right onto the bottom-right corner!
   if (catStampImg && catStampImg.complete && catStampImg.naturalWidth > 0) {
@@ -635,11 +636,8 @@ function bootstrap(): void {
 
   function syncMotionBtn(): void {
     motionBtn.setAttribute('aria-pressed', reducedMotion ? 'true' : 'false');
-    motionLabelEl.textContent = reducedMotion ? '흔들림 꺼짐' : '흔들림 켜짐';
+    motionLabelEl.textContent = reducedMotion ? tr('Shake off', '흔들림 꺼짐') : tr('Shake on', '흔들림 켜짐');
   }
-  syncMotionBtn();
-
-  seedBadge.textContent = urlGhost ? `GHOST · ${urlSeed}` : `TODAY · ${urlSeed}`;
 
   let toastTimer = 0;
   function showToast(msg: string): void {
@@ -672,8 +670,8 @@ function bootstrap(): void {
       btn.dataset.stageId = String(st.id);
 
       const bestMarkup = rec?.cleared
-        ? `<span class="stage-best">완료</span>`
-        : `<span class="stage-lv">${st.queue.length}개·${st.timeLimitSec}s</span>`;
+        ? `<span class="stage-best">${tr('Clear', '완료')}</span>`
+        : `<span class="stage-lv">${st.queue.length}${tr(' items', '개')} · ${st.timeLimitSec}${tr('s', '초')}</span>`;
 
       btn.innerHTML = `
         <div class="stage-card-top">
@@ -687,8 +685,9 @@ function bootstrap(): void {
       stageGridEl.appendChild(btn);
     }
 
+    stageGridEl.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const active = getStageConfig(selectedStageId);
-    startBtnLabelEl.textContent = `${active.code} ${active.name} 시작`;
+    startBtnLabelEl.textContent = tr(`Start · ${active.code} ${active.name}`, `${active.code} ${active.name} 시작`);
   }
 
   function renderHearts(): void {
@@ -711,8 +710,9 @@ function bootstrap(): void {
     selectedStageId = Math.max(1, Math.min(STAGES.length, stageId));
     if (state.status === 'ready') {
       resetRun(false, selectedStageId);
+    } else {
+      renderStageSelector();
     }
-    renderStageSelector();
   }
 
   function resetRun(autoStart: boolean, stageId = selectedStageId): void {
@@ -747,7 +747,7 @@ function bootstrap(): void {
 
   function updateHud(): void {
     billEl.textContent = formatKrw(state.totalDamageKrw);
-    timerEl.textContent = `${state.timeRemainingSec.toFixed(1)}s`;
+    timerEl.textContent = `${state.timeRemainingSec.toFixed(1)}${tr('s', '초')}`;
     timerEl.classList.toggle('low', state.timeRemainingSec <= 8);
     const idxDisplay = Math.min(state.stage.queue.length, state.currentIndex + 1);
     propEl.textContent = `${state.prop.name} (${idxDisplay}/${state.stage.queue.length})`;
@@ -757,16 +757,16 @@ function bootstrap(): void {
 
     if (state.status === 'playing') {
       if (state.ownerPhase === 'watching') {
-        ownerBannerEl.textContent = '집사 감시 중 — 손 떼고 시치미!';
+        ownerBannerEl.textContent = tr("Watching! Paws off!", '집사 감시 중 — 손 떼고 시치미!');
         ownerBannerEl.className = 'watching';
         vignetteEl.className = reducedMotion ? '' : 'watch';
       } else if (state.ownerPhase === 'warning') {
-        ownerBannerEl.textContent = '고개 돌리는 중 — 주의!';
+        ownerBannerEl.textContent = tr("Turning! Let go!", '고개 돌리는 중 — 주의!');
         ownerBannerEl.className = 'warning';
         vignetteEl.className = reducedMotion ? '' : 'warn';
       } else {
         ownerBannerEl.textContent =
-          state.stage.friction < 3.0 ? '집사 딴짓 중 — 미끄러운 관성 주의!' : '집사 딴짓 중 — 지금 미세요';
+          state.stage.friction < 3.0 ? tr("Push now! Slippery surface!", '집사 딴짓 중 — 미끄러운 관성 주의!') : tr("Looking away — push now!", '집사 딴짓 중 — 지금 미세요');
         ownerBannerEl.className = '';
         vignetteEl.className = '';
       }
@@ -775,15 +775,15 @@ function bootstrap(): void {
     }
   }
 
-  function openResultCard(): void {
-    if (state.status === 'cleared') {
+  function openResultCard(record = true): void {
+    if (record && state.status === 'cleared') {
       stageRecords = saveStageRecord(state.stageId, state.totalDamageKrw, state.elapsedSec);
       renderStageSelector();
     }
     const isCleared = state.status === 'cleared';
     isPaused = false;
     pauseOverlay.classList.add('hidden');
-    resultStamp.textContent = isCleared ? '파손 완료' : state.status === 'caught' ? '현장 검거' : '시간 초과';
+    resultStamp.textContent = isCleared ? tr("SMASHED", '파손 완료') : state.status === 'caught' ? tr("CAUGHT", '현장 검거') : tr("TIME UP", '시간 초과');
     resultStamp.className = `ink-stamp ${isCleared ? 'cleared' : 'caught'}`;
     resultTitle.textContent = getRankTitle(state);
     resultSummary.textContent = formatResultSummary(state);
@@ -791,7 +791,7 @@ function bootstrap(): void {
     const hasNext = isCleared && state.stageId < STAGES.length;
     nextStageBtn.style.display = hasNext ? 'inline-flex' : 'none';
     if (hasNext) {
-      nextStageLabel.textContent = '다음 단계';
+      nextStageLabel.textContent = tr("Next", '다음 단계');
       retryModalBtn.className = 'game-btn game-btn-wood';
     } else {
       retryModalBtn.className = 'game-btn game-btn-terracotta';
@@ -946,7 +946,7 @@ function bootstrap(): void {
   muteBtn.addEventListener('click', () => {
     unlockAudio();
     const isMuted = toggleMute();
-    muteLabelEl.textContent = isMuted ? '소리 꺼짐' : '소리 켜짐';
+    muteLabelEl.textContent = isMuted ? tr('Sound off', '소리 꺼짐') : tr('Sound on', '소리 켜짐');
   });
   motionBtn.addEventListener('click', () => {
     reducedMotion = !reducedMotion;
@@ -956,28 +956,28 @@ function bootstrap(): void {
   document.getElementById('btn-share')!.addEventListener('click', () => {
     const ghost = getEncodedGhost(state);
     const url = buildChallengeUrl(window.location.href, state.seed, state.stageId, ghost);
-    const text = `[집사 몰래 밀어 · ${state.stage.code} ${state.stage.name}] ${getRankTitle(state)} — 파손 청구액 ${formatKrw(state.totalDamageKrw)}!`;
+    const text = `[${document.title} · ${state.stage.code} ${state.stage.name}] ${getRankTitle(state)} — ${tr('Damage', '파손 청구액')} ${formatKrw(state.totalDamageKrw)}!`;
 
     shareCanvas.toBlob(async (blob) => {
       try {
         if (blob && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
           const file = new File([blob], `push-it-cat-stage${state.stageId}.png`, { type: 'image/png' });
           if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-            await navigator.share({ title: '집사 몰래 밀어', text, url, files: [file] });
-            shareFeedback.textContent = '파손 영수증 PNG와 도전 링크를 공유했습니다.';
+            await navigator.share({ title: tr("Push It, Cat!", '집사 몰래 밀어'), text, url, files: [file] });
+            shareFeedback.textContent = tr("Receipt PNG and challenge link shared.", '파손 영수증 PNG와 도전 링크를 공유했습니다.');
             return;
           }
         }
       } catch {
         // Fallback below
       }
-      const mode = await shareOrCopyResult({ title: '집사 몰래 밀어', text, url });
+      const mode = await shareOrCopyResult({ title: tr("Push It, Cat!", '집사 몰래 밀어'), text, url });
       shareFeedback.textContent =
         mode === 'shared'
-          ? '공유 창을 열었습니다.'
+          ? tr("Share sheet opened.", '공유 창을 열었습니다.')
           : mode === 'copied'
-            ? '청구서 문구와 도전 링크를 복사했습니다.'
-            : '영수증 PNG 버튼으로 이미지를 저장해 공유하세요.';
+            ? tr("Receipt and challenge link copied.", '청구서 문구와 도전 링크를 복사했습니다.')
+            : tr("Use Save to share the receipt image.", '영수증 PNG 버튼으로 이미지를 저장해 공유하세요.');
     }, 'image/png');
   });
 
@@ -986,7 +986,7 @@ function bootstrap(): void {
     a.download = `push-it-cat-stage${state.stageId}-${state.totalDamageKrw}krw.png`;
     a.href = shareCanvas.toDataURL('image/png');
     a.click();
-    shareFeedback.textContent = '파손 영수증 PNG를 저장했습니다.';
+    shareFeedback.textContent = tr("Receipt PNG saved.", '파손 영수증 PNG를 저장했습니다.');
   });
 
   window.addEventListener('resize', () => {
@@ -994,6 +994,16 @@ function bootstrap(): void {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
+  bindLanguage(() => {
+    seedBadge.textContent = `${urlGhost ? tr('GHOST', '고스트') : tr('TODAY', '오늘')} · ${urlSeed}`;
+    muteLabelEl.textContent = getAudioState() === 'muted' ? tr('Sound off', '소리 꺼짐') : tr('Sound on', '소리 켜짐');
+    syncMotionBtn();
+    shareFeedback.textContent = '';
+    toastEl.classList.remove('show');
+    renderStageSelector();
+    updateHud();
+    if (!resultOverlay.classList.contains('hidden')) openResultCard(false);
+  });
   resetRun(false, selectedStageId);
 
   function syncShards(): void {
@@ -1107,14 +1117,14 @@ function bootstrap(): void {
       if (state.catBody) smoothCatX = state.catBody.x;
       if (ev.catRescued) {
         smoothCatX = CAT_PERCH_X;
-        showToast('식탁 위로 다시 올라왔습니다');
+        showToast(tr("Back on the table!", '식탁 위로 다시 올라왔습니다'));
       }
 
       if (ev.ownerWarned) {
         playOwnerWarningTick(ev.feintDoubleCheck);
         ownerPopScale = 1.08;
       }
-      if (ev.feintDoubleCheck) showToast('가짜 턴 — 집사가 다시 돌아봅니다!');
+      if (ev.feintDoubleCheck) showToast(tr("Fake turn! Another glance!", '속임 동작 — 집사가 다시 돌아봅니다!'));
       if (ev.ownerTurned) {
         playOwnerStareChord();
         ownerPopScale = 1.12;
@@ -1128,11 +1138,11 @@ function bootstrap(): void {
         playCaughtSpritz();
         renderHearts();
         triggerWaterSpray(smoothCatX);
-        showToast('현행범 발각 — 분무기 물세례!');
+        showToast(tr("Caught! Here comes the spray!", '현행범 발각 — 분무기 물세례!'));
       }
       if (ev.nerveSave) {
         playNervePurr();
-        showToast('아슬아슬 시치미 성공!');
+        showToast(tr("Close call! You fooled them!", '아슬아슬 시치미 성공!'));
       }
       if (ev.finished === 'cleared') playStageClear();
       if (ev.openResult) openResultCard();

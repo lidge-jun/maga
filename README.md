@@ -11,7 +11,7 @@ MAGA (formerly OpenGame) is an engine-agnostic game development skill for coding
 | [Preview](docs/assets/dont-nod-off-preview.jpg) · [Source](examples/dont-nod-off) | [Preview](docs/assets/push-it-cat-preview.jpg) · [Source](examples/push-it-cat) | [Preview](docs/assets/cheese-dash-preview.jpg) · [Source](examples/cheese-dash) |
 | [Ship gate · PASS required](https://github.com/lidge-jun/maga/actions/workflows/pages.yml) | [Ship gate · PASS required](https://github.com/lidge-jun/maga/actions/workflows/pages.yml) | [Ship gate · PASS required](https://github.com/lidge-jun/maga/actions/workflows/pages.yml) |
 
-Each published arcade build must pass `maga verify --ship` for all three games. Follow **Verification log** in the arcade footer for that build’s results. [Check the latest CI run](https://github.com/lidge-jun/maga/actions/workflows/ci.yml) for changes since deployment.
+All three demos have an EN/KO language toggle. Each published arcade build must pass `maga verify --ship` for all three games. Follow **Verification log** in the arcade footer for that build’s results. [Check the latest CI run](https://github.com/lidge-jun/maga/actions/workflows/ci.yml) for changes since deployment.
 
 ## 30-second quickstart
 
@@ -82,7 +82,7 @@ The starter is a draft. Replace sample data in the design, world, quest and asse
 
 Run `maga lint --project . --ship` on every target. On web, `maga verify --project . --ship` first drives the built game through the Chrome DevTools Protocol, checks the canvas separately from the surrounding page, captures desktop and mobile views and writes `qa/visual-report.json`. It then runs ship lint. Rebuild and verify after changes so the report and evidence hashes stay current. Exit code 3 means `NOT_RUN`.
 
-**A pass clears only the automated checks.** Have a person play the build, judge the visuals and decide whether it is fun. For 3D humanoids, record human approval against the contact-sheet hash in `qa/visual-signoff.json`. Review the actual license terms for your use case. The firewall only sees declared metadata.
+**A pass clears only the automated checks.** Have a person play the build, judge the visuals and decide whether it is fun. For 3D humanoids, record human approval against the contact-sheet hash in `qa/visual-signoff.json`. Review the actual license terms for your use case. The firewall only sees declared metadata. AI 3D postprocessing checks recognize known generators and declared `ai-3d` or `image-to-3d` pipelines, so an asset from a custom generator should declare an AI 3D pipeline.
 
 ## 11 target profiles
 

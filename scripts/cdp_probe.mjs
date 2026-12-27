@@ -373,7 +373,7 @@ function counterDelta(from, to) {
 }
 
 /** Start the game, send real input and measure whether it runs. gameplayEvidence() runs before the retry test. */
-async function runPlayLoop({ page, evalJson, game, gameplayEvidence }) {
+async function runPlayLoop({ page, evalJson, game, hashCanvas, gameplayEvidence }) {
   const read = () => evalJson(`(${readLiveness})()`);
   const callHook = (names) => evalJson(`(${callGameHook})(${JSON.stringify(names)})`);
   const statusOf = (s) => String(s.status ?? '').trim().toLowerCase();
@@ -444,16 +444,33 @@ async function runPlayLoop({ page, evalJson, game, gameplayEvidence }) {
   await sleep(AFTER_INPUT_MS);
   const moved = (base) => (s) => (counterDelta(base.fixedTicks, s.fixedTicks) ?? counterDelta(base.rafFrames, s.rafFrames)) > 0;
   const after = await waitUntil(moved(from), SLOW_RENDERER_WAIT_MS);
+  const ticksDelta = counterDelta(from.fixedTicks, after.fixedTicks);
+  const rafDelta = counterDelta(from.rafFrames, after.rafFrames);
+  // A worker's frames cannot be counted here. Without fixedTicks, only changing canvas pixels show that it runs.
+  let offscreenCanvasChanged = null;
+  if (after.offscreenCanvas && ticksDelta === null && !(rafDelta > 0)) {
+    offscreenCanvasChanged = false;
+    let previous = await hashCanvas();
+    for (let i = 0; i < 4 && previous && !offscreenCanvasChanged; i += 1) {
+      for (const name of GAMEPLAY_KEYS) await key(name, i % 2 ? 'keyUp' : 'keyDown');
+      await sleep(KEY_HOLD_MS);
+      const current = await hashCanvas();
+      offscreenCanvasChanged = current !== null && current !== previous;
+      previous = current;
+    }
+    for (const name of GAMEPLAY_KEYS) await key(name, 'keyUp');
+  }
   const result = {
-    started: reportsStatus ? !isWaiting(after) || !isWaiting(from) : moved(from)(after),
+    started: reportsStatus ? !isWaiting(after) || !isWaiting(from) : moved(from)(after) || offscreenCanvasChanged === true,
     startMethod,
     inputSent: true,
     inputs: GAMEPLAY_KEYS,
     qaHook: game.qaHook || game.diagnostics,
-    ticksDelta: counterDelta(from.fixedTicks, after.fixedTicks),
-    rafDelta: counterDelta(from.rafFrames, after.rafFrames),
+    ticksDelta,
+    rafDelta,
     sampleMs: Date.now() - sampleStart,
     offscreenCanvas: after.offscreenCanvas,
+    offscreenCanvasChanged,
     retryTested: false,
     retryOk: null,
     pauseTested: false,
@@ -600,11 +617,27 @@ async function probe(opts) {
     return { vw, vh, clipped: await evalJson(`(${auditClipping})(${vw}, ${vh})`) };
   };
 
-  const capture = async (name, clip = undefined) => {
+  const screenshot = async (clip = undefined) => {
     const shot = await page.send('Page.captureScreenshot', { format: 'png', ...(clip ? { clip: { ...clip, scale: 1 } } : {}) });
-    const buf = Buffer.from(shot.data, 'base64');
+    return Buffer.from(shot.data, 'base64');
+  };
+
+  const capture = async (name, clip = undefined) => {
+    const buf = await screenshot(clip);
     fs.writeFileSync(path.join(opts.captureDir, name), buf);
     return sha256Buffer(buf);
+  };
+
+  /** Run use(rect) while only the canvas is visible. Returns null when the page shows no canvas. */
+  const withIsolatedCanvas = async (use) => {
+    const rect = await evalJson(`(${isolateCanvas})()`);
+    if (!rect) return null;
+    try {
+      await sleep(120);
+      return await use(rect);
+    } finally {
+      await evalJson('window.__MAGA_PROBE_RESTORE__?.()');
+    }
   };
 
   await setViewport(1440, 900, false);
@@ -711,16 +744,13 @@ async function probe(opts) {
     page,
     evalJson,
     game,
+    hashCanvas: () => withIsolatedCanvas(async (rect) => sha256Buffer(await screenshot(rect))),
     gameplayEvidence: async () => {
       captures['qa/captures/gameplay-1440.png'] = await capture('gameplay-1440.png');
-      canvasRect = await evalJson(`(${isolateCanvas})()`);
-      if (!canvasRect) return;
-      try {
-        await sleep(120);
-        captures['qa/captures/canvas-1440.png'] = await capture('canvas-1440.png', canvasRect);
-      } finally {
-        await evalJson('window.__MAGA_PROBE_RESTORE__?.()');
-      }
+      await withIsolatedCanvas(async (rect) => {
+        canvasRect = rect;
+        captures['qa/captures/canvas-1440.png'] = await capture('canvas-1440.png', rect);
+      });
     },
   });
 

@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import {
   createKeyedRng,
   EscalationDirector,
@@ -31,7 +32,7 @@ export interface FragilePropSpec {
 export const PROP_CATALOG: Record<PropKind, FragilePropSpec> = {
   mug: {
     kind: 'mug',
-    name: '세라믹 머그컵',
+    get name() { return tr('Mug', '세라믹 머그컵'); },
     priceKrw: 18000,
     weight: 0.85,
     colorHex: 0xf4efe6,
@@ -39,7 +40,7 @@ export const PROP_CATALOG: Record<PropKind, FragilePropSpec> = {
   },
   wineglass: {
     kind: 'wineglass',
-    name: '크리스탈 와인잔',
+    get name() { return tr('Wine glass', '크리스탈 와인잔'); },
     priceKrw: 42000,
     weight: 0.72,
     colorHex: 0xe2f1ff,
@@ -47,7 +48,7 @@ export const PROP_CATALOG: Record<PropKind, FragilePropSpec> = {
   },
   cactus: {
     kind: 'cactus',
-    name: '테라코타 선인장',
+    get name() { return tr('Cactus', '테라코타 선인장'); },
     priceKrw: 29000,
     weight: 1.25,
     colorHex: 0xc8643c,
@@ -55,7 +56,7 @@ export const PROP_CATALOG: Record<PropKind, FragilePropSpec> = {
   },
   vase: {
     kind: 'vase',
-    name: '청자 꽃병',
+    get name() { return tr('Vase', '청자 꽃병'); },
     priceKrw: 120000,
     weight: 1.38,
     colorHex: 0x5ba39c,
@@ -63,7 +64,7 @@ export const PROP_CATALOG: Record<PropKind, FragilePropSpec> = {
   },
   fishbowl: {
     kind: 'fishbowl',
-    name: '유리 어항',
+    get name() { return tr('Fishbowl', '유리 어항'); },
     priceKrw: 185000,
     weight: 1.52,
     colorHex: 0xbae6fd,
@@ -71,7 +72,7 @@ export const PROP_CATALOG: Record<PropKind, FragilePropSpec> = {
   },
   figure: {
     kind: 'figure',
-    name: '한정판 피규어',
+    get name() { return tr('Figurine', '한정판 피규어'); },
     priceKrw: 340000,
     weight: 1.45,
     colorHex: 0xf8fafc,
@@ -102,10 +103,10 @@ export interface StageConfig {
 export const STAGES: readonly StageConfig[] = [
   {
     id: 1,
-    code: 'STAGE 01',
-    name: '아침 식탁',
-    subtitle: '정직한 경고 · 머그와 와인잔',
-    difficultyLabel: 'Lv.1',
+    get code() { return tr('STAGE 01', '스테이지 01'); },
+    get name() { return tr('Breakfast', '아침 식탁'); },
+    get subtitle() { return tr('Mug and wine glass', '정직한 경고 · 머그와 와인잔'); },
+    get difficultyLabel() { return tr('Lv.1', '1단계'); },
     timeLimitSec: 36,
     maxHearts: 3,
     friction: 7.5,
@@ -121,17 +122,17 @@ export const STAGES: readonly StageConfig[] = [
   },
   {
     id: 2,
-    code: 'STAGE 02',
-    name: '재택 책상',
-    subtitle: '무거운 화분 · 빠른 곁눈질',
-    difficultyLabel: 'Lv.2',
+    get code() { return tr('STAGE 02', '스테이지 02'); },
+    get name() { return tr('Home Office', '재택 책상'); },
+    get subtitle() { return tr('Heavy pot, quick looks', '무거운 화분 · 빠른 곁눈질'); },
+    get difficultyLabel() { return tr('Lv.2', '2단계'); },
     timeLimitSec: 42,
     maxHearts: 3,
     friction: 6.2,
     tableToneHex: 0x314050,
     tableRoughness: 0.70,
     awayMinSec: 1.35,
-    awayMaxSec: 2.30,
+    awayMaxSec: 1.95,
     warningSec: 0.52,
     watchMinSec: 1.05,
     watchMaxSec: 1.60,
@@ -140,10 +141,10 @@ export const STAGES: readonly StageConfig[] = [
   },
   {
     id: 3,
-    code: 'STAGE 03',
-    name: '거실 진열장',
-    subtitle: '고가 도자기 · 가짜 턴 페인트',
-    difficultyLabel: 'Lv.3',
+    get code() { return tr('STAGE 03', '스테이지 03'); },
+    get name() { return tr('Showcase', '거실 진열장'); },
+    get subtitle() { return tr('Fine china, fake turns', '고가 도자기 · 속임 동작'); },
+    get difficultyLabel() { return tr('Lv.3', '3단계'); },
     timeLimitSec: 48,
     maxHearts: 3,
     friction: 5.0,
@@ -159,10 +160,10 @@ export const STAGES: readonly StageConfig[] = [
   },
   {
     id: 4,
-    code: 'STAGE 04',
-    name: '대리석 와인바',
-    subtitle: '미끄러운 관성 · 미리 손 떼기 필수',
-    difficultyLabel: 'Lv.4',
+    get code() { return tr('STAGE 04', '스테이지 04'); },
+    get name() { return tr('Wine Bar', '대리석 와인바'); },
+    get subtitle() { return tr('Slick marble. Let go early!', '미끄러워요 · 미리 손 떼기'); },
+    get difficultyLabel() { return tr('Lv.4', '4단계'); },
     timeLimitSec: 50,
     maxHearts: 3,
     friction: 2.45, // Real slippery marble inertia!
@@ -178,10 +179,10 @@ export const STAGES: readonly StageConfig[] = [
   },
   {
     id: 5,
-    code: 'STAGE 05',
-    name: '한정판 선반',
-    subtitle: '기회 2회 · 유리 선반 · 0.34s 경고',
-    difficultyLabel: 'Lv.5',
+    get code() { return tr('STAGE 05', '스테이지 05'); },
+    get name() { return tr('Top Shelf', '한정판 선반'); },
+    get subtitle() { return tr('2 lives · 0.34s warning', '기회 2회 · 경고 0.34초'); },
+    get difficultyLabel() { return tr('Lv.5', '5단계'); },
     timeLimitSec: 55,
     maxHearts: 2,
     friction: 1.85, // Ultra-slippery glass shelf!
@@ -365,26 +366,35 @@ export function formatKrw(amount: number): string {
 }
 
 export function getRankTitle(state: GameState): string {
-  if (state.status === 'caught') return '분무기 엔딩 · 현행범 검거';
-  if (state.status === 'timeout') return '집사 퇴근 엔딩 · 시간 초과';
+  if (state.status === 'caught') return tr("Caught Red-Pawed", '분무기 엔딩 · 현행범 검거');
+  if (state.status === 'timeout') return tr("Out of Time", '집사 퇴근 엔딩 · 시간 초과');
   if (state.caughtCount === 0 && state.nerveSaves >= 2) {
-    return state.stageId >= 5 ? '전설의 완전범죄 주인님' : '뻔뻔한 천재 파괴묘';
+    return state.stageId >= 5 ? tr("The Purrfect Crime", '전설의 완전범죄 주인님') : tr("Master of Mischief", '뻔뻔한 천재 파괴묘');
   }
-  if (state.caughtCount === 0) return '무실점 시치미 마스터';
-  return '아슬아슬 테이블 청소부';
+  if (state.caughtCount === 0) return tr("Picture of Innocence", '무실점 시치미 마스터');
+  return tr("Table Sweeper", '아슬아슬 테이블 청소부');
 }
 
 export function formatResultSummary(state: GameState): string {
   const broken = state.brokenItems.length;
   const total = state.stage.queue.length;
   if (state.status === 'cleared') {
-    return `${state.stage.code} ${state.stage.name} ${total}개 완파 · 총 파손액 ${formatKrw(state.totalDamageKrw)} (시치미 ${state.nerveSaves}회)`;
+    return tr(
+      `${state.stage.code} ${state.stage.name} · All ${total} smashed · ${formatKrw(state.totalDamageKrw)} · Close calls: ${state.nerveSaves}`,
+      `${state.stage.code} ${state.stage.name} ${total}개 완파 · 총 파손액 ${formatKrw(state.totalDamageKrw)} (시치미 ${state.nerveSaves}회)`,
+    );
   }
   const remainCm = Math.max(1, Math.round((1 - Math.min(1, state.propProgress)) * 45));
   if (state.status === 'caught') {
-    return `${state.prop.name} 끝자락 ${remainCm}cm 남기고 현행범으로 들켰습니다! (${broken}/${total} 파손 · ${formatKrw(state.totalDamageKrw)})`;
+    return tr(
+      `Caught with ${remainCm} cm to go! ${state.prop.name} · ${broken}/${total} broken · ${formatKrw(state.totalDamageKrw)}`,
+      `${state.prop.name} 끝자락 ${remainCm}cm 남기고 현행범으로 들켰습니다! (${broken}/${total} 파손 · ${formatKrw(state.totalDamageKrw)})`,
+    );
   }
-  return `시간 종료! ${state.prop.name} ${remainCm}cm 남기고 실패 (${broken}/${total} 파손 · ${formatKrw(state.totalDamageKrw)})`;
+  return tr(
+    `Time’s up! ${state.prop.name} · ${remainCm} cm to go · ${broken}/${total} broken · ${formatKrw(state.totalDamageKrw)}`,
+    `시간 종료! ${state.prop.name} ${remainCm}cm 남기고 실패 (${broken}/${total} 파손 · ${formatKrw(state.totalDamageKrw)})`,
+  );
 }
 
 export function createInitialState(
@@ -673,8 +683,8 @@ export function stepGame(state: GameState, input: PlayerInput, dt = FIXED_DT): S
   } else if (canAct && input.pushHeld) {
     state.pawExtend = Math.min(1, state.pawExtend + dt * 11.5);
     const pushAccel = 2.65 / state.prop.weight;
-    // The tutorial gives the owner time to check each item before it reaches the lip.
-    const pushSpeed = state.stageId === 1 ? 0.30 : 1.05;
+    // Both introductory tables leave time for a gaze check before a held push can clear the queue.
+    const pushSpeed = state.stageId === 1 ? 0.30 : state.stageId === 2 ? 0.45 : 1.05;
     state.propVel = Math.min(pushSpeed / state.prop.weight, state.propVel + pushAccel * dt);
   } else {
     state.pawExtend = Math.max(0, state.pawExtend - dt * 13.5);
@@ -716,9 +726,10 @@ export function stepGame(state: GameState, input: PlayerInput, dt = FIXED_DT): S
     // Floor impact -> SHATTER!
     if (state.propY <= -1.62) {
       state.propY = -1.62;
+      const brokenProp = state.prop;
       const broken: BrokenReceiptItem = {
-        name: state.prop.name,
-        priceKrw: state.prop.priceKrw,
+        get name() { return brokenProp.name; },
+        priceKrw: brokenProp.priceKrw,
       };
       state.brokenItems.push(broken);
       state.director.step(state.brokenItems.length);

@@ -1,3 +1,4 @@
+import { tr } from '../i18n';
 import {
   makeInitialCheesePolygon,
   polygonArea,
@@ -54,10 +55,10 @@ export interface StageConfig {
 export const STAGES: readonly StageConfig[] = [
   {
     id: 1,
-    code: 'STAGE 01',
-    name: '조식 도마',
-    subtitle: '수직 찹 · 가벼운 사선',
-    difficultyLabel: 'Lv.1',
+    get code() { return tr('STAGE 01', '스테이지 01'); },
+    get name() { return tr('Breakfast', '조식 도마'); },
+    get subtitle() { return tr('Chops and angled cuts', '수직 찹 · 가벼운 사선'); },
+    get difficultyLabel() { return tr('Lv.1', '1단계'); },
     goalDistanceM: 3.0,
     minSurvivalPct: 15,
     baseSpeedMps: 0.115,
@@ -77,10 +78,10 @@ export const STAGES: readonly StageConfig[] = [
   },
   {
     id: 2,
-    code: 'STAGE 02',
-    name: '런치 러시',
-    subtitle: '예측 조준 · 더블 핀셋 협공',
-    difficultyLabel: 'Lv.2',
+    get code() { return tr('STAGE 02', '스테이지 02'); },
+    get name() { return tr('Lunch Rush', '런치 러시'); },
+    get subtitle() { return tr('Aimed cuts and pincers', '예측 조준 · 더블 핀셋 협공'); },
+    get difficultyLabel() { return tr('Lv.2', '2단계'); },
     goalDistanceM: 4.0,
     minSurvivalPct: 15,
     baseSpeedMps: 0.132,
@@ -100,10 +101,10 @@ export const STAGES: readonly StageConfig[] = [
   },
   {
     id: 3,
-    code: 'STAGE 03',
-    name: '다이닝 크로스',
-    subtitle: 'X자 교차 사선 · 3연타 콤보',
-    difficultyLabel: 'Lv.3',
+    get code() { return tr('STAGE 03', '스테이지 03'); },
+    get name() { return tr('Cross Cuts', '다이닝 크로스'); },
+    get subtitle() { return tr('Cross cuts in threes', 'X자 교차 사선 · 3연타 콤보'); },
+    get difficultyLabel() { return tr('Lv.3', '3단계'); },
     goalDistanceM: 5.0,
     minSurvivalPct: 15,
     baseSpeedMps: 0.146,
@@ -123,10 +124,10 @@ export const STAGES: readonly StageConfig[] = [
   },
   {
     id: 4,
-    code: 'STAGE 04',
-    name: '미슐랭 오마카세',
-    subtitle: '횡이동 슬라이드 베기 · 좁은 안전폭',
-    difficultyLabel: 'Lv.4',
+    get code() { return tr('STAGE 04', '스테이지 04'); },
+    get name() { return tr('Omakase', '미슐랭 오마카세'); },
+    get subtitle() { return tr('Side sweeps, tight gaps', '횡이동 슬라이드 베기 · 좁은 안전폭'); },
+    get difficultyLabel() { return tr('Lv.4', '4단계'); },
     goalDistanceM: 6.0,
     minSurvivalPct: 18,
     baseSpeedMps: 0.158,
@@ -146,10 +147,10 @@ export const STAGES: readonly StageConfig[] = [
   },
   {
     id: 5,
-    code: 'STAGE 05',
-    name: '지옥도마',
-    subtitle: '미끼 페인트 · 4연타 블리츠 · 하한 20%',
-    difficultyLabel: 'Lv.5',
+    get code() { return tr('STAGE 05', '스테이지 05'); },
+    get name() { return tr('Inferno', '지옥도마'); },
+    get subtitle() { return tr('Feints · 4 hits · 20% min', '미끼 페인트 · 4연타 블리츠 · 하한 20%'); },
+    get difficultyLabel() { return tr('Lv.5', '5단계'); },
     goalDistanceM: 7.5,
     minSurvivalPct: 20,
     baseSpeedMps: 0.172,
@@ -246,7 +247,7 @@ export interface GameState {
   boardSpeedMps: number;
   escalationLevel: number;
   director: EscalationDirector<(typeof PROGRESS_BEATS)[number]>;
-  phaseLabel: string;
+  readonly phaseLabel: string;
 
   // Aftermath hold (250-400ms so the lethal/finish frame stays visible before result sheet opens)
   aftermathTimer: number;
@@ -343,40 +344,46 @@ const PROGRESS_BEATS: readonly { atPct: number; level: number; beat: EscalationB
   {
     atPct: 0.30,
     level: 1,
-    beat: { atSec: 7, id: 'tempo_up', label: '템포 상승 — 칼질 간격 단축' },
+    beat: { atSec: 7, id: 'tempo_up', get label() { return tr('Faster chops!', '템포 상승 — 칼질 간격 단축'); } },
     mult: 1.12,
-    phase: '템포 상승',
+    get phase() { return tr('Speed up', '템포 상승'); },
   },
   {
     atPct: 0.60,
     level: 2,
-    beat: { atSec: 15, id: 'signature_rush', label: '셰프 본기 발동 — 복합 패턴 전개' },
+    beat: { atSec: 15, id: 'signature_rush', get label() { return tr('Chef’s special — mixed cuts!', '셰프 본기 발동 — 복합 패턴 전개'); } },
     mult: 1.24,
-    phase: '복합 패턴',
+    get phase() { return tr('Mixed cuts', '복합 패턴'); },
   },
   {
     atPct: 0.82,
     level: 3,
-    beat: { atSec: 24, id: 'chef_frenzy', label: '파이널 프렌지 — 끝까지 버티세요' },
+    beat: { atSec: 24, id: 'chef_frenzy', get label() { return tr('Final frenzy — hang on!', '파이널 프렌지 — 끝까지 버티세요'); } },
     mult: 1.35,
-    phase: '파이널 프렌지',
+    get phase() { return tr('Final frenzy', '파이널 프렌지'); },
   },
 ];
 
 export function getRankTitle(status: GameStatus, remainingPct: number, stageId: number): string {
-  if (status === 'melted') return '치즈 퐁듀 엔딩';
-  if (remainingPct >= 95) return stageId >= 5 ? '전설의 미슐랭 통치즈' : '흠집 없는 숙성 체다';
-  if (remainingPct >= 75) return '도마 위 곡예사';
-  if (remainingPct >= 45) return '아슬아슬 생존 조각';
-  return '기적의 한 입 치즈';
+  if (status === 'melted') return tr("Fondue for Dinner", '치즈 퐁듀 엔딩');
+  if (remainingPct >= 95) return stageId >= 5 ? tr("Legendary Whole Wheel", '전설의 미슐랭 통치즈') : tr("Flawless Cheddar", '흠집 없는 숙성 체다');
+  if (remainingPct >= 75) return tr("Board Acrobat", '도마 위 곡예사');
+  if (remainingPct >= 45) return tr("Surviving Sliver", '아슬아슬 생존 조각');
+  return tr("One Miracle Bite", '기적의 한 입 치즈');
 }
 
 export function formatNearMissSummary(state: GameState): string {
   const leftCm = Math.max(1, Math.round((state.stage.goalDistanceM - state.distanceM) * 100));
   if (state.status === 'escaped') {
-    return `${state.stage.code} ${state.stage.name} 돌파 · 치즈 ${state.remainingPct}% 생존 (${state.slicesTaken}회 피격)`;
+    return tr(
+      `${state.stage.code} ${state.stage.name} cleared · ${state.remainingPct}% left · Hits: ${state.slicesTaken}`,
+      `${state.stage.code} ${state.stage.name} 돌파 · 치즈 ${state.remainingPct}% 생존 (${state.slicesTaken}회 피격)`,
+    );
   }
-  return `목표까지 단 ${leftCm}cm 앞에서 퐁듀가 되었습니다 (${state.remainingPct}% 남음 · 하한 ${state.stage.minSurvivalPct}%)`;
+  return tr(
+    `Fondue just ${leftCm} cm from the finish! ${state.remainingPct}% left · Minimum ${state.stage.minSurvivalPct}%`,
+    `목표까지 단 ${leftCm}cm 앞에서 퐁듀가 되었습니다 (${state.remainingPct}% 남음 · 하한 ${state.stage.minSurvivalPct}%)`,
+  );
 }
 
 export function createInitialState(
@@ -401,7 +408,10 @@ export function createInitialState(
     boardSpeedMps: stage.baseSpeedMps,
     escalationLevel: 0,
     director: new EscalationDirector(PROGRESS_BEATS),
-    phaseLabel: `${stage.code} · ${stage.name}`,
+    get phaseLabel() {
+      const phase = PROGRESS_BEATS[this.escalationLevel - 1]?.phase ?? this.stage.name;
+      return `${this.stage.code} · ${phase}`;
+    },
     aftermathTimer: 0,
     resultOpened: false,
     playerX: 0,
@@ -698,7 +708,6 @@ export function stepGame(state: GameState, input: PlayerInput, dt = FIXED_DT): S
   if (beat) {
     state.escalationLevel = beat.level;
     state.boardSpeedMps = state.stage.baseSpeedMps * beat.mult;
-    state.phaseLabel = `${state.stage.code} · ${beat.phase}`;
     events.beatFired = beat.beat;
   }
 

@@ -31,7 +31,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 PROFILES_DIR = ROOT_DIR / "profiles"
 
-from opengame_verify import compute_file_sha256, compute_project_content_hash
+from opengame_verify import compute_file_sha256, compute_project_content_hash, find_play_loop_defect
 
 ROBLOX_CRITICAL_GUARDS = {
     "server_authority",
@@ -45,15 +45,36 @@ UEFN_CRITICAL_GUARDS = {
 }
 
 # Left-bounded tokens: "tripo3d", "tripo-api" and "trellis2" match, while "tripod" and "hair_cards" do not.
+# It is searched in "generator model source", where each field is a _license_token() and a space separates fields.
 AI_MESH_GENERATOR_RE = re.compile(
-    r"(?<![a-z0-9])(?:tripo(?!ds?(?![a-z0-9]))|meshy|openmodeling|trellis|rodin|hyper-?3d|hunyuan)"
+    r"(?<![a-z0-9])(?:"
+    r"tripo(?!ds?(?![a-z0-9]))|meshy|openmodeling|trellis|rodin|hyper-?3d|hunyuan"
+    r"|stable-?fast-?3d|sf3d|spar-?3d|stable-?point-?aware-?3d|sparc-?3d|common-?sense-?machines|kaedim|sloyd"
+    r"|instant-?mesh|wonder-?3d|unique-?3d|dream-?fusion|magic-?3d|masterpiece-?(?:studio|x)|neural-?4d|3d-?ai-?studio"
+    r"|(?:csm|lgm|shap-e|point-e|spline-ai)(?![a-z0-9]))"
+    # Everyday words count only as a whole field, so "blender-shape-keys" and "genie-lamp-photo" do not match
+    r"|(?<!\S)(?:(?:luma-?(?:ai-|labs-)?)?genie|(?:openai-)?shape)(?:-(?:e|api|ai|3d|v?\d[\w.]*))*(?!\S)"
+)
+# Generic image/text-to-3D wording, for generators that are not listed above
+AI_3D_MARKER_RE = re.compile(
+    r"(?<![a-z0-9])(?:(?:gen)?ai-?3d|gen-?3d|(?:image|img|text|txt)-?(?:to|2)-?(?:3d|mesh))(?![a-z0-9])"
 )
 # Every AI mesh generator needs postprocessed=true to ship. Cloud APIs return raw meshes, so they need it in drafts too.
 POSTPROCESS_REQUIRED_RE = AI_MESH_GENERATOR_RE
 POSTPROCESS_ALWAYS_REQUIRED_RE = re.compile(r"(?<![a-z0-9])(?:tripo(?!ds?(?![a-z0-9]))|meshy)")
 # Written by `maga init` for a planned mesh that has not been generated yet. It is never accepted by --ship.
 POSTPROCESS_PENDING = "pending"
-AI_PIPELINE_RE = re.compile(r"(?<![a-z0-9])(?:ai|genai|aigc)(?![a-z])|(?:text|image)-to-3d")
+AI_PIPELINE_RE = re.compile(r"(?<![a-z0-9])(?:ai|genai|aigc)(?![a-z])|" + AI_3D_MARKER_RE.pattern)
+UNLISTED_AI_GENERATOR_HINT = (
+    "If a custom or unlisted AI 3D generator made a mesh, declare pipeline='ai-3d' (raw) or 'ai_3d_postprocessed', "
+    "because MAGA cannot recognize it by name."
+)
+# English text for the profile license rules, whose own reasons are written in Korean
+LICENSE_RULE_REASONS = {
+    "hunyuan3d": "The Tencent Hunyuan Community License explicitly excludes use in South Korea (KR), the EU and the UK.",
+    "triposg-flashvdm": "TripoSG code derived from FlashVDM may carry Tencent's region-restricted license, so it is blocked until audited or removed.",
+    "cube3d": "Roblox Cube 3D weights use the CUBE3D Research-Only RAIL-MS License (academic/research use only) and cannot ship in commercial projects.",
+}
 NONCOMMERCIAL_LICENSE_RE = re.compile(
     r"(?<![a-z0-9])(?:by-nc|cc-nc|non-?commercial)(?![a-z0-9])|(?<![a-z0-9])(?:personal|academic)-use-only(?![a-z0-9])"
 )
@@ -66,17 +87,17 @@ ASSET_FILE_EXTS = RASTER_IMAGE_EXTS | MESH_EXTS | {".ktx2", ".exr"}
 BACKDROP_MAX_TEXTURE_PX = 2048
 
 AUDIO_BLOCKED_COMMERCIAL = (
-    ("meta-audiogen", ("audiogen", "musicgen", "audiocraft", "meta-audiogen", "meta-musicgen"), "Meta AudioGen/MusicGen 기본 가중치는 CC-BY-NC 4.0(비상업 전용)입니다."),
-    ("suno-free", ("suno-free", "suno_free"), "Suno 무료 티어 생성 음원은 상업 게임 배포 권한이 없습니다(Pro/Premier 유료 플랜 또는 ACE-Step MIT/VARCO Sound/최신 오픈소스 사용)."),
-    ("udio", ("udio", "udio-free", "udio_free", "udio-pro"), "Udio는 2026 기준 다운로드 비활성화 및 개인 비상업 전용으로 상업 게임 출하가 불가합니다."),
-    ("varco-free", ("varco-free", "varco_free"), "VARCO Sound 무료 티어는 상업 게임 출하 불가(유료 플랜 Lite/Standard/Max 필요)."),
-    ("fish-s2-pro-weights", ("fish-s2-pro", "fish_s2_pro"), "Fish S2 Pro 오픈 가중치는 별도 상업 라이선스 없이 비상업 전용입니다(Fish S3 Pro API, Drama 3($500k 미만), Qwen3-TTS/CosyVoice 3 Apache 2.0 사용)."),
+    ("meta-audiogen", ("audiogen", "musicgen", "audiocraft", "meta-audiogen", "meta-musicgen"), "The default Meta AudioGen/MusicGen weights are CC-BY-NC 4.0 (non-commercial only)."),
+    ("suno-free", ("suno-free", "suno_free"), "Music made on Suno's free tier has no commercial game rights (use a paid Pro/Premier plan, ACE-Step (MIT), VARCO Sound or a current open-source model)."),
+    ("udio", ("udio", "udio-free", "udio_free", "udio-pro"), "As of 2026, Udio has disabled downloads and allows personal non-commercial use only, so its output cannot ship in a commercial game."),
+    ("varco-free", ("varco-free", "varco_free"), "The VARCO Sound free tier cannot ship in a commercial game (a paid Lite/Standard/Max plan is required)."),
+    ("fish-s2-pro-weights", ("fish-s2-pro", "fish_s2_pro"), "Fish S2 Pro open weights are non-commercial unless you hold a separate commercial license (use the Fish S3 Pro API, Drama 3 (under $500k revenue), or Qwen3-TTS/CosyVoice 3 under Apache 2.0)."),
 )
 AUDIO_REVENUE_CAP_WARNING = (
-    ("stable-audio", ("stable-audio-open", "stable_audio_open", "stable-audio-3", "stable_audio_3"), "Stability AI Community License: 연매출 $1M 미만 상업 허용(상업 등록 필요), 초과 시 엔터프라이즈 필요."),
-    ("fish-drama-3", ("fish-drama-3", "fish_drama_3"), "Fish Drama 3 오픈 가중치: 연매출 $500k 미만 무료 + 'Built with Fish Audio' 표기 필수."),
-    ("elevenlabs-music", ("elevenlabs-music", "elevenlabs_music"), "ElevenLabs Music 셀프서브 플랜: 게임 매출 $500k / 스튜디오 매출 $1M 상한(초과 시 Enterprise 필요)."),
-    ("strudel-agpl", ("strudel", "tidalcycles"), "Strudel/Tidal은 AGPL-3.0으로 비공개 게임 런타임 임베딩 불가(오프라인 WAV/OGG 사전 렌더만 사용)."),
+    ("stable-audio", ("stable-audio-open", "stable_audio_open", "stable-audio-3", "stable_audio_3"), "Stability AI Community License: commercial use is allowed under $1M annual revenue (registration required). Above that, an enterprise license is required."),
+    ("fish-drama-3", ("fish-drama-3", "fish_drama_3"), "Fish Drama 3 open weights: free under $500k annual revenue, and the 'Built with Fish Audio' credit is required."),
+    ("elevenlabs-music", ("elevenlabs-music", "elevenlabs_music"), "ElevenLabs Music self-serve plans: capped at $500k game revenue / $1M studio revenue (Enterprise is required above that)."),
+    ("strudel-agpl", ("strudel", "tidalcycles"), "Strudel/Tidal is AGPL-3.0 and cannot be embedded in a closed-source game runtime (use it only to pre-render WAV/OGG offline)."),
 )
 WEB_LIGHTWEIGHT_PROFILES = {"threejs-webgpu", "threejs-webgl", "phaser4", "defold", "cocos-creator"}
 PORTAL_NO_INLINE_VIDEO_PROFILES = {"threejs-webgl", "phaser4", "defold", "cocos-creator"}
@@ -498,7 +519,7 @@ def lint_gate_a_assets(
                         severity="CRITICAL",
                         file=rel_file,
                         target=aid,
-                        message=f"Blocked generator/license {', '.join(hits)} ({rule['id']}): {rule['reason']}",
+                        message=f"Blocked generator/license {', '.join(hits)} ({rule['id']}): {LICENSE_RULE_REASONS.get(rule['id'], rule['reason'])}",
                     )
                 )
 
@@ -516,7 +537,7 @@ def lint_gate_a_assets(
                             severity="CRITICAL",
                             file=rel_file,
                             target=aid,
-                            message=f"Restricted research-only generator/license {', '.join(hits)} in commercial project: {rule['reason']}",
+                            message=f"Restricted research-only generator/license {', '.join(hits)} in commercial project: {LICENSE_RULE_REASONS.get(rule['id'], rule['reason'])}",
                         )
                     )
                 else:
@@ -527,7 +548,7 @@ def lint_gate_a_assets(
                             severity="WARNING",
                             file=rel_file,
                             target=aid,
-                            message=f"Research-only generator/license {', '.join(hits)} used in non-commercial mode: {rule['reason']}",
+                            message=f"Research-only generator/license {', '.join(hits)} used in non-commercial mode: {LICENSE_RULE_REASONS.get(rule['id'], rule['reason'])}",
                         )
                     )
 
@@ -544,7 +565,13 @@ def lint_gate_a_assets(
                     f"Non-commercial license ({', '.join(f'{f}={provenance[f]!r}' for f in nc_fields)}) cannot ship in a commercial project.",
                 )
             )
-        is_ai_origin = bool(AI_PIPELINE_RE.search(_license_token(pipeline)) or AI_MESH_GENERATOR_RE.search(origin))
+        is_ai_pipeline = bool(AI_PIPELINE_RE.search(_license_token(pipeline)))
+        is_procedural = pipeline.startswith("procedural") and not AI_3D_MARKER_RE.search(_license_token(pipeline))
+        is_ai_origin = (
+            is_ai_pipeline
+            or bool(AI_MESH_GENERATOR_RE.search(origin))
+            or (not is_procedural and bool(AI_3D_MARKER_RE.search(origin)))
+        )
         is_ai_mesh = is_ai_origin and not is_sprite
         if commercial and is_ai_mesh and lic in UNDECLARED_LICENSE_VALUES:
             findings.append(
@@ -689,8 +716,8 @@ def lint_gate_a_assets(
         # openmodeling also builds plain procedural geometry, which has no raw AI mesh to clean up
         is_ai_geometry = (
             is_ai_mesh
-            and (bool(POSTPROCESS_REQUIRED_RE.search(origin)) or fmt in MESH_EXTS or tris > 0)
-            and not (pipeline.startswith("procedural") and set(AI_MESH_GENERATOR_RE.findall(origin)) <= {"openmodeling"})
+            and (bool(POSTPROCESS_REQUIRED_RE.search(origin)) or fmt in MESH_EXTS or output_ext in MESH_EXTS or tris > 0)
+            and not (is_procedural and set(AI_MESH_GENERATOR_RE.findall(origin)) <= {"openmodeling"})
         )
         needs_postprocess_proof = bool(POSTPROCESS_ALWAYS_REQUIRED_RE.search(origin)) or (ship and is_ai_geometry)
         is_planned = (
@@ -707,7 +734,7 @@ def lint_gate_a_assets(
                     rel_file,
                     aid,
                     "AI mesh is planned but not generated yet. Generate it, run the post-processing pipeline, and only then "
-                    "set postprocessed=true. --ship rejects it until that is done.",
+                    "set postprocessed=true. --ship rejects it until that is done. " + UNLISTED_AI_GENERATOR_HINT,
                 )
             )
         elif (needs_postprocess_proof and postprocessed is not True) or (
@@ -724,7 +751,7 @@ def lint_gate_a_assets(
                         f"Raw AI 3D mesh from '{provenance['generator']}' has postprocessed="
                         f"{json.dumps(postprocessed) if 'postprocessed' in asset else '<missing>'} (must be true). "
                         "Run Blender/glTF-Transform post-processing (weld -> decimate/LOD -> xatlas UV -> KTX2 -> Meshopt) "
-                        "before shipping (see adapters/tripo-meshy.md)."
+                        "before shipping (see adapters/tripo-meshy.md). " + UNLISTED_AI_GENERATOR_HINT
                     ),
                 )
             )
@@ -2977,16 +3004,16 @@ def lint_gate_g_design(
             else:
                 _check_report_hash_binding(vrep, "qa/visual-report.json", expected_hash, gate, ship, findings)
             play = vrep.get("playLoop")
-            if isinstance(play, dict) and _is_number(play.get("ticksDelta")) and play["ticksDelta"] <= 0:
+            play_defect = find_play_loop_defect(play) if isinstance(play, dict) else None
+            if play_defect is not None and play_defect[0] == "PLAY_LOOP_STALLED":
                 findings.append(
                     Finding(
                         gate,
                         "PLAY_LOOP_STALLED",
                         "ERROR",
                         "qa/visual-report.json",
-                        "playLoop.ticksDelta",
-                        f"The simulation did not advance after the game was started and given input (ticksDelta={play['ticksDelta']}, "
-                        f"status {play.get('statusBefore')} -> {play.get('statusAfter')}).",
+                        "playLoop",
+                        f"The game did not run after it was started and given input. {play_defect[1]}",
                     )
                 )
             if report_required and _norm_token(vrep.get("status")) != "pass":

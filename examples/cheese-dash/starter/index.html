@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="data:," />
-    <title>도마 탈출 치즈 — Cheese Dash</title>
+    <title>Cheese Dash</title>
     <style>
       :root {
         --bg-kitchen: #231f1d;
@@ -514,59 +514,86 @@
         .pause-sheet { padding-top: 46px; padding-bottom: 20px; gap: 4px; }
         .pause-sheet .slab { min-height: 42px; }
       }
+
+      .language-token {
+        position: fixed;
+        top: 16px;
+        right: 78px;
+        z-index: 40;
+        min-width: 54px;
+        min-height: 44px;
+        padding: 0 10px;
+        font-size: 14px;
+        font-weight: 900;
+        rotate: -3deg;
+      }
+      #seed-badge, #result-badge { overflow-wrap: anywhere; }
+      @media (max-width: 640px) {
+        .language-token { top: 10px; right: 64px; min-width: 48px; }
+        .title-header { max-width: calc(100vw - 132px); }
+      }
+
+      .hud-slip { width: min(278px, calc(100vw - 138px)); }
+      @media (max-width: 640px) {
+        .hud-row { font-size: 11px; }
+        .stage-name { font-size: 12px; overflow-wrap: anywhere; }
+        .stage-plank { min-width: 0; }
+        .hero-sub { font-size: 12px; }
+      }
     </style>
   </head>
   <body>
+    <button class="slab material walnut language-token" id="btn-language" type="button" aria-label="Switch language">KO</button>
     <div id="hud" class="is-ready">
       <div class="hud-slip material">
         <div class="hud-row">
           <span id="hp-pct">100%</span>
-          <span id="dist-label">0.00 / 3.00m</span>
+          <span id="dist-label"></span>
         </div>
         <div class="course-ruler"><div id="progress-fill"></div></div>
         <div class="hud-row">
-          <span id="phase-label">STAGE 01</span>
-          <span id="min-survival-label">하한 15%</span>
+          <span id="phase-label"></span>
+          <span id="min-survival-label"></span>
         </div>
       </div>
-      <button class="material" id="btn-pause" type="button" aria-label="일시정지"></button>
+      <button class="material" id="btn-pause" type="button" aria-label="Pause" data-aria-ko="일시정지"></button>
     </div>
 
     <div id="toast" class="material paper" role="status" aria-live="polite"></div>
 
     <div id="play-footer" class="material walnut hidden">
-      <span class="hint-key">← → 이동</span>
-      <span class="hint-touch">끌어서 이동</span>
+      <span class="hint-key" data-ko="← → 이동">← → Move</span>
+      <span class="hint-touch" data-ko="끌어서 이동">Drag to move</span>
       <span class="dash-meter">
-        <span class="hint-key">Space 대시</span>
-        <span class="hint-touch">두 번 톡 대시</span>
+        <span class="hint-key" data-ko="Space 대시">Space to dash</span>
+        <span class="hint-touch" data-ko="두 번 톡 대시">Double-tap to dash</span>
         <span class="dash-groove"><span id="dash-fill"></span></span>
       </span>
     </div>
 
-    <section id="start-shell" aria-label="게임 시작 및 스테이지 선택">
+    <section id="start-shell" aria-label="Start and select stage" data-aria-ko="게임 시작 및 스테이지 선택">
       <header class="title-header">
-        <h1 class="hero-title">도마 탈출 치즈</h1>
-        <p class="hero-sub material paper">칼이 스치면 그 각도 그대로 썰립니다</p>
+        <h1 class="hero-title" data-ko="도마 탈출 치즈">Cheese Dash</h1>
+        <p class="hero-sub material paper" data-ko="칼이 스치면 그 각도 그대로 썰립니다">Every blade cuts at the angle it hits.</p>
         <p id="seed-badge"></p>
       </header>
       <div class="stage-shelf">
-        <div class="stage-grid" id="stage-grid" role="tablist" aria-label="도마 스테이지 목록"></div>
+        <div class="stage-grid" id="stage-grid" role="tablist" aria-label="Boards" data-aria-ko="도마 스테이지 목록"></div>
         <button class="slab material cheddar" id="btn-start" data-testid="start" type="button">
-          <span id="btn-start-label">조식 도마 시작</span>
+          <span id="btn-start-label"></span>
         </button>
       </div>
     </section>
 
     <div id="pause-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
       <div class="pause-sheet material">
-        <h2 id="pause-title">잠시 멈춤</h2>
-        <button class="slab material cheddar" id="btn-resume" type="button">계속 달리기</button>
-        <button class="slab material walnut" id="btn-retry-pause" type="button">다시 달리기</button>
-        <button class="slab material walnut" id="btn-stages-pause" type="button">스테이지 고르기</button>
+        <h2 id="pause-title" data-ko="잠시 멈춤">Paused</h2>
+        <button class="slab material cheddar" id="btn-resume" type="button" data-ko="계속 달리기">Resume</button>
+        <button class="slab material walnut" id="btn-retry-pause" type="button" data-ko="다시 달리기">Retry</button>
+        <button class="slab material walnut" id="btn-stages-pause" type="button" data-ko="스테이지 고르기">Choose a stage</button>
         <div class="pause-toggles">
-          <button class="slab material walnut" id="btn-mute" type="button" aria-pressed="false">소리 켜짐</button>
-          <button class="slab material walnut" id="btn-motion" type="button" aria-pressed="false">흔들림 켜짐</button>
+          <button class="slab material walnut" id="btn-mute" type="button" aria-pressed="false"></button>
+          <button class="slab material walnut" id="btn-motion" type="button" aria-pressed="false"></button>
         </div>
       </div>
     </div>
@@ -576,26 +603,26 @@
         <article class="deli-ticket material">
           <p id="result-badge"></p>
           <div class="ticket-body">
-            <canvas id="cut-preview" width="344" height="344" aria-label="살아남은 치즈 단면"></canvas>
+            <canvas id="cut-preview" width="344" height="344" aria-label="Remaining cheese" data-aria-ko="살아남은 치즈 단면"></canvas>
             <div>
               <h2 id="result-title"></h2>
-              <p class="ticket-weight"><span id="result-pct"></span>남은 치즈</p>
+              <p class="ticket-weight"><span id="result-pct"></span><span data-ko="남은 치즈">left</span></p>
               <p id="result-summary"></p>
             </div>
           </div>
           <dl class="ticket-stats">
-            <div><dt>달린 거리</dt><dd id="stat-distance"></dd></div>
-            <div><dt>썰린 횟수</dt><dd id="stat-slices"></dd></div>
-            <div><dt>아슬아슬 회피</dt><dd id="stat-dodges"></dd></div>
+            <div><dt data-ko="달린 거리">Distance</dt><dd id="stat-distance"></dd></div>
+            <div><dt data-ko="썰린 횟수">Cuts</dt><dd id="stat-slices"></dd></div>
+            <div><dt data-ko="아슬아슬 회피">Close calls</dt><dd id="stat-dodges"></dd></div>
           </dl>
           <span class="deli-stamp" id="result-stamp"></span>
         </article>
         <div class="result-actions">
-          <button class="slab material cheddar" id="btn-next-stage" type="button" style="display: none">다음 단계</button>
-          <button class="slab material cheddar" id="btn-retry-modal" type="button">다시 달리기</button>
-          <button class="slab material walnut" id="btn-stages-modal" type="button">스테이지</button>
-          <button class="slab material walnut" id="btn-share" type="button">공유</button>
-          <button class="slab material walnut" id="btn-download-png" type="button">저장</button>
+          <button class="slab material cheddar" id="btn-next-stage" type="button" style="display: none" data-ko="다음 단계">Next</button>
+          <button class="slab material cheddar" id="btn-retry-modal" type="button" data-ko="다시 달리기">Retry</button>
+          <button class="slab material walnut" id="btn-stages-modal" type="button" data-ko="스테이지">Stages</button>
+          <button class="slab material walnut" id="btn-share" type="button" data-ko="공유">Share</button>
+          <button class="slab material walnut" id="btn-download-png" type="button" data-ko="저장">Save</button>
         </div>
         <div id="share-feedback" role="status" aria-live="polite"></div>
       </div>

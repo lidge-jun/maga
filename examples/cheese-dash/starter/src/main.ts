@@ -1,3 +1,4 @@
+import { bindLanguage, tr } from './i18n';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -365,7 +366,7 @@ function drawCutPreview(
 }
 
 function getStampLabel(state: GameState): string {
-  return state.status === 'escaped' ? '완주 통과' : '도마 탈락';
+  return state.status === 'escaped' ? tr("CLEARED", '완주 통과') : tr("MELTED", '도마 탈락');
 }
 
 const SHARE_FONT = "'Apple SD Gothic Neo', 'Pretendard', 'Noto Sans KR', 'Malgun Gothic', sans-serif";
@@ -396,23 +397,23 @@ function drawShareCard(
   const x = 494;
   g.fillStyle = '#644630';
   g.font = `700 24px ${SHARE_FONT}`;
-  g.fillText(`${state.stage.code} ${state.stage.name} · ${state.seed}`, x, 142);
+  g.fillText(`${state.stage.code} ${state.stage.name} · ${state.seed}`, x, 142, 570);
   g.fillStyle = '#2a1a10';
   g.font = `900 46px ${SHARE_FONT}`;
-  g.fillText(getRankTitle(state.status, state.remainingPct, state.stageId), x, 232);
+  g.fillText(getRankTitle(state.status, state.remainingPct, state.stageId), x, 232, 570);
   g.fillStyle = '#b4570c';
   g.font = `900 132px ${SHARE_FONT}`;
   g.fillText(`${state.remainingPct}%`, x - 6, 366);
   g.fillStyle = '#2a1a10';
   g.font = `700 25px ${SHARE_FONT}`;
   g.fillText(
-    `${state.distanceM.toFixed(2)}m / ${state.stage.goalDistanceM.toFixed(1)}m · ${state.slicesTaken}번 썰림 · 회피 ${state.perfectDodges}번`,
+    `${state.distanceM.toFixed(2)}m / ${state.stage.goalDistanceM.toFixed(1)}m · ${tr('Hits', '피격')} ${state.slicesTaken} · ${tr('Dodges', '회피')} ${state.perfectDodges}`,
     x,
-    424,
+    424, 570,
   );
   g.fillStyle = '#644630';
   g.font = `900 27px ${SHARE_FONT}`;
-  g.fillText('도마 탈출 치즈', x, 482);
+  g.fillText(tr("Cheese Dash", '도마 탈출 치즈'), x, 482);
 
   g.save();
   g.translate(940, 338);
@@ -426,7 +427,7 @@ function drawShareCard(
   g.font = `900 42px ${SHARE_FONT}`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.fillText(getStampLabel(state), 0, 3);
+  g.fillText(getStampLabel(state), 0, 3, 190);
   g.restore();
 }
 
@@ -709,7 +710,7 @@ function bootstrap(): void {
     clearInputs();
     if (next) {
       const onTitle = state.status === 'ready';
-      resumeBtn.textContent = onTitle ? '돌아가기' : '계속 달리기';
+      resumeBtn.textContent = onTitle ? tr("Back", '돌아가기') : tr("Resume", '계속 달리기');
       retryPauseBtn.style.display = onTitle ? 'none' : '';
       stagesPauseBtn.style.display = onTitle ? 'none' : '';
       resumeBtn.focus({ preventScroll: true });
@@ -720,11 +721,8 @@ function bootstrap(): void {
 
   function syncMotionButton(): void {
     motionBtn.setAttribute('aria-pressed', reducedMotion ? 'true' : 'false');
-    motionBtn.textContent = reducedMotion ? '흔들림 꺼짐' : '흔들림 켜짐';
+    motionBtn.textContent = reducedMotion ? tr('Shake off', '흔들림 꺼짐') : tr('Shake on', '흔들림 켜짐');
   }
-  syncMotionButton();
-
-  seedBadge.textContent = urlGhost ? `고스트 도전 · ${urlSeed}` : `오늘의 도마 · ${urlSeed}`;
 
   let toastTimer = 0;
   function showToast(msg: string): void {
@@ -747,7 +745,7 @@ function bootstrap(): void {
       btn.dataset.stageId = String(st.id);
 
       const record = rec?.cleared
-        ? `<span>통과 ${rec.bestPct}%</span>`
+        ? `<span>${tr('Best', '통과')} ${rec.bestPct}%</span>`
         : `<span class="stage-goal">${st.goalDistanceM.toFixed(1)}m</span>`;
 
       btn.innerHTML = `
@@ -761,15 +759,16 @@ function bootstrap(): void {
       stageGridEl.appendChild(btn);
     }
 
-    startBtnLabelEl.textContent = `${getStageConfig(selectedStageId).name} 시작`;
+    startBtnLabelEl.textContent = tr(`Start ${getStageConfig(selectedStageId).name}`, `${getStageConfig(selectedStageId).name} 시작`);
   }
 
   function selectStage(stageId: number): void {
     selectedStageId = Math.max(1, Math.min(STAGES.length, stageId));
     if (state.status === 'ready') {
       resetRun(false, selectedStageId);
+    } else {
+      renderStageSelector();
     }
-    renderStageSelector();
   }
 
   function rebuildPlayerCheeseMesh(): void {
@@ -841,14 +840,14 @@ function bootstrap(): void {
     distEl.textContent = `${state.distanceM.toFixed(2)} / ${state.stage.goalDistanceM.toFixed(2)}m`;
     progEl.style.width = `${Math.min(100, (state.distanceM / state.stage.goalDistanceM) * 100).toFixed(1)}%`;
     phaseEl.textContent = state.phaseLabel;
-    minSurvEl.textContent = `하한 ${state.stage.minSurvivalPct}%`;
+    minSurvEl.textContent = `${tr('Min', '하한')} ${state.stage.minSurvivalPct}%`;
 
     const dashReadyPct = Math.max(0, Math.min(100, (1 - state.dashCooldown / 1.05) * 100));
     dashFillEl.style.width = `${dashReadyPct.toFixed(0)}%`;
   }
 
-  function openResultCard(): void {
-    if (state.status === 'escaped') {
+  function openResultCard(record = true): void {
+    if (record && state.status === 'escaped') {
       stageRecords = saveStageRecord(state.stageId, state.remainingPct, state.elapsedSec);
       renderStageSelector();
     }
@@ -861,8 +860,8 @@ function bootstrap(): void {
     resultPct.textContent = `${state.remainingPct}%`;
     resultSummary.textContent = formatNearMissSummary(state);
     statDistance.textContent = `${state.distanceM.toFixed(2)}m`;
-    statSlices.textContent = `${state.slicesTaken}번`;
-    statDodges.textContent = `${state.perfectDodges}번`;
+    statSlices.textContent = `${state.slicesTaken}${tr('', '번')}`;
+    statDodges.textContent = `${state.perfectDodges}${tr('', '번')}`;
 
     const hasNextStage = isEscaped && state.stageId < STAGES.length;
     nextStageBtn.style.display = hasNextStage ? '' : 'none';
@@ -1010,7 +1009,7 @@ function bootstrap(): void {
   muteBtn.addEventListener('click', () => {
     unlockAudio();
     const isMuted = toggleMute();
-    muteBtn.textContent = isMuted ? '소리 꺼짐' : '소리 켜짐';
+    muteBtn.textContent = isMuted ? tr('Sound off', '소리 꺼짐') : tr('Sound on', '소리 켜짐');
     muteBtn.setAttribute('aria-pressed', isMuted ? 'true' : 'false');
   });
   motionBtn.addEventListener('click', () => {
@@ -1023,28 +1022,28 @@ function bootstrap(): void {
     const ghost = getEncodedGhost(state);
     const url = buildChallengeUrl(window.location.href, state.seed, state.stageId, ghost);
     const rank = getRankTitle(state.status, state.remainingPct, state.stageId);
-    const text = `[도마 탈출 치즈 · ${state.stage.code} ${state.stage.name}] ${rank} — 치즈 ${state.remainingPct}% 생존! 같은 도마 도전!`;
+    const text = `[${document.title} · ${state.stage.code} ${state.stage.name}] ${rank} — ${tr(`${state.remainingPct}% left! Try my board!`, `치즈 ${state.remainingPct}% 생존! 같은 도마 도전!`)}`;
 
     shareCanvas.toBlob(async (blob) => {
       try {
         if (blob && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
           const file = new File([blob], `cheese-dash-stage${state.stageId}.png`, { type: 'image/png' });
           if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-            await navigator.share({ title: '도마 탈출 치즈', text, url, files: [file] });
-            shareFeedback.textContent = '결과 전표와 도전 링크를 공유했습니다.';
+            await navigator.share({ title: tr("Cheese Dash", '도마 탈출 치즈'), text, url, files: [file] });
+            shareFeedback.textContent = tr("Ticket and challenge link shared.", '결과 전표와 도전 링크를 공유했습니다.');
             return;
           }
         }
       } catch {
         // Fall through to link/clipboard helper
       }
-      const mode = await shareOrCopyResult({ title: '도마 탈출 치즈', text, url });
+      const mode = await shareOrCopyResult({ title: tr("Cheese Dash", '도마 탈출 치즈'), text, url });
       shareFeedback.textContent =
         mode === 'shared'
-          ? '공유 창을 열었습니다.'
+          ? tr("Share sheet opened.", '공유 창을 열었습니다.')
           : mode === 'copied'
-            ? '결과 문구와 고스트 도전 링크를 복사했습니다.'
-            : '저장 버튼으로 전표를 내려받아 공유하세요.';
+            ? tr("Result and ghost link copied.", '결과 문구와 고스트 도전 링크를 복사했습니다.')
+            : tr("Use Save to share the ticket image.", '저장 버튼으로 전표를 내려받아 공유하세요.');
     }, 'image/png');
   });
 
@@ -1053,7 +1052,7 @@ function bootstrap(): void {
     a.download = `cheese-dash-stage${state.stageId}-${state.remainingPct}pct.png`;
     a.href = shareCanvas.toDataURL('image/png');
     a.click();
-    shareFeedback.textContent = '결과 전표를 저장했습니다.';
+    shareFeedback.textContent = tr("Ticket saved.", '결과 전표를 저장했습니다.');
   });
 
   window.addEventListener('resize', () => {
@@ -1061,6 +1060,17 @@ function bootstrap(): void {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
+  bindLanguage(() => {
+    seedBadge.textContent = `${urlGhost ? tr('GHOST', '고스트') : tr('Today’s board', '오늘의 도마')} · ${urlSeed}`;
+    muteBtn.textContent = getAudioState() === 'muted' ? tr('Sound off', '소리 꺼짐') : tr('Sound on', '소리 켜짐');
+    syncMotionButton();
+    resumeBtn.textContent = state.status === 'ready' ? tr('Back', '돌아가기') : tr('Resume', '계속 달리기');
+    shareFeedback.textContent = '';
+    toastEl.classList.remove('show');
+    renderStageSelector();
+    updateHud();
+    if (!resultOverlay.classList.contains('hidden')) openResultCard(false);
+  });
   resetRun(false, selectedStageId);
 
   function syncKnifeVisuals(): void {
@@ -1298,10 +1308,10 @@ function bootstrap(): void {
       if (events.telegraphSpawned) playTelegraphPing(state.escalationLevel + state.stageId * 0.35);
       if (events.feintSwitched) {
         playFeintAlert();
-        showToast('페인트 전환 — 반대쪽 칼날 주의');
+        showToast(tr("Feint! Watch the other blade.", '페인트 전환 — 반대쪽 칼날 주의'));
       }
       if (events.dashed) playDashWhoosh();
-      if (events.rescued) showToast('도마 위로 다시 올려놨습니다');
+      if (events.rescued) showToast(tr("Back on the board!", '도마 위로 다시 올려놨습니다'));
       if (events.perfectDashDodge) {
         playDodgeChime();
       }

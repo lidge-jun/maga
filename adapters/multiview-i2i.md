@@ -1,32 +1,34 @@
 # Adapter: Multi-View Reference & 4-View Transparent i2i Turnaround
 
-> 목적: 레퍼런스 사진 수집 → 투명 배경 90도 4면(`front`/`left`/`right`/`back`) i2i 턴어라운드 생성 → `openmodeling` / `tripo` / `meshy` 3D 백엔드 입력까지의 **디렉터리 규약·메타 스키마·검증·CLI 연동**을 표준화합니다.
+> **Purpose.** Standardize the **folder layout, metadata schema, validation and CLI integration** for the path from reference photos, to a 90° four-view i2i turnaround (`front`, `left`, `right`, `back`) on a transparent background, to input for the `openmodeling`, `tripo` and `meshy` 3D backends.
+
+Commands below use `maga`. The legacy name `opengame` runs the same CLI.
 
 ---
 
-## 1. 표준 레퍼런스 폴더 규약
+## 1. Standard reference folder layout
 
-모든 멀티뷰 3D 에셋은 프로젝트 내부 `assets/refs/<asset_id>/` 경로에 아래 구조로 보관합니다:
+Store every multi-view 3D asset under `assets/refs/<asset_id>/` in the project, with this structure.
 
 ```text
 assets/
 ├── asset-manifest.json
 ├── refs/
-│   └── <asset_id>/                    # 예: hero_player_01, landmark_tiger_statue
-│       ├── source_photos/             # Step 2A: 원본 참고 사진 / 실측 메모
+│   └── <asset_id>/                    # e.g. hero_player_01, landmark_tiger_statue
+│       ├── source_photos/             # Step 2A: original reference photos and measurements
 │       │   ├── ref_front_01.jpg
 │       │   ├── ref_side_01.jpg
 │       │   └── ref_back_01.jpg
-│       ├── front.png                  # Step 2B: 0° 투명 배경 PNG (RGBA, 정사각형)
-│       ├── left.png                   # Step 2B: 90° 투명 배경 PNG (RGBA, 동일 스케일)
-│       ├── right.png                  # Step 2B: 270° 투명 배경 PNG (RGBA, 동일 스케일)
-│       ├── back.png                   # Step 2B: 180° 투명 배경 PNG (RGBA, 동일 스케일)
-│       └── sheet_meta.json            # 치수·조명·알파·정규화 검증 메타데이터
-├── _raw/                              # 3D 백엔드 원본 GLB 격리 (커밋/배포 제외)
-└── characters/ | props/ | landmarks/  # 후처리 + KTX2 + Meshopt 최종 런타임 GLB
+│       ├── front.png                  # Step 2B: 0° transparent PNG (RGBA, square)
+│       ├── left.png                   # Step 2B: 90° transparent PNG (RGBA, same scale)
+│       ├── right.png                  # Step 2B: 270° transparent PNG (RGBA, same scale)
+│       ├── back.png                   # Step 2B: 180° transparent PNG (RGBA, same scale)
+│       └── sheet_meta.json            # Size, lighting, alpha and normalization metadata
+├── _raw/                              # Quarantined raw GLB from 3D backends (never committed or shipped)
+└── characters/ | props/ | landmarks/  # Final runtime GLB after cleanup, KTX2 and Meshopt
 ```
 
-### `sheet_meta.json` 표준 스키마
+### Standard `sheet_meta.json` schema
 
 ```json
 {
@@ -61,24 +63,24 @@ assets/
 
 ---
 
-## 2. 배경 투명화 & 크기 정규화 사전 검증 체크
+## 2. Check transparency and scale before the 3D backend
 
-3D 백엔드에 투입하기 전에 4장 PNG가 아래 조건을 만족하는지 확인합니다:
+Confirm that all four PNG files meet these conditions before sending them to a 3D backend.
 
-1. **RGBA 알파 채널 & 배경 투명도:**
-   - 4장 모두 `PNG RGBA` 모드여야 하며, 네 모서리(예: 16×16px 영역)의 평균 알파가 `0`이어야 합니다.
-   - 흰색/회색 배경이 남은 JPG나 반투명 바닥 그림자가 있으면 `transparentBackground` 위반으로 간주하고 배경 제거(rembg / i2i `transparentBackground: true`)를 다시 실행합니다.
-2. **해상도 & 바운딩 박스 수평 정렬:**
-   - 4장 모두 동일한 정사각형 해상도(권장 `1024×1024` 또는 `2048×2048`).
-   - 알파 > 16 인 픽셀의 수직 바운딩 박스(`minY`, `maxY`)가 4면 간 **±2% 이내**로 일치해야 측면/후면 스케일 붕괴가 발생하지 않습니다.
-3. **조명 균일성 & 단차 차단:**
-   - 방향성 하이라이트나 짙은 자기 그림자가 없고, 소매·허리·무릎·바닥 높이가 4면 수평선에서 일치해야 합니다.
+1. **RGBA alpha channel and transparent background**
+   - All four files must be `PNG RGBA`, and the average alpha of each corner (for example a 16×16 px area) must be `0`.
+   - A JPG with a white or gray background, or a translucent ground shadow, violates `transparentBackground`. Run background removal again (rembg, or i2i with `transparentBackground: true`).
+2. **Resolution and bounding box alignment**
+   - All four files share one square resolution (`1024×1024` or `2048×2048` recommended).
+   - The vertical bounding box (`minY`, `maxY`) of pixels with alpha > 16 must match across the four views **within ±2%**. This prevents side and back views from collapsing to a different scale.
+3. **Even lighting and aligned levels**
+   - Allow no directional highlights or heavy self-shadowing. Sleeve, waist, knee and floor heights must line up horizontally across the four views.
 
 ---
 
-## 3. `assets/asset-manifest.json` 턴어라운드 필드 규격
+## 3. `turnaround` fields in `assets/asset-manifest.json`
 
-`bin/opengame init ... --multiview` (또는 하이브리드 모델링 선택) 시 `assets/asset-manifest.json`의 AI 3D 에셋에 아래 `turnaround` 객체가 자동 기록되며, `scripts/opengame_lint.py` Gate 5가 이를 자동 검증합니다:
+`maga init ... --multiview` records the `turnaround` object below on AI 3D assets in `assets/asset-manifest.json`. Choosing a hybrid modeling backend for a 2.5D or 3D game does the same. Gate 5 of `maga lint` (`scripts/opengame_lint.py`) then validates it.
 
 ```json
 {
@@ -101,32 +103,34 @@ assets/
 }
 ```
 
-> **린터 차단 조건 (Gate 5-A Anti-Slop GIGO 방어):**
-> - `transparentBackground !== true` 또는 4면(`front`/`left`/`right`/`back`) 누락 → **`MULTIVIEW_TURNAROUND_INVALID` (ERROR)**
-> - `generationMode === "t2i"` (실물 사진 없이 맨땅 텍스트 생성) → **`MULTIVIEW_T2I_SLOP_RISK` (ERROR)**
-> - `referenceGrounded === false` → **`MULTIVIEW_UNGROUNDED_REF` (ERROR)**
-> - `orthographic === false` (3/4 사선 원근 왜곡) → **`MULTIVIEW_PERSPECTIVE_SLOP` (ERROR)**
+The example shows a finished asset. A new project starts with `"postprocessed": "pending"`. Change it to `true` only after cleanup has run and someone has inspected the result.
+
+> **Lint failures (Gate 5-A, which stops poor input before it reaches the 3D backend)**
+> - `transparentBackground !== true`, or any missing view (`front`, `left`, `right`, `back`), raises **`MULTIVIEW_TURNAROUND_INVALID` (ERROR)**
+> - `generationMode === "t2i"` (generated from text with no real photo) raises **`MULTIVIEW_T2I_SLOP_RISK` (ERROR)**
+> - `referenceGrounded === false` raises **`MULTIVIEW_UNGROUNDED_REF` (ERROR)**
+> - `orthographic === false` (three-quarter perspective distortion) raises **`MULTIVIEW_PERSPECTIVE_SLOP` (ERROR)**
 
 ---
 
-## 4. 백엔드별 연결 예시
+## 4. Connect each backend
 
-### A. 다중 이미지 모델 i2i 생성 (실물 사진 기반 — 맨땅 t2i 금지)
-1. **실물 사진 확보 (`source_photos/`):** 로드뷰·현장 촬영·제품 실사 등 최소 1~4장의 실제 참고 사진을 먼저 저장합니다.
-2. **복수 이미지 모델 교차 선택 (버전명·실행 경로 고정 금지 · 항상 가장 최신 모델을 검색해 사용 · 한 모델 슬롭 시 즉시 교체):**
-   - **ChatGPT 이미지 (OpenAI 최신 모델):** 네이티브 투명 배경 RGBA PNG + 다중 레퍼런스 `i2i` 지원.
-   - **Google Flow / Nano Banana (Google 최신 이미지·영상 모델):** 실물 질감·한국어 로컬 디테일 보존 + 영상(`i2v`) 연계 (비투명 출력 시 알파 분리 후처리 병행).
-   - **Grok ImageGen (xAI 최신 모델):** 빠른 스타일/실사 대안 `i2i` 교차 비교.
-   - **Higgsfield (힉스필드):** 기존 실물/컨셉 이미지 기반 스타일 일관 `i2i` 및 카메라 워크 `i2v` 연계.
-   - **중국 이미지 모델들:** ByteDance **Seedream**, Kuaishou **Kling**, Alibaba **Qwen-Image** 등 최신 모델.
-   - **오픈소스 모델들 (예시 + 실행 시점 검색 추천):** **FLUX**, **Qwen-Image** 계열 등 + 실행 시점 GitHub/HuggingFace 최신 오픈소스 `i2i` 모델 검색·채택.
-3. **2단계 i2i 실행:**
-   - `front.png`: `source_photos/`를 `referenceImages`로 입력해 `orthographic: true`, `transparentBackground: true`, `evenLighting: true`로 정면 앵커 확정(소형 깨짐 유발 텍스트는 빈 패널로 두고 데칼 후합성).
-   - `left.png` / `right.png` / `back.png`: 확정된 `front.png` + `source_photos/`를 함께 `referenceImages`로 넘겨 90°/270°/180° 정투영 4면 생성.
+### A. Generate with several i2i image models (always from real photos, never bare t2i)
+1. **Collect real photos (`source_photos/`).** Save at least 1–4 real reference photos first, such as street view, site photos or product shots.
+2. **Compare several image models.** Do not pin a version name or a way of running it. Always search for the latest model, and switch as soon as one produces poor output.
+   - **ChatGPT images (latest OpenAI model).** Native RGBA PNG with a transparent background and multi-reference `i2i`.
+   - **Google Flow / Nano Banana (latest Google image and video models).** Preserves real textures and local Korean detail, and connects to video (`i2v`). Separate the alpha afterward if the output is opaque.
+   - **Grok ImageGen (latest xAI model).** A fast `i2i` alternative for comparing stylized and realistic results.
+   - **Higgsfield.** Style-consistent `i2i` from existing photos or concept art, with camera moves through `i2v`.
+   - **Chinese image models.** The latest models from ByteDance **Seedream**, Kuaishou **Kling**, Alibaba **Qwen-Image** and others.
+   - **Open-source models.** Examples include the **FLUX** and **Qwen-Image** families. Search GitHub and Hugging Face for the latest open-source `i2i` model at run time.
+3. **Run i2i in two stages**
+   - `front.png` sets the front anchor. Pass `source_photos/` as `referenceImages` with `orthographic: true`, `transparentBackground: true` and `evenLighting: true`. Leave small text that tends to break as a blank panel, and composite it later as a decal.
+   - `left.png`, `right.png` and `back.png` use the approved `front.png` together with `source_photos/` as `referenceImages`, producing orthographic views at 90°, 270° and 180°.
 
-### B. `openmodeling` 단일 / 배치 연결 (`hybrid-openmodeling`)
+### B. `openmodeling`, single or batch (`hybrid-openmodeling`)
 ```bash
-# 단일 멀티뷰 생성
+# Single multi-view asset
 openmodeling generate \
   --input assets/refs/hero_player_01/front.png \
   --views assets/refs/hero_player_01/left.png \
@@ -134,11 +138,13 @@ openmodeling generate \
           assets/refs/hero_player_01/back.png \
   --output assets/_raw/openmodeling/hero_player_01.glb
 
-# asset-manifest.json 기반 배치 생산 (turnaround.refsDir 자동 참조)
+# Batch production from asset-manifest.json (reads turnaround.refsDir)
 openmodeling batch --manifest assets/asset-manifest.json
 ```
 
-### C. Tripo API (`hybrid-tripo`) & Meshy API (`hybrid-meshy`) 연결
-- **Tripo Multi-View (`TRIPO_API_KEY`):** 4면 PNG(`front`, `left`, `right`, `back`)를 멀티뷰 엔드포인트에 제출(PBR + Remove Lighting 활성화) → `assets/_raw/tripo/<asset_id>.glb` 저장 → `adapters/tripo-meshy.md`의 6단계 후처리(`weld → decimate/LOD → xatlas UV[겹침≤0.05%] → bake → KTX2 → Meshopt`) 수행.
-- **Meshy Multi-View (`MESHY_API_KEY`):** 4면 PNG를 Multi-Image-to-3D 태스크로 제출 → `assets/_raw/meshy/<asset_id>.glb` 저장 → 동일 6단계 후처리 및 4본 가중치 정규화(`Limit Total = 4`) 수행.
-- 완료 후 `bin/opengame lint --project <project_dir>`로 Gate A + Gate 5 동시 통과 확인.
+Local TRELLIS.2 generation needs an NVIDIA GPU with at least 24 GB of VRAM and is verified on Linux. See [`adapters/openmodeling.md`](openmodeling.md).
+
+### C. Tripo API (`hybrid-tripo`) and Meshy API (`hybrid-meshy`)
+- **Tripo multi-view (`TRIPO_API_KEY`).** Submit the four PNG files (`front`, `left`, `right`, `back`) to the multi-view endpoint with PBR and Remove Lighting enabled. Save the result to `assets/_raw/tripo/<asset_id>.glb`. Then run the six-step cleanup in [`adapters/tripo-meshy.md`](tripo-meshy.md) (`weld → decimate/LOD → xatlas UV [overlap ≤ 0.05%] → bake → KTX2 → Meshopt`).
+- **Meshy multi-view (`MESHY_API_KEY`).** Submit the four PNG files as a Multi-Image-to-3D task. Save the result to `assets/_raw/meshy/<asset_id>.glb`. Then run the same six-step cleanup and normalize weights to 4 bones (`Limit Total = 4`).
+- Finish with `maga lint --project <project_dir>` and confirm that Gate A and Gate 5 both pass.

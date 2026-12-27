@@ -1318,685 +1318,685 @@ def _print_doctor(report: Dict[str, Any]) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 2. Choices — 5 Core User Decision Matrices (+ WebGL vs WebGPU focus)
+# 2. Choices: core user decision matrices (English only)
 # ---------------------------------------------------------------------------
 CHOICES_DATA: Dict[str, Any] = {
     "web": {
-        "title": "선택지 1-A: 웹 렌더러 직접 비교 — WebGL (WebGL2) vs WebGPU",
+        "title": "Choice 1-A: Web renderer head-to-head, WebGL (WebGL2) vs WebGPU",
         "recommendedRule": (
-            "Poki/CrazyGames 포털·모바일 링크 바이럴·즉시 진입 최우선 -> threejs-webgl | "
-            "데스크톱 중심 3D 오픈월드·컴퓨트 셰이더·TSL·대규모 인스턴싱 -> threejs-webgpu"
+            "Poki/CrazyGames portals, viral mobile links and instant start -> threejs-webgl | "
+            "Desktop-first 3D open worlds, compute shaders, TSL and heavy instancing -> threejs-webgpu"
         ),
         "comparison": [
             {
-                "metric": "브라우저 지원율",
-                "webgl": "99%+ (구형 Android·크롬북·iOS 전원)",
-                "webgpu": "약 85~90% (Poki 실측 80.9%, 호환 모드 포함 87.6%)",
+                "metric": "Browser support",
+                "webgl": "99%+ (including older Android, Chromebooks and all iOS)",
+                "webgpu": "About 85-90% (80.9% measured on Poki, 87.6% with compatibility mode)",
             },
             {
-                "metric": "iPhone 첫 프레임 진입",
-                "webgl": "0.5 ~ 3.3초 (Blitzwreck iPhone 15 Pro Max 실측)",
-                "webgpu": "6.9 ~ 13.5초 (compileAsync 최악 93초 보고)",
+                "metric": "iPhone first frame",
+                "webgl": "0.5-3.3s (Blitzwreck, measured on iPhone 15 Pro Max)",
+                "webgpu": "6.9-13.5s (worst reported compileAsync: 93s)",
             },
             {
-                "metric": "포털 용량 & 이탈률",
-                "webgl": "Poki <=5MB 충족 유리 (+1MB당 2~3% 이탈, <4초 진입 전환율 81%)",
-                "webgpu": "TSL/셰이더 + WebGL2 폴백 QA 부담 (초경량 포털엔 과함)",
+                "metric": "Portal size & drop-off",
+                "webgl": "Fits Poki's <=5MB easily (2-3% drop-off per extra MB, 81% conversion when loading takes <4s)",
+                "webgpu": "TSL/shaders plus WebGL2 fallback QA add cost (too much for ultra-light portals)",
             },
             {
-                "metric": "개별 메시 CPU 부하",
-                "webgl": "낮음 (안정적)",
-                "webgpu": "개별 메시 많으면 WebGL보다 CPU 1.5~2.4배 느림 (Instanced/BatchedMesh 필수)",
+                "metric": "Per-mesh CPU load",
+                "webgl": "Low (stable)",
+                "webgpu": "1.5-2.4x slower on CPU than WebGL with many individual meshes (Instanced/BatchedMesh required)",
             },
             {
-                "metric": "고급 그래픽 & 오픈월드",
-                "webgl": "컴퓨트 셰이더 불가, GLSL 수동 관리",
-                "webgpu": "컴퓨트 셰이더, 가상 그림자 맵(0.1ms/1ms), TSL 단일 코드베이스(WGSL+GLSL)",
+                "metric": "Graphics & open world",
+                "webgl": "No compute shaders, GLSL managed by hand",
+                "webgpu": "Compute shaders, virtual shadow maps (0.1ms/1ms), one TSL codebase (WGSL+GLSL)",
             },
             {
-                "metric": "핵심 주의점",
-                "webgl": "iOS Safari ~300MB VRAM 강제 종료 -> KTX2 + FXAA + pixelRatio<=1.5",
-                "webgpu": "experimental 상태, WebGL2 폴백 오브젝트 소실 버그(Capybara 사례) 별도 QA 필수",
+                "metric": "Main risk",
+                "webgl": "iOS Safari kills the tab at ~300MB VRAM -> KTX2 + FXAA + pixelRatio<=1.5",
+                "webgpu": "Experimental. Objects can vanish in the WebGL2 fallback (Capybara case), so test it separately",
             },
         ],
     },
     "engine": {
-        "title": "선택지 1: 렌더러 & 엔진 11대 타깃 비교 (웹 3D/2D · 포털 · 미니앱 · 스토리 · UGC · 네이티브)",
+        "title": "Choice 1: Renderers & engines, 11 targets compared (web 3D/2D, portal, mini-app, story, UGC, native)",
         "unity6Position": {
             "numberOneFor": [
-                "iOS/Android 네이티브 앱스토어 출시",
-                "광고(AdMob/AppLovin/Unity Ads)·인앱결제(IAP)·분석 상용 SDK 통합",
-                "콘솔(Switch/PS5/Xbox) 인증 빌드 파이프라인",
-                "방대한 에셋스토어 & URP/HDRP 팀 협업",
+                "Native iOS/Android app store releases",
+                "Commercial SDKs for ads (AdMob/AppLovin/Unity Ads), in-app purchases (IAP) and analytics",
+                "Certified console build pipelines (Switch/PS5/Xbox)",
+                "Huge asset store & URP/HDRP team collaboration",
             ],
             "disadvantagedFor": [
-                "초경량 웹 포털/모바일 브라우저 배포 (20~40MB+, iOS Safari ~300MB VRAM OOM, CrazyGames iOS 비활성)",
-                "무료 오픈소스 헤드리스 Docker CI 자동화 (플로팅 라이선스/시트 티어 부담)",
+                "Ultra-light web portal and mobile browser delivery (20-40MB+, iOS Safari OOM at ~300MB VRAM, disabled on CrazyGames iOS)",
+                "Free, open-source headless Docker CI automation (floating license and seat tier overhead)",
             ],
         },
         "options": [
             {
                 "id": "threejs-webgl",
                 "label": "WebGL (Three.js WebGL2)",
-                "pros": "99%+ 지원, iPhone 0.5~3.3초 진입, Poki <=5MB, MIT 무료, AI/Playwright CI 최강",
-                "cons": "iOS ~300MB VRAM 한계, 컴퓨트 셰이더 불가",
-                "bestFor": "Poki/CrazyGames 3D 포털, 모바일 링크 바이럴, 초경량 3D 웹",
+                "pros": "99%+ support, 0.5-3.3s start on iPhone, fits Poki <=5MB, free (MIT), excellent AI/Playwright CI",
+                "cons": "~300MB VRAM limit on iOS, no compute shaders",
+                "bestFor": "3D portals (Poki/CrazyGames), viral mobile links, ultra-light 3D web games",
                 "recommended": False,
             },
             {
                 "id": "threejs-webgpu",
-                "label": "WebGPU (Three.js TSL + WebGL2 폴백)",
-                "pros": "TSL 단일 셰이더, 컴퓨트 셰이더, 오픈월드 스트리밍, MIT 무료, AI 코딩 최강",
-                "cons": "지원율 85~90%, iPhone 첫 프레임 6.9~13.5초, experimental 폴백 QA 필요",
-                "bestFor": "데스크톱 차세대 3D 웹게임·오픈월드·대량 인스턴싱",
+                "label": "WebGPU (Three.js TSL + WebGL2 fallback)",
+                "pros": "Single-source TSL shaders, compute shaders, open-world streaming, free (MIT), excellent for AI coding",
+                "cons": "85-90% support, 6.9-13.5s first frame on iPhone, experimental fallback needs QA",
+                "bestFor": "Next-generation desktop 3D web games, open worlds, heavy instancing",
                 "recommended": True,
-                "recommendedTag": "웹 3D 권장",
+                "recommendedTag": "RECOMMENDED for web 3D",
             },
             {
                 "id": "phaser4",
                 "label": "Phaser 4 (2D Web & Portal — Beam WebGL + Canvas2D)",
-                "pros": "단일 드로우콜 Sprite/TilemapGPULayer, 2D 물리·오디오·타일맵 내장, <=5MB 포털·MIT 무료",
-                "cons": "3D 조명·WebGPU 미채택, 스프라이트 아틀라스(<=2048px) 미패킹 시 iOS VRAM 급증",
-                "bestFor": "웹/포털 2D 플랫포머·로그라이크·탑다운 아케이드·빠른 프로토타이핑",
+                "pros": "Single-draw-call Sprite/TilemapGPULayer, built-in 2D physics, audio and tilemaps, fits <=5MB portals, free (MIT)",
+                "cons": "No 3D lighting or WebGPU. iOS VRAM spikes if sprites are not packed into atlases (<=2048px)",
+                "bestFor": "2D platformers, roguelikes and top-down arcade games on the web or portals, fast prototyping",
                 "recommended": True,
-                "recommendedTag": "웹 2D 권장",
+                "recommendedTag": "RECOMMENDED for web 2D",
             },
             {
                 "id": "defold",
-                "label": "Defold (초경량 HTML5 포털 & 모바일 2D/경량 3D 엔진)",
-                "pros": "HTML5 코어 1~2MB대(에디터 엔진 중 유일하게 Poki <=5MB 충족), 무료·로열티 0%, bob.jar CLI CI",
-                "cons": "고급 3D PBR/오픈월드 한계, Lua 정적 타입 약함(Teal 권장), OSI MIT는 아님(무료 소스 공개)",
-                "bestFor": "Poki/CrazyGames HTML5 포털 + iOS/Android/Switch 동시 출시 씬 에디터 게임",
+                "label": "Defold (ultra-light engine for HTML5 portals & mobile, 2D and light 3D)",
+                "pros": "1-2MB HTML5 core (the only editor-based engine that fits Poki <=5MB), free with 0% royalties, bob.jar CLI CI",
+                "cons": "Limited advanced 3D PBR/open world, weak static typing in Lua (Teal recommended), source-available and free but not OSI MIT",
+                "bestFor": "Games made in a scene editor for Poki/CrazyGames HTML5 portals plus iOS/Android/Switch",
                 "recommended": False,
             },
             {
                 "id": "cocos-creator",
-                "label": "Cocos Creator 3.8+ (메신저 미니앱 & 인스턴트 게임)",
-                "pros": "위챗·틱톡·라인·카카오·텔레그램 미니앱 원클릭 빌드 및 <=4MB 메인+서브패키지 업계 표준, TS 기반",
-                "cons": "미니앱 WebView RAM(<=300MB)·원격 번들 분리 필수, 서구권 콘솔/AAA 3D 생태계 약함",
-                "bestFor": "메신저 미니앱(위챗/텔레그램/라인/카카오/Discord Activities) & 인스턴트 게임",
+                "label": "Cocos Creator 3.8+ (messenger mini-apps & instant games)",
+                "pros": "One-click WeChat, TikTok, LINE, Kakao and Telegram mini-app builds, industry-standard <=4MB main package + subpackages, TypeScript",
+                "cons": "Mini-app WebView RAM (<=300MB) and remote bundle splitting are mandatory, weak Western console/AAA 3D ecosystem",
+                "bestFor": "Messenger mini-apps (WeChat/Telegram/LINE/Kakao/Discord Activities) & instant games",
                 "recommended": False,
             },
             {
                 "id": "renpy",
-                "label": "Ren'Py 8 (비주얼 노벨 & 인터랙티브 스토리 엔진)",
-                "pros": "100% 텍스트(.rpy)+Python 3로 AI 제작 성공률 최상, MIT 무료, 롤백·세이브·다국어 내장, Steam/모바일/웹",
-                "cons": "실시간 물리·액션·3D 탐험 부적합, 가변 변수는 반드시 `default`로 선언해야 롤백 안전",
-                "bestFor": "비주얼 노벨·추리·연애 시뮬레이션·텍스트 RPG (Quest DAG와 최상 궁합)",
+                "label": "Ren'Py 8 (visual novel & interactive story engine)",
+                "pros": "Fully text-based (.rpy) + Python 3 gives AI agents a very high success rate, free (MIT), built-in rollback, saves and localization, Steam/mobile/web",
+                "cons": "Not suited to real-time physics, action or 3D exploration. Mutable variables must be declared with `default` for safe rollback",
+                "bestFor": "Visual novels, mysteries, dating sims and text RPGs (pairs very well with the Quest DAG)",
                 "recommended": False,
             },
             {
                 "id": "roblox",
                 "label": "Roblox (Rojo + Pesde + Lune + Server Authority)",
-                "pros": "내장 추천 트래픽, 무료 자동 스케일링 멀티플레이, Studio MCP(34툴), Server Authority",
-                "cons": "커스텀 셰이더 불가, MeshPart 20k tris·4본 제한, 모바일 RAM 600~800MB, 플랫폼 종속",
-                "bestFor": "배틀그라운드·타이쿤·오비·소셜 멀티플레이 라이브 서비스",
+                "pros": "Built-in discovery traffic, free auto-scaling multiplayer, Studio MCP (34 tools), Server Authority",
+                "cons": "No custom shaders, 20k tris and 4 bones per MeshPart, 600-800MB mobile RAM, platform lock-in",
+                "bestFor": "Battlegrounds, tycoons, obbies and social multiplayer live services",
                 "recommended": False,
             },
             {
                 "id": "uefn",
-                "label": "UEFN — Unreal Editor for Fortnite (Verse UGC 플랫폼)",
-                "pros": "포트나이트 내장 트래픽·무료 글로벌 크로스플레이·크리에이터 페이아웃, Roblox 대비 높은 UE5 비주얼",
-                "cons": "아일랜드 메모리 100,000 유닛 하드 캡, 커스텀 C++/외부 HTTP 불가, 오픈 CLI/AI 자동화 제한적",
-                "bestFor": "고품질 3D 슈터·액션·파티 UGC 아일랜드 (Roblox와 트래픽 플랫폼 비교 선택)",
+                "label": "UEFN (Unreal Editor for Fortnite, Verse UGC platform)",
+                "pros": "Built-in Fortnite traffic, free global crossplay, creator payouts, higher UE5 visual quality than Roblox",
+                "cons": "Hard cap of 100,000 memory units per island, no custom C++ or external HTTP, limited open CLI/AI automation",
+                "bestFor": "High-quality 3D shooter, action and party UGC islands (compare with Roblox by traffic platform)",
                 "recommended": False,
             },
             {
                 "id": "godot4",
                 "label": "Godot 4 (4.4–4.6+ MIT + Jolt)",
-                "pros": "로열티 0% MIT, Jolt 물리 내장, 텍스트 .tscn Git 친화, --headless CI 최강",
-                "cons": "C# 웹 빌드 불가, 웹 중앙값 31.4MB(포털 불리), 콘솔 서드파티 필요",
-                "bestFor": "Steam/PC/모바일 오픈소스 인디 게임, AI 자동화 CI",
+                "pros": "0% royalties (MIT), built-in Jolt physics, Git-friendly text .tscn files, best-in-class --headless CI",
+                "cons": "No C# web builds, 31.4MB median web build (weak for portals), consoles need third-party porting",
+                "bestFor": "Open-source indie games on Steam/PC/mobile, AI-automated CI",
                 "recommended": False,
             },
             {
                 "id": "unity6",
                 "label": "Unity 6 (6.6+ URP/HDRP)",
-                "pros": "모바일 앱스토어·광고/결제 SDK·콘솔·에셋스토어 1순위, Unity-MCP/CLI 1.0",
-                "cons": "웹 20~40MB+ iOS OOM 불리, 헤드리스 CI/시트 티어 라이선스, 왼손(LH) 좌표계",
-                "bestFor": "모바일 앱스토어 상용화, 콘솔 동시 출시, 팀 프로젝트",
+                "pros": "First choice for mobile app stores, ads/IAP SDKs, consoles and assets, with Unity-MCP/CLI 1.0",
+                "cons": "20-40MB+ web builds risk iOS OOM, headless CI/seat-tier licensing, left-handed (LH) coordinates",
+                "bestFor": "Commercial mobile app store games, simultaneous console launches, team projects",
                 "recommended": False,
             },
             {
                 "id": "unreal5",
                 "label": "Unreal Engine 5 (Nanite + Lumen)",
-                "pros": "포토리얼 AAA 그래픽 최강, World Partition, MetaSounds, Gauntlet QA",
-                "cons": "무거운 C++/바이너리(1인·AI 반복 느림), 웹 50~568MB 실험 단계, 5% 로열티(>$1M)",
-                "bestFor": "포토리얼리스틱 AA/AAA PC·콘솔 시네마틱 게임",
+                "pros": "Best photorealistic AAA graphics, World Partition, MetaSounds, Gauntlet QA",
+                "cons": "Heavy C++/binary workflow (slow for solo and AI iteration), experimental 50-568MB web builds, 5% royalty (>$1M)",
+                "bestFor": "Photorealistic AA/AAA cinematic games on PC and console",
                 "recommended": False,
             },
         ],
     },
     "dimension": {
-        "title": "선택지 2: 차원 & 아트 스타일",
+        "title": "Choice 2: Dimension & art style",
         "options": [
             {
                 "id": "2d",
-                "label": "2D (픽셀/벡터/비주얼 노벨/탑다운·사이드뷰)",
-                "pros": "제작 속도 최상, 초경량 용량, 모든 기기 60fps 안정",
-                "cons": "3D 입체 탐색감/자유 카메라 제한",
-                "bestFor": "Phaser 4 (웹) / Defold (포털) / Ren'Py 8 (스토리) / Godot 4 (Steam)",
+                "label": "2D (pixel/vector/visual novel/top-down and side view)",
+                "pros": "Fastest to produce, tiny downloads, stable 60fps on every device",
+                "cons": "Limited sense of 3D space and no free camera",
+                "bestFor": "Phaser 4 (web) / Defold (portals) / Ren'Py 8 (story) / Godot 4 (Steam)",
                 "recommended": False,
             },
             {
                 "id": "2.5d",
-                "label": "2.5D (아이소메트릭 / HD-2D / 좁은 FOV 3D)",
-                "pros": "3D 조명·깊이감 + 2D의 명확한 조작성·가독성 동시 확보",
-                "cons": "Z-정렬 및 벽 가림(Occlusion) 설계 필요",
-                "bestFor": "Three.js / PixiJS v8 / Godot 4 — 액션 RPG·시뮬레이션·전략",
+                "label": "2.5D (isometric / HD-2D / narrow-FOV 3D)",
+                "pros": "3D lighting and depth with the clear controls and readability of 2D",
+                "cons": "Needs Z-sorting and wall occlusion design",
+                "bestFor": "Three.js / PixiJS v8 / Godot 4 for action RPGs, simulations and strategy",
                 "recommended": False,
             },
             {
                 "id": "stylized-3d",
-                "label": "Stylized 3D (로우폴리·셀셰이딩) [권장 1순위]",
-                "pros": "AI 3D + 프로시저럴 혼합 시 일관성 유지 쉬움, 저용량·60fps 유리",
-                "cons": "색상 팔레트·비율 디렉션이 없으면 조잡해 보일 수 있음",
-                "bestFor": "1인·AI 제작 3D 게임 기본 추천 (Web/Roblox/Godot/Unity)",
+                "label": "Stylized 3D (low-poly, cel shading) [TOP RECOMMENDATION]",
+                "pros": "Easy to keep consistent when mixing AI 3D with procedural assets, small files, good for 60fps",
+                "cons": "Can look crude without clear direction for palette and proportions",
+                "bestFor": "Default for solo and AI-made 3D games (Web/Roblox/Godot/Unity)",
                 "recommended": True,
             },
             {
                 "id": "realistic-3d",
-                "label": "Realistic 3D (실사 PBR · Nanite/Lumen)",
-                "pros": "시각적 임팩트·AAA 홍보력 최강",
-                "cons": "에셋 제작비·용량·발열 폭발, 언캐니 밸리, 웹/모바일 구동 매우 어려움",
-                "bestFor": "Unreal 5 / Unity 6 HDRP — 팀 규모 PC·콘솔 프로젝트",
+                "label": "Realistic 3D (photoreal PBR, Nanite/Lumen)",
+                "pros": "Strongest visual impact and AAA marketing appeal",
+                "cons": "Asset cost, download size and heat grow quickly, uncanny valley, very hard to run on web/mobile",
+                "bestFor": "Unreal 5 / Unity 6 HDRP for team-scale PC and console projects",
                 "recommended": False,
             },
         ],
     },
     "modeling": {
-        "title": "선택지 3: 5대 정식 모델링 백엔드 비교 & 라이선스 방화벽",
-        "legacyAlias": "--modeling hybrid -> hybrid-openmodeling (하위 호환 매핑 유지)",
+        "title": "Choice 3: 5 supported modeling backends & the license firewall",
+        "legacyAlias": "--modeling hybrid -> hybrid-openmodeling (kept for backward compatibility)",
         "licenseFirewall": [
             {
                 "generator": "Hunyuan3D (2.0/2.1/2.5/3.0)",
                 "policy": "CRITICAL BLOCK",
-                "reason": "Tencent Community License가 대한민국(KR), EU, UK 지역 사용을 명시적 제외",
+                "reason": "The Tencent Community License explicitly excludes use in South Korea (KR), the EU and the UK",
             },
             {
                 "generator": "Roblox Cube 3D (v0.5 / cubepart)",
                 "policy": "CRITICAL BLOCK (Commercial)",
-                "reason": "CUBE3D Research-Only RAIL-MS 학술/연구 전용 — 상업 번들링/출하 불가",
+                "reason": "CUBE3D Research-Only RAIL-MS, academic/research use only. No commercial bundling or shipping",
             },
             {
-                "generator": "TripoSG FlashVDM 파생 코드",
+                "generator": "TripoSG code derived from FlashVDM",
                 "policy": "CRITICAL BLOCK (Unaudited)",
-                "reason": "내부 FlashVDM 파생부에 Tencent 지역 제한 라이선스 혼재 위험",
+                "reason": "Its FlashVDM-derived parts may carry Tencent's region-restricted license",
             },
         ],
         "options": [
             {
                 "id": "procedural",
-                "label": "procedural — 순수 코드 / 프로시저럴 (Manifold CSG + bpy)",
-                "localGpu": "불필요",
-                "apiCost": "0원",
-                "autoPacking": "경량 코드/치수 JSON 직접 빌드",
-                "postprocessing": "최소 (Meshopt/KTX2 선택)",
-                "pros": "초경량(KB~수MB), 치수·충돌체 100% 일치, GPU/API 비용 0원, 무한 변형",
-                "cons": "유기적 캐릭터·크리처의 섬세한 조형 표현 한계",
-                "bestFor": "지형·건축·실내·로우폴리·Poki <=5MB 초경량 포털",
+                "label": "procedural: pure code / procedural (Manifold CSG + bpy)",
+                "localGpu": "Not needed",
+                "apiCost": "Free",
+                "autoPacking": "Built directly from light code/dimension JSON",
+                "postprocessing": "Minimal (Meshopt/KTX2 optional)",
+                "pros": "Ultra-light (KB to a few MB), dimensions and colliders match exactly, no GPU/API cost, endless variations",
+                "cons": "Limited for finely sculpted organic characters and creatures",
+                "bestFor": "Terrain, buildings, interiors, low-poly, ultra-light Poki <=5MB portals",
                 "recommended": False,
             },
             {
                 "id": "hybrid-openmodeling",
-                "label": "hybrid-openmodeling — 로컬 GPU openmodeling 배치 공장 + 프로시저럴 폴백 [로컬 GPU 권장]",
-                "localGpu": "필요 — NVIDIA >=24GB VRAM, Linux verified (official Microsoft repo; lower-VRAM/Windows ports are community/unverified)",
-                "apiCost": "0원 (로컬 오픈가중치)",
-                "autoPacking": "내장 (TRELLIS.2 MIT + SkinTokens + 자동 LOD/KTX2/Meshopt)",
-                "postprocessing": "배치 파이프라인 자동 내장",
-                "pros": "API 비용 0원, TRELLIS.2(MIT) 상업 안전, 배치 자동 패킹 + 프로시저럴 폴백",
-                "cons": "openmodeling 설치 필요. TRELLIS.2 로컬 실행 조건은 NVIDIA >=24GB VRAM, Linux verified (official Microsoft repo; lower-VRAM/Windows ports are community/unverified)",
-                "bestFor": "로컬 GPU 보유 시 대량 에셋 무료 배치 생산 (기존 --modeling hybrid 매핑)",
+                "label": "hybrid-openmodeling: local-GPU openmodeling batch factory + procedural fallback [RECOMMENDED with a local GPU]",
+                "localGpu": "Required: NVIDIA >=24GB VRAM, Linux verified (official Microsoft repo; lower-VRAM/Windows ports are community/unverified)",
+                "apiCost": "Free (local open weights)",
+                "autoPacking": "Built in (TRELLIS.2 MIT + SkinTokens + automatic LOD/KTX2/Meshopt)",
+                "postprocessing": "Built into the batch pipeline",
+                "pros": "No API cost, TRELLIS.2 (MIT) is safe for commercial use, automatic batch packing + procedural fallback",
+                "cons": "Requires openmodeling. Running TRELLIS.2 locally requires NVIDIA >=24GB VRAM, Linux verified (official Microsoft repo; lower-VRAM/Windows ports are community/unverified)",
+                "bestFor": "Free batch production of many assets on a local GPU (the old --modeling hybrid maps here)",
                 "recommended": True,
             },
             {
                 "id": "hybrid-tripo",
-                "label": "hybrid-tripo — Tripo API + 자동 후처리 + 프로시저럴 폴백 [GPU 없는 환경 권장]",
-                "localGpu": "불필요 (클라우드 API)",
-                "apiCost": "유료 (TRIPO_API_KEY 크레딧)",
-                "autoPacking": "어댑터 스크립트 연동 (adapters/tripo-meshy.md)",
-                "postprocessing": "필수 (weld/decimate/LOD/xatlas/KTX2/Meshopt)",
-                "pros": "로컬 GPU 없이 빠른 유기적 3D 생성, 실전 웹게임 채택 최다(9/13)",
-                "cons": "원본 과폴리곤(최대 146만 tris)·밉맵 블리딩 방어 필수 (postprocessed=true 미충족 시 CRITICAL 차단)",
-                "bestFor": "로컬 GPU가 없거나 빠른 프로토타이핑/히어로 에셋 생성이 필요한 프로젝트",
+                "label": "hybrid-tripo: Tripo API + automatic post-processing + procedural fallback [RECOMMENDED without a GPU]",
+                "localGpu": "Not needed (cloud API)",
+                "apiCost": "Paid (TRIPO_API_KEY credits)",
+                "autoPacking": "Through adapter scripts (adapters/tripo-meshy.md)",
+                "postprocessing": "Required (weld/decimate/LOD/xatlas/KTX2/Meshopt)",
+                "pros": "Fast organic 3D without a local GPU, the most used option in shipped web games (9/13)",
+                "cons": "Raw meshes can be extremely dense (up to 1.46M tris) with mipmap bleeding, so cleanup is mandatory (blocked as CRITICAL unless postprocessed=true)",
+                "bestFor": "Projects without a local GPU, or that need fast prototypes and hero assets",
                 "recommended": True,
             },
             {
                 "id": "hybrid-meshy",
-                "label": "hybrid-meshy — Meshy API + 자동 후처리 + 프로시저럴 폴백 [GPU 없는 환경·빠른 리깅 권장]",
-                "localGpu": "불필요 (클라우드 API)",
-                "apiCost": "유료 (MESHY_API_KEY 크레딧)",
-                "autoPacking": "어댑터 스크립트 연동 (adapters/tripo-meshy.md)",
-                "postprocessing": "필수 (weld/decimate/LOD/xatlas/KTX2/Meshopt)",
-                "pros": "로컬 GPU 없이 빠른 3D 생성·텍스처링·자동 리깅 지원, 상용 워크플로우 성숙",
-                "cons": "원본 메시 정제(UV/4본/LOD) 필수 (postprocessed=true 미충족 시 CRITICAL 차단)",
-                "bestFor": "로컬 GPU 없이 빠른 캐릭터 생성·리깅 반복이 필요한 프로젝트",
+                "label": "hybrid-meshy: Meshy API + automatic post-processing + procedural fallback [RECOMMENDED without a GPU and for fast rigging]",
+                "localGpu": "Not needed (cloud API)",
+                "apiCost": "Paid (MESHY_API_KEY credits)",
+                "autoPacking": "Through adapter scripts (adapters/tripo-meshy.md)",
+                "postprocessing": "Required (weld/decimate/LOD/xatlas/KTX2/Meshopt)",
+                "pros": "Fast 3D generation, texturing and auto-rigging without a local GPU, mature commercial workflow",
+                "cons": "Raw meshes need cleanup (UV/4 bones/LOD) (blocked as CRITICAL unless postprocessed=true)",
+                "bestFor": "Projects without a local GPU that iterate quickly on characters and rigs",
                 "recommended": True,
             },
             {
                 "id": "manual-store",
-                "label": "manual-store — 수동 제작 · 외부 에셋 스토어 (Blender / Quaternius CC0 / Mixamo)",
-                "localGpu": "불필요",
-                "apiCost": "0원(CC0) ~ 에셋 구매비",
-                "autoPacking": "수동/glTF-Transform 패킹",
-                "postprocessing": "에셋별 경량화·4본/LOD 검수",
-                "pros": "아트 일관성·토폴로지·리깅 품질 최상, 즉시 상업 품질 확보",
-                "cons": "고유 콘셉트 맞춤 제작 시간·비용 발생, 스토어 라이선스 개별 확인 필요",
-                "bestFor": "CC0 팩(Quaternius/Kenney) 조합 또는 고유 IP 상업 프로젝트",
+                "label": "manual-store: handmade and store assets (Blender / Quaternius CC0 / Mixamo)",
+                "localGpu": "Not needed",
+                "apiCost": "Free (CC0) or asset price",
+                "autoPacking": "Manual/glTF-Transform packing",
+                "postprocessing": "Per-asset slimming, 4-bone/LOD check",
+                "pros": "Best art consistency, topology and rigging, commercial quality right away",
+                "cons": "Custom concepts take time and money, and each store license must be checked",
+                "bestFor": "CC0 packs (Quaternius/Kenney) or commercial projects with original IP",
                 "recommended": False,
             },
         ],
     },
     "genre": {
-        "title": "선택지 4: 장르 & 스토리 <-> 맵 토폴로지",
+        "title": "Choice 4: Genre & story <-> map topology",
         "options": [
             {
                 "id": "open-world-action",
-                "label": "오픈월드 GTA식 (open-world-action)",
-                "topology": "open_world_landmark (128m 청크 + BotW 시선 랜드마크)",
+                "label": "GTA-style open world (open-world-action)",
+                "topology": "open_world_landmark (128m chunks + BotW-style sightline landmarks)",
                 "narrative": "Quest DAG + Facts DB + Rule DB",
-                "bestFor": "threejs-webgpu, unreal5, unity6 (대형 스코프, 스트리밍 필수)",
+                "bestFor": "threejs-webgpu, unreal5, unity6 (large scope, streaming required)",
             },
             {
                 "id": "action-rpg",
-                "label": "액션 RPG (action-rpg)",
-                "topology": "hub_and_spoke (허브 마을 <-> 분기 던전)",
+                "label": "Action RPG (action-rpg)",
+                "topology": "hub_and_spoke (hub town <-> branching dungeons)",
                 "narrative": "Quest DAG + Ink/Yarn Spinner",
                 "bestFor": "godot4, unity6, threejs-webgpu",
             },
             {
                 "id": "metroidvania",
-                "label": "메트로배니아 (metroidvania)",
-                "topology": "metroidvania (능력 게이트 순환 루프 + 숏컷)",
-                "narrative": "Ability-Gate DAG + 환경 스토리텔링",
-                "bestFor": "phaser4 (웹 2D), defold (포털), godot4 (Steam)",
+                "label": "Metroidvania (metroidvania)",
+                "topology": "metroidvania (ability-gated loops + shortcuts)",
+                "narrative": "Ability-Gate DAG + environmental storytelling",
+                "bestFor": "phaser4 (web 2D), defold (portals), godot4 (Steam)",
             },
             {
                 "id": "roguelike",
-                "label": "로그라이크 (roguelike)",
-                "topology": "pcg_mission_space (시드 절차적 방 연결)",
-                "narrative": "Seeded Run DAG + Hades식 우선순위 대사 큐",
-                "bestFor": "phaser4 (웹 2D), defold (포털), threejs-webgl, godot4, unity6",
+                "label": "Roguelike (roguelike)",
+                "topology": "pcg_mission_space (seeded procedural room connections)",
+                "narrative": "Seeded Run DAG + Hades-style priority dialogue queue",
+                "bestFor": "phaser4 (web 2D), defold (portals), threejs-webgl, godot4, unity6",
             },
             {
                 "id": "survival",
-                "label": "서바이벌 (survival)",
-                "topology": "open_world_landmark (자원권 + 거점 + 위험권)",
-                "narrative": "World State Facts + RimWorld식 AI Storyteller",
+                "label": "Survival (survival)",
+                "topology": "open_world_landmark (resource zones + bases + danger zones)",
+                "narrative": "World State Facts + RimWorld-style AI Storyteller",
                 "bestFor": "threejs-webgpu, godot4, unity6",
             },
             {
                 "id": "simulation",
-                "label": "시뮬레이션 / 타이쿤 (simulation / tycoon)",
-                "topology": "hub_and_spoke (경제 확장 구역)",
-                "narrative": "Event Queue + Systemic Facts / 경제 해금 그래프",
-                "bestFor": "phaser4, cocos-creator (미니앱), roblox, godot4",
+                "label": "Simulation / tycoon (simulation / tycoon)",
+                "topology": "hub_and_spoke (economy expansion zones)",
+                "narrative": "Event Queue + Systemic Facts / economy unlock graph",
+                "bestFor": "phaser4, cocos-creator (mini-apps), roblox, godot4",
             },
             {
                 "id": "visual-novel",
-                "label": "비주얼 노벨 / 인터랙티브 스토리 (visual-novel)",
-                "topology": "hub_and_spoke (장면 분기 그래프 + 영속 Facts)",
+                "label": "Visual novel / interactive story (visual-novel)",
+                "topology": "hub_and_spoke (scene branching graph + persistent Facts)",
                 "narrative": "Quest DAG + Ren'Py 8 (.rpy) + Rollback-Safe Facts",
-                "bestFor": "renpy (Steam·모바일·웹 텍스트 스토리 표준)",
+                "bestFor": "renpy (the standard for text stories on Steam, mobile and web)",
             },
             {
                 "id": "ugc-social",
-                "label": "UGC 소셜 · 배틀그라운드 (battlegrounds / obby)",
-                "topology": "open_world_landmark (아레나) / linear (오비)",
-                "narrative": "전투 프레임 데이터 IR / 체크포인트 DAG + 시즌 리텐션",
-                "bestFor": "roblox (AI/CLI 자동화 최강) / uefn (UE5급 비주얼·포트나이트 트래픽)",
+                "label": "UGC social / battlegrounds (battlegrounds / obby)",
+                "topology": "open_world_landmark (arena) / linear (obby)",
+                "narrative": "Combat frame data IR / checkpoint DAG + seasonal retention",
+                "bestFor": "roblox (best AI/CLI automation) / uefn (UE5-class visuals, Fortnite traffic)",
             },
         ],
     },
     "physics": {
-        "title": "선택지 5: 물리 · 타격감 · 안전 가드레일",
+        "title": "Choice 5: Physics, game feel & safety guardrails",
         "options": [
             {
                 "id": "bvh-light",
-                "label": "BVH 경량 물리 (three-mesh-bvh + 커스텀 캡슐/AABB)",
-                "pros": "번들 초경량, 60fps·모바일 안정, 디버깅 쉬움",
-                "cons": "복잡한 차량·래그돌·적층 강체 물리 불가",
-                "bestFor": "아케이드, 플랫포머, 메트로배니아, 로그라이크, 포털 웹",
+                "label": "Lightweight BVH physics (three-mesh-bvh + custom capsule/AABB)",
+                "pros": "Tiny bundle, stable 60fps on mobile, easy to debug",
+                "cons": "No complex vehicles, ragdolls or stacked rigid bodies",
+                "bestFor": "Arcade, platformers, metroidvanias, roguelikes, portal web games",
                 "recommended": False,
             },
             {
                 "id": "rigid-body",
-                "label": "강체 물리 (Rapier3D WASM / Godot Jolt / Unity PhysX / UE5 Chaos)",
-                "pros": "차량·투사체·파괴·사실적 충돌·캐릭터 컨트롤러 완벽 지원",
-                "cons": "웹 iOS http:// JIT 비활성(https:// 필수), WASM 메모리 예산 관리 필요",
-                "bestFor": "오픈월드 GTA식, FPS, 서바이벌, 액션 RPG",
+                "label": "Rigid-body physics (Rapier3D WASM / Godot Jolt / Unity PhysX / UE5 Chaos)",
+                "pros": "Full support for vehicles, projectiles, destruction, realistic collisions and character controllers",
+                "cons": "On iOS web, http:// disables JIT (https:// required), and the WASM memory budget needs managing",
+                "bestFor": "GTA-style open worlds, FPS, survival, action RPGs",
                 "recommended": True,
             },
             {
                 "id": "roblox-server-authority",
                 "label": "Roblox Server Authority (Prediction/Rollback + Spatial Query)",
-                "pros": "스피드핵·데미지/재화 조작 원천 차단, 자동 롤백",
-                "cons": "클라이언트 로컬 예측과 서버 검증 경계 분리 필수 (.Touched 금지)",
-                "bestFor": "모든 Roblox 멀티플레이 게임",
+                "pros": "Blocks speed hacks and damage/currency tampering at the source, automatic rollback",
+                "cons": "Client prediction and server validation must be kept separate (do not use .Touched)",
+                "bestFor": "Every Roblox multiplayer game",
                 "recommended": False,
             },
         ],
         "defaultGuardrails": [
-            "60Hz 고정 타임스텝 (FIXED_DT = 1/60) + dt <= 0.1s 클램프",
-            "코요테 타임 (80~150ms) + 입력 버퍼 (65~130ms) + 히트스톱 (35~150ms) + Trauma^2 셰이크",
-            "Kill-plane + Boundary Wall + Unstuck Rescue (마지막 안전 접지 복구)",
-            "Save Atomicity + Input Debounce + Quest DAG 소프트락/필수 NPC 자동 린트",
-            "WebAudio latencyHint='interactive' 첫 제스처 지연 초기화 / Roblox ProfileStore + ProcessReceipt 멱등성",
+            "60Hz fixed timestep (FIXED_DT = 1/60) + dt <= 0.1s clamp",
+            "Coyote time (80-150ms) + input buffer (65-130ms) + hitstop (35-150ms) + Trauma^2 shake",
+            "Kill-plane + Boundary Wall + Unstuck Rescue (returns to the last safe ground)",
+            "Save Atomicity + Input Debounce + automatic lint for Quest DAG softlocks and essential NPCs",
+            "WebAudio latencyHint='interactive' initialized on the first gesture / idempotent Roblox ProfileStore + ProcessReceipt",
         ],
     },
     "world": {
-        "title": "선택지 6: 월드 생성 방식 (world-source) — 가상 맵 vs 절차적 PCG vs 실제 지도(OSM + DEM)",
+        "title": "Choice 6: World source (world-source), fictional map vs procedural PCG vs real map (OSM + DEM)",
         "recommendedRule": (
-            "실존 캠퍼스·상권·도시 오픈월드 -> realworld-osm | "
-            "로그라이크·무한 던전 -> fictional-pcg | "
-            "소규모 스테이지·메트로배니아·허브 RPG -> fictional-handcrafted"
+            "Open worlds of real campuses, shopping districts or cities -> realworld-osm | "
+            "Roguelikes and endless dungeons -> fictional-pcg | "
+            "Small stages, metroidvanias and hub RPGs -> fictional-handcrafted"
         ),
         "options": [
             {
                 "id": "fictional-handcrafted",
-                "label": "fictional-handcrafted — 가상 맵 수동/템플릿 제작 (기본값)",
-                "pros": "기승전결 페이싱·시선 유도 100% 통제, 초경량 번들, 소규모 스테이지 최적화",
-                "cons": "광활한 실존 도시 스케일을 수동 배치할 경우 제작 공수 급증",
-                "bestFor": "소규모 스테이지, 메트로배니아, 허브 앤 스포크 RPG, 비주얼 노벨",
+                "label": "fictional-handcrafted: handmade or template-based fictional map (default)",
+                "pros": "Full control of pacing and sightlines, ultra-light bundle, ideal for small stages",
+                "cons": "Hand-placing a vast real-city scale takes far more production time",
+                "bestFor": "Small stages, metroidvanias, hub-and-spoke RPGs, visual novels",
                 "recommended": False,
             },
             {
                 "id": "fictional-pcg",
-                "label": "fictional-pcg — 절차적 생성 (WFC / BSP / Mission-Space Graph)",
-                "pros": "시드 기반 무한 리플레이성, 레벨 변형 자동화",
-                "cons": "단조로움 방지 모듈 다양성과 Mission-Space 소프트락 검증 필수",
-                "bestFor": "로그라이크, 던전 크롤러, 무한 서바이벌",
+                "label": "fictional-pcg: procedural generation (WFC / BSP / Mission-Space Graph)",
+                "pros": "Endless seeded replayability, automated level variation",
+                "cons": "Needs varied modules to avoid monotony, and Mission-Space softlock checks",
+                "bestFor": "Roguelikes, dungeon crawlers, endless survival",
                 "recommended": False,
             },
             {
                 "id": "realworld-osm",
-                "label": "realworld-osm — 실제 지도(OpenStreetMap + 고도 DEM/TerrainGrid) 기반 월드 생성",
-                "pros": "실존 도로·보도·건물 footprint·POI를 1:1 미터 평면 투영으로 자동 구축, 강력한 현실감·로컬 바이럴",
-                "cons": "4m 높이장 대각선 일치, slopes.json 경사로 평탄화(<=12%), 보도 13cm 오프셋 레이캐스트, 건물 차도 침범 0건 & 도로 요철 <1cm 자동 감사 필수",
-                "bestFor": "실존 상권·캠퍼스·도시 오픈월드 GTA식, 드라이빙·배달 시뮬레이션 (koreauni-gta 실전 파이프라인)",
+                "label": "realworld-osm: world generated from real maps (OpenStreetMap + DEM elevation/TerrainGrid)",
+                "pros": "Builds real roads, sidewalks, building footprints and POIs automatically on a 1:1 meter plane, strong realism and local viral appeal",
+                "cons": "Requires matching 4m heightfield diagonals, slope flattening with slopes.json (<=12%), 13cm sidewalk offset raycasts, and an automatic audit for 0 buildings on roadways and road roughness <1cm",
+                "bestFor": "GTA-style open worlds of real districts, campuses and cities, driving and delivery sims (pipeline proven in koreauni-gta)",
                 "recommended": True,
             },
         ],
     },
     "multiview": {
-        "title": "Step 2A~2C: 실물 사진 기반 i2i (맨땅 t2i 슬롭 차단) -> 투명 4면 턴어라운드 -> 3D 백엔드",
+        "title": "Step 2A-2C: i2i from real photos (no bare t2i slop) -> transparent 4-view turnaround -> 3D backend",
         "folderSpec": "assets/refs/<asset_id>/{source_photos/, front.png, left.png, right.png, back.png, sheet_meta.json}",
         "antiSlopGigoRule": (
-            "GIGO 슬롭 방지 절대 규칙: 실물 사진 없이 맨땅 t2i로 뽑으면 3/4 원근 왜곡·뭉개진 한글 텍스트·가짜 스튜디오 질감이 "
-            "그대로 3D 슬롭으로 굳어집니다. 반드시 source_photos/ 실물 레퍼런스 기반 i2i(generationMode='i2i', referenceGrounded=true, "
-            "orthographic=true, transparentBackground=true)로 생성하고, 한 모델에서 슬롭이 나오면 다른 이미지 모델로 즉시 교차 비교하세요."
+            "Garbage in, garbage out: bare t2i without real photos bakes 3/4 perspective distortion, garbled text and fake studio textures "
+            "straight into 3D slop. Always generate with i2i from real references in source_photos/ (generationMode='i2i', referenceGrounded=true, "
+            "orthographic=true, transparentBackground=true). If one model produces slop, compare another image model right away."
         ),
         "imageModels": [
             {
                 "id": "chatgpt-image",
-                "label": "ChatGPT 이미지 (OpenAI 최신 모델 검색 후 사용)",
-                "strength": "네이티브 투명 배경 RGBA PNG + 다중 레퍼런스 i2i + 구조/비율 정확도 우수 (실행 경로 무관)",
+                "label": "ChatGPT images (search for the latest OpenAI model first)",
+                "strength": "Native transparent RGBA PNG + multi-reference i2i + strong structure and proportion accuracy (any run path)",
             },
             {
                 "id": "google-flow",
-                "label": "Google Flow / Nano Banana (Google 최신 이미지·영상 모델 검색 후 사용)",
-                "strength": "실물 사진 질감·한국어 로컬 간판 디테일 보존 및 이미지->영상(i2v) 연계 (비투명 출력 시 알파 분리 병행)",
+                "label": "Google Flow / Nano Banana (search for the latest Google image/video model first)",
+                "strength": "Keeps real photo texture and local signage detail (including Korean), and connects image -> video (i2v) (separate the alpha if the output is opaque)",
             },
             {
                 "id": "grok-imagegen",
-                "label": "Grok ImageGen (xAI 최신 모델 검색 후 사용)",
-                "strength": "빠른 스타일·실사 i2i 대안 시안 교차 비교 (실행 경로 무관)",
+                "label": "Grok ImageGen (search for the latest xAI model first)",
+                "strength": "Fast stylized and photoreal i2i alternatives for comparison (any run path)",
             },
             {
                 "id": "higgsfield",
-                "label": "Higgsfield (힉스필드 — 이미지 i2i + 시네마틱 카메라 i2v)",
-                "strength": "기존 실물/컨셉 이미지 기반 스타일 일관 i2i 및 카메라 워크 i2v 연계",
+                "label": "Higgsfield (image i2i + cinematic camera i2v)",
+                "strength": "Style-consistent i2i from existing photos or concept images, linked to camera-move i2v",
             },
             {
                 "id": "china-image-models",
-                "label": "중국 이미지 모델들 (Seedream / Kling / Qwen-Image 등 최신 모델 검색 후 사용)",
-                "strength": "동아시아 상권·한/중/영 간판·스타일라이즈드 캐릭터·제품 실사 i2i 품질 및 가성비 우수",
+                "label": "Chinese image models (Seedream / Kling / Qwen-Image and others, search for the latest model first)",
+                "strength": "Strong i2i quality and value for East Asian streets, Korean/Chinese/English signs, stylized characters and product photos",
             },
             {
                 "id": "open-source-discovery",
-                "label": "오픈소스 모델들 — 예시(FLUX · Qwen-Image 계열) + 실행 시점 최신 오픈소스 검색 후 사용",
-                "strength": "버전·도구·실행 경로 고정 금지 — 실행 시점 GitHub/HuggingFace 최신 오픈소스 i2i/멀티뷰 모델 자유 검색·채택",
+                "label": "Open-source models, for example the FLUX and Qwen-Image families (search for the latest open-source model when you run it)",
+                "strength": "Do not pin versions, tools or run paths. Search GitHub/HuggingFace for the latest open-source i2i/multi-view models when you run it",
             },
         ],
         "steps": [
             {
-                "step": "Step 2A (실물 레퍼런스 사진 수집 — 맨땅 t2i 금지)",
-                "spec": "실존 랜드마크·상점·프롭·캐릭터의 현장 사진/로드뷰/제품 실사를 source_photos/에 수집하고 실제 치수(targetHeightMeters) 확인",
+                "step": "Step 2A (collect real reference photos, no bare t2i)",
+                "spec": "Collect site photos, street views or product shots of real landmarks, shops, props and characters in source_photos/ and confirm real dimensions (targetHeightMeters)",
             },
             {
-                "step": "Step 2B (실물 사진 기반 다중 모델 i2i -> 투명 90도 4면 턴어라운드)",
-                "spec": "source_photos/를 referenceImages로 넣어 i2i 실행 (generationMode='i2i', referenceGrounded=true, orthographic=true, transparentBackground=true, evenLighting=true). 소형 텍스트는 빈 패널로 두고 데칼 후합성",
+                "step": "Step 2B (multi-model i2i from real photos -> transparent 90-degree 4-view turnaround)",
+                "spec": "Pass source_photos/ as referenceImages and run i2i (generationMode='i2i', referenceGrounded=true, orthographic=true, transparentBackground=true, evenLighting=true). Leave small text as blank panels and composite decals later",
             },
             {
-                "step": "Step 2C (3D 백엔드 라우팅 & 후처리)",
-                "spec": "openmodeling generate --input front.png --views left.png right.png back.png 또는 Tripo/Meshy Multi-View API -> UV 겹침 <=0.05%, 데칼 재투영, KTX2+Meshopt 후처리 + Gate 5 린트(MULTIVIEW_T2I_SLOP_RISK 차단)",
+                "step": "Step 2C (3D backend routing & post-processing)",
+                "spec": "openmodeling generate --input front.png --views left.png right.png back.png, or the Tripo/Meshy Multi-View API -> UV overlap <=0.05%, decal reprojection, KTX2+Meshopt post-processing + Gate 5 lint (blocks MULTIVIEW_T2I_SLOP_RISK)",
             },
         ],
         "failureChecks": [
-            "맨땅 t2i 슬롭(실물과 딴판, 가짜 물방울/플라스틱 목업 질감, 뭉개진 한글 소형 텍스트) 즉시 폐기 -> 실물 사진 기반 i2i + 다른 모델 교차 비교",
-            "3/4 사선 원근 왜곡(하이/로우앵글, 비스듬한 각도) 차단 -> 정투영 90도(orthographic=true) 강제",
-            "소매·다리·허리선·바닥 수평선 단차(<=2%) 검사",
-            "불투명 배경 잔재·발밑 구운 그림자·알파 헤일로 차단",
-            "비대칭 패치/로고의 좌우 일관성 검증",
+            "Discard bare t2i slop immediately (nothing like the real object, fake droplets or plastic mockup textures, garbled small text) -> i2i from real photos + comparison with another model",
+            "Reject 3/4 perspective distortion (high/low or tilted angles) -> force 90-degree orthographic views (orthographic=true)",
+            "Check that sleeves, legs, waistlines and ground lines align across views (<=2%)",
+            "Reject leftover opaque backgrounds, baked ground shadows and alpha halos",
+            "Check that asymmetric patches and logos stay on the correct side in every view",
         ],
     },
     "optimization": {
-        "title": "Stage 5: Production Optimization & Runtime QA (koreauni-gta 실전 WebGPU 코어 이식)",
+        "title": "Stage 5: Production Optimization & Runtime QA (WebGPU core ported from koreauni-gta)",
         "referenceDoc": "references/11-production-optimization-stage.md",
         "cores": [
             {
                 "id": "chunk-streaming-arrival",
-                "label": "128m 청크 스트리밍 + 속도 선행 예측(1.6s/36m) + Arrival 원자적 스왑",
-                "target": "공중 간판/창문 0건 (core 지면/벽 완료 후 단일 프레임 스왑, PATIENT=900f 폴백)",
+                "label": "128m chunk streaming + velocity look-ahead (1.6s/36m) + atomic Arrival swap",
+                "target": "0 floating signs or windows (single-frame swap once core ground/walls are ready, PATIENT=900f fallback)",
                 "module": "starter/src/runtime/chunkStreamer.ts",
             },
             {
                 "id": "shader-budget-queue",
-                "label": "3.5ms/프레임 셰이더 컴파일 분할 + 파이프라인 캐시 유지",
-                "target": "FIRST_DRAWS_MS=3.5ms, NEW_AT_ONCE=2, 동시 큐 AT_ONCE=12, 언로드 청크 재질 수명 캐시 유지",
+                "label": "Shader compiles split to 3.5ms/frame + persistent pipeline cache",
+                "target": "FIRST_DRAWS_MS=3.5ms, NEW_AT_ONCE=2, concurrent queue AT_ONCE=12, material cache kept for unloaded chunks",
                 "module": "starter/src/runtime/shaderBudget.ts",
             },
             {
                 "id": "upload-budget-spare",
-                "label": "4MB/프레임 GPU 업로드 상한 + spare() CPU BufferAttribute 즉시 해제",
-                "target": "SEND_BYTES=4MiB/f (커튼 24MiB), 업로드 직후 CPU 버퍼 해제로 JS 힙 3.3GB->1.5GB 절감",
+                "label": "4MB/frame GPU upload cap + immediate CPU BufferAttribute release with spare()",
+                "target": "SEND_BYTES=4MiB/f (24MiB behind a curtain), releasing CPU buffers right after upload cuts the JS heap from 3.3GB to 1.5GB",
                 "module": "starter/src/runtime/chunkStreamer.ts",
             },
             {
                 "id": "crowd-tier-lod",
-                "label": "2계층 군중(포즈 텍스처 1드로우콜 InstancedMesh <-> 28m/31m 히스테리시스 3D 리깅 NPC) + 프롭 LOD + 차량 재질 통합",
-                "target": "28m 승격/31m 강등(최대 8/16/24 슬롯), 프롭 LOD 14~20m / 85~135m, 차량 재질 160->13 통합",
+                "label": "2-tier crowd (pose-texture InstancedMesh in 1 draw call <-> rigged 3D NPCs with 28m/31m hysteresis) + prop LOD + merged vehicle materials",
+                "target": "Promote at 28m, demote at 31m (up to 8/16/24 slots), prop LOD at 14-20m / 85-135m, vehicle materials merged from 160 to 13",
                 "module": "starter/src/runtime/crowdTier.ts",
             },
             {
                 "id": "zero-alloc-and-qa",
-                "label": "200프레임 제로-할당 게이트 + Rapier 소프트바디 우회 + WebAudio interactive + Playwright QA 하네스",
-                "target": "window.__GAME_DIAGNOSTICS__ 기반 프레임·힙·rescued==0·롱태스크(>100ms) 자동 검증",
+                "label": "200-frame zero-allocation gate + Rapier soft-body workaround + WebAudio interactive + Playwright QA harness",
+                "target": "Automatic checks from window.__GAME_DIAGNOSTICS__: frames, heap, rescued==0, long tasks (>100ms)",
                 "module": "starter/qa/playwright-smoke.mjs",
             },
         ],
     },
     "audio": {
-        "title": "선택지 7: 오디오 · 배경음악(BGM) · 효과음(SFX) · 보이스(TTS) — 오픈 디스커버리 가이드",
+        "title": "Choice 7: Audio, music (BGM), sound effects (SFX) & voice (TTS), an open discovery guide",
         "referenceDoc": "references/12-audio-music-and-video-pipeline.md",
         "openDiscoveryRule": (
-            "버전·도구·실행 경로 고정 금지: 구버전 모델명 혼용을 막기 위해 항상 실행 시점에 각 계열의 가장 최신 모델과 "
-            "최신 오픈소스(GitHub/HuggingFace)·상용 약관을 직접 검색해 선택·사용하고, Gate E(라이선스·매출 캡·FFmpeg 정규화)만 결정론적으로 검증하세요."
+            "Do not pin versions, tools or run paths. To avoid outdated model names, always search for the newest model in each family, "
+            "the newest open source (GitHub/HuggingFace) and current commercial terms when you run it. Only Gate E (license, revenue cap, FFmpeg normalization) is checked deterministically."
         ),
         "licenseFirewall": [
             {
-                "generator": "Meta AudioGen / MusicGen (audiocraft 기본 가중치)",
+                "generator": "Meta AudioGen / MusicGen (default audiocraft weights)",
                 "policy": "CRITICAL BLOCK (Commercial)",
-                "reason": "코드는 MIT이나 사전학습 가중치가 CC-BY-NC 4.0(비상업 전용) — 상업 게임 출하 불가",
+                "reason": "The code is MIT, but the pretrained weights are CC-BY-NC 4.0 (non-commercial) and cannot ship in a commercial game",
             },
             {
-                "generator": "Udio (전체) / Suno Free / VARCO Free",
+                "generator": "Udio (all plans) / Suno Free / VARCO Free",
                 "policy": "CRITICAL BLOCK (Commercial)",
-                "reason": "Udio는 개인 비상업 전용·다운로드 중단; Suno/VARCO 무료 티어 상업 출하 불가",
+                "reason": "Udio is for personal non-commercial use and has disabled downloads. Suno and VARCO free tiers cannot ship commercially",
             },
             {
-                "generator": "Fish Audio 비상업 오픈 가중치 (예: Fish S2 Pro)",
+                "generator": "Non-commercial Fish Audio open weights (e.g. Fish S2 Pro)",
                 "policy": "CRITICAL BLOCK (Commercial)",
-                "reason": "별도 상업 라이선스 없는 비상업 가중치 — 실행 시점 최신 상용 API 또는 MIT/Apache 2.0 오픈소스 TTS 검색 후 사용",
+                "reason": "Non-commercial weights without a separate commercial license. Search for a current commercial API or an MIT/Apache 2.0 open-source TTS instead",
             },
             {
-                "generator": "매출 상한/임베딩 주의 라이선스 (Stable Audio · Fish 오픈 가중치 · ElevenLabs Music · Strudel AGPL)",
-                "policy": "WARNING (매출 캡·임베딩 주의)",
-                "reason": "매출 한도·출처 표기 의무 및 AGPL 런타임 임베딩 금지를 실행 시점 최신 약관으로 재확인",
+                "generator": "Licenses with revenue caps or embedding limits (Stable Audio, Fish open weights, ElevenLabs Music, Strudel AGPL)",
+                "policy": "WARNING (revenue cap/embedding limits)",
+                "reason": "Check the current terms for revenue limits, attribution duties and the ban on embedding AGPL code at runtime",
             },
         ],
         "options": [
             {
                 "id": "procedural-audio",
-                "label": "procedural-audio — AI 직접 작곡 · 프로시저럴 DSP (koreauni-gta식 TS/Python DSP + WebAudio/Tone.js/ZzFX)",
-                "pros": "비용 0원, 용량 수 KB~수백 KB, 라이선스 100% 클린, 스펙트로그램·LUFS·seam 자동 QA + 수직 레이어 적응형 음악",
-                "cons": "실사 오케스트라·보컬·복잡한 리얼 폴리(Foley) 표현 한계 (Strudel AGPL 런타임 임베딩 금지)",
-                "bestFor": "초경량 포털(<=5MB), 아케이드·레트로·적응형 BGM, AI 직접 작곡, 모든 게임의 폴백 오디오",
+                "label": "procedural-audio: AI-composed procedural DSP (koreauni-gta style TS/Python DSP + WebAudio/Tone.js/ZzFX)",
+                "pros": "Free, a few KB to hundreds of KB, fully clean license, automatic spectrogram/LUFS/seam QA + adaptive music with vertical layers",
+                "cons": "Limited for realistic orchestras, vocals and complex Foley (do not embed AGPL Strudel at runtime)",
+                "bestFor": "Ultra-light portals (<=5MB), arcade, retro and adaptive BGM, direct AI composition, fallback audio for any game",
                 "recommended": True,
             },
             {
                 "id": "hybrid-varco",
-                "label": "hybrid-varco — NC AI VARCO Sound (유료 플랜 멀티트랙 BGM·SFX·앰비언스·Unity 한국어 보이스) + 폴백",
-                "pros": "텍스트/이미지/영상->멀티트랙 분리 출력, Loop API, Unity 6 플러그인(한국어 보이스 포함), 유료 플랜 영구 상업권",
-                "cons": "유료 플랜 필요(무료 티어 상업 불가, Lite $10~Max $80/월), 단독 사운드팩 재판매 금지, FFmpeg OGG 후처리 필수",
-                "bestFor": "인디~상업 게임 BGM·SFX·폴리·앰비언스 통합 제작",
+                "label": "hybrid-varco: NC AI VARCO Sound (paid plan with multitrack BGM, SFX, ambience and Korean voices for Unity) + fallback",
+                "pros": "Text/image/video -> separate multitrack output, Loop API, Unity 6 plugin (with Korean voices), perpetual commercial rights on paid plans",
+                "cons": "Needs a paid plan (no commercial use on the free tier, Lite $10 to Max $80 per month), no resale as standalone sound packs, FFmpeg OGG post-processing required",
+                "bestFor": "BGM, SFX, Foley and ambience for indie to commercial games",
                 "recommended": True,
             },
             {
                 "id": "local-acestep",
-                "label": "local-acestep — 로컬 무료 오픈소스 BGM (예: ACE-Step 계열 MIT + 실행 시점 최신 검색)",
-                "pros": "API 비용 0원, 경량 VRAM 고속 생성·구간 리페인팅, MIT 상업 무제한",
-                "cons": "SFX보다 음악/BGM 특화, 기존 곡 유사도 청음 검수 필요",
-                "bestFor": "로컬 GPU 보유 시 대량 게임 OST·테마곡 무료 배치 생산",
+                "label": "local-acestep: free local open-source BGM (e.g. the ACE-Step family, MIT; search for the latest when you run it)",
+                "pros": "No API cost, fast generation and section repainting on modest VRAM, unlimited commercial use (MIT)",
+                "cons": "Better at music than SFX, and output needs a listening check for similarity to existing songs",
+                "bestFor": "Free batch production of game soundtracks and themes on a local GPU",
                 "recommended": True,
             },
             {
                 "id": "cloud-audio-api",
-                "label": "cloud-audio-api — 상용 최신 오디오 서비스 (예: Suno 유료 · ElevenLabs · Fish Audio · Grok TTS)",
-                "pros": "GPU 없이 최상급 보컬 BGM과 한국어 감정 대사 즉시 생성 (실행 시점 최신 모델·약관 검색)",
-                "cons": "구독/API 과금, 무료 티어·비상업 서비스(Udio 등) 출하 불가, FFmpeg OGG 정규화 필수",
-                "bestFor": "비주얼 노벨(renpy)·D1AL-ogue류 스토리 RPG의 테마곡·캐릭터 보이스",
+                "label": "cloud-audio-api: current commercial audio services (e.g. Suno paid, ElevenLabs, Fish Audio, Grok TTS)",
+                "pros": "Top-quality vocal BGM and emotional voice lines right away without a GPU (search for the latest models and terms when you run it)",
+                "cons": "Subscription/API cost, free tiers and non-commercial services (such as Udio) cannot ship, FFmpeg OGG normalization required",
+                "bestFor": "Theme songs and character voices for visual novels (renpy) and story RPGs like D1AL-ogue",
                 "recommended": False,
             },
             {
                 "id": "open-discovery",
-                "label": "open-discovery — 최신 오픈소스 BGM·SFX·TTS 자유 검색·채택 (버전·목록 고정 없음)",
-                "pros": "신규 오픈소스(예: Qwen-TTS·CosyVoice·Fish Audio 오픈 가중치·ACE-Step 후속 등) 즉시 검색·채택 가능",
-                "cons": "채택 전 가중치 라이선스(MIT/Apache 2.0 여부, 매출 한도) 직접 확인 및 Gate E 통과 필수",
-                "bestFor": "최신 오픈소스 생태계 장점을 빠르게 흡수하고 싶을 때",
+                "label": "open-discovery: search for and adopt the latest open-source BGM, SFX and TTS (no pinned versions or lists)",
+                "pros": "New open-source models (e.g. Qwen-TTS, CosyVoice, Fish Audio open weights, ACE-Step successors) can be adopted immediately",
+                "cons": "Check the weight license (MIT/Apache 2.0, revenue limits) yourself before adopting, and pass Gate E",
+                "bestFor": "Teams that want to adopt new open-source models quickly",
                 "recommended": True,
             },
             {
                 "id": "manual-daw-cc0",
-                "label": "manual-daw-cc0 — 수동 DAW · CC0 에셋팩 · FMOD/Wwise",
-                "pros": "최고 수준의 음악적 완성도·인터랙티브 믹싱(FMOD/Wwise), Kenney/OpenGameArt CC0 무료 조합",
-                "cons": "제작 시간·외주비 소요, 에셋별 CC0/CC-BY 표기 검수 필요",
-                "bestFor": "고유 OST IP 상업 프로젝트",
+                "label": "manual-daw-cc0: manual DAW, CC0 asset packs, FMOD/Wwise",
+                "pros": "Highest musical quality and interactive mixing (FMOD/Wwise), free CC0 packs from Kenney/OpenGameArt",
+                "cons": "Takes production time or outsourcing cost, and CC0/CC-BY attribution must be checked per asset",
+                "bestFor": "Commercial projects with an original soundtrack",
                 "recommended": False,
             },
         ],
         "voiceOptions": [
-            "사전 렌더링(Pre-render -> .ogg) 권장: 런타임 지연 0ms, 플레이당 과금 0원, 한국/Steam 실시간 AI 보이스 고지 의무 회피",
-            "상용 최신 TTS 계열 (버전 고정 금지 — 실행 시점 검색): Grok TTS(감정/전달 태그), ElevenLabs(컷신·SFX), Fish Audio(한국어 연기)",
-            "오픈소스 로컬 TTS 계열 (실행 시점 GitHub/HuggingFace 최신 모델 검색): Qwen-TTS·CosyVoice·Kokoro·Fish Audio 오픈 가중치 등 (라이선스·매출 캡 확인)",
-            "프로시저럴 대사 블립 (Undertale / D1AL-ogue식): 캐릭터별 음높이 톤 합성 (용량 0MB·언어 무관)",
+            "Pre-rendering (Pre-render -> .ogg) is recommended: 0ms runtime latency, no cost per play, and no live AI voice disclosure duty in Korea or on Steam",
+            "Current commercial TTS (do not pin versions, search when you run it): Grok TTS (emotion/delivery tags), ElevenLabs (cutscenes, SFX), Fish Audio (Korean acting)",
+            "Local open-source TTS (search GitHub/HuggingFace for the latest when you run it): Qwen-TTS, CosyVoice, Kokoro, Fish Audio open weights and others (check license and revenue cap)",
+            "Procedural dialogue blips (Undertale / D1AL-ogue style): synthesized tones with a pitch per character (0MB, works in any language)",
         ],
     },
     "video": {
-        "title": "선택지 8: 영상 · 컷신 · Steam/SNS 트레일러 — 기존 이미지 기반 i2v 우선 & 최신 모델 검색",
+        "title": "Choice 8: Video, cutscenes & Steam/social trailers, i2v from existing images first with the latest models",
         "referenceDoc": "references/12-audio-music-and-video-pipeline.md",
         "openDiscoveryRule": (
-            "기존 이미지 기반 i2v 우선 + 버전·실행 경로 고정 금지: 맨땅 t2v보다 실물 사진·게임 스크린샷·i2i 키프레임을 입력으로 쓰는 i2v가 훨씬 낫습니다. "
-            "Higgsfield(힉스필드)·Google Flow·Grok ImageGen·ChatGPT 이미지·중국 모델(Kling/Seedance/Hailuo/Vidu)·오픈소스(Wan 계열 등)는 "
-            "계열 예시일 뿐이며, 항상 실행 시점에 가장 최신 모델을 검색해 사용하고 Gate E(포털 인라인 MP4 금지·코덱·접근성)만 준수하세요."
+            "Start with i2v from existing images and do not pin versions or run paths. Using real photos, game screenshots or i2i keyframes as input works far better than bare t2v. "
+            "Higgsfield, Google Flow, Grok ImageGen, ChatGPT images, Chinese models (Kling/Seedance/Hailuo/Vidu) and open source (such as the Wan family) "
+            "are only examples. Always search for the newest model when you run it, and follow Gate E (no inline MP4 on portals, codecs, accessibility)."
         ),
         "options": [
             {
                 "id": "in-engine-cinematic",
-                "label": "in-engine-cinematic — 엔진 내 리얼타임 컷신 [기본 권장]",
-                "pros": "추가 용량 0MB, 완벽한 60fps 프레임 페이싱(Godot Movie Maker/Unity Recorder/UE MRQ), 다국어 자막 실시간 반영",
-                "cons": "복잡한 시네마틱은 엔진 타임라인/카메라 연출 스크립트 필요",
-                "bestFor": "거의 모든 웹·모바일·인디 게임의 오프닝·대화·보스 컷신",
+                "label": "in-engine-cinematic: real-time in-engine cutscenes [DEFAULT]",
+                "pros": "0MB extra download, steady 60fps frame pacing (Godot Movie Maker/Unity Recorder/UE MRQ), live multilingual subtitles",
+                "cons": "Complex cinematics need engine timeline/camera scripting",
+                "bestFor": "Openings, dialogue and boss cutscenes in almost any web, mobile or indie game",
                 "recommended": True,
             },
             {
                 "id": "procedural-video",
-                "label": "procedural-video — Remotion + 엔진 60fps 캡처 / FFmpeg 자동 트레일러",
-                "pros": "Remotion + 게임 클럭 스텝 캡처로 재현 가능한 1080p60 Steam/SNS 트레일러 자동 렌더링",
-                "cons": "Playwright 기본 녹화는 드래프트용 -> 정식 60fps는 클럭 스텝 프레임 덤프 + FFmpeg 권장",
-                "bestFor": "Steam 상점 트레일러(1080p 30/60fps H.264+AAC), 릴리즈 티저, 2D UI 모션",
+                "label": "procedural-video: Remotion + 60fps engine capture / automatic FFmpeg trailers",
+                "pros": "Renders reproducible 1080p60 Steam/social trailers automatically from Remotion + game-clock step capture",
+                "cons": "Default Playwright recording is draft quality -> use clock-stepped frame dumps + FFmpeg for final 60fps",
+                "bestFor": "Steam store trailers (1080p 30/60fps H.264+AAC), release teasers, 2D UI motion",
                 "recommended": True,
             },
             {
                 "id": "ai-video-hybrid",
-                "label": "ai-video-hybrid — 기존 이미지 기반 i2v (Higgsfield · Google Flow · Grok · 중국 Kling/Seedance/Hailuo · Runway 최신 모델)",
-                "pros": "실물/게임 키프레임 기반 i2v로 오프닝·인서트 일관성 확보 (버전 고정 금지 — 항상 최신 모델 검색 후 사용)",
-                "cons": "초기 <=5MB 포털/미니앱 번들에 인라인 포함 금지(Gate E 차단) — 원격 스트리밍·Steam 전용",
-                "bestFor": "비주얼 노벨(renpy)·PC/Steam 오프닝 PV 및 마케팅 인서트",
+                "label": "ai-video-hybrid: i2v from existing images (latest Higgsfield, Google Flow, Grok, Kling/Seedance/Hailuo or Runway models)",
+                "pros": "Consistent openings and inserts from real or in-game keyframes with i2v (do not pin versions, always search for the latest model)",
+                "cons": "Cannot be inlined in <=5MB portal/mini-app bundles (blocked by Gate E). Remote streaming and Steam only",
+                "bestFor": "Opening videos for visual novels (renpy) and PC/Steam games, marketing inserts",
                 "recommended": False,
             },
             {
                 "id": "open-discovery",
-                "label": "open-discovery — 오픈소스 비디오 계열(예: Wan · LTX-Video 계열) + 실행 시점 최신 모델 검색 후 사용",
-                "pros": "API 비용 0원, 최신 Apache 2.0/MIT 오픈 i2v 가중치 즉시 검색·채택 가능",
-                "cons": "로컬 GPU VRAM 및 가중치 상업 라이선스 확인 필수",
-                "bestFor": "로컬 GPU 보유 팀의 무료 오프닝/인서트 영상 제작",
+                "label": "open-discovery: open-source video families (e.g. Wan, LTX-Video), search for the latest model when you run it",
+                "pros": "No API cost, the latest Apache 2.0/MIT open i2v weights can be adopted immediately",
+                "cons": "Check local GPU VRAM and the commercial license of the weights",
+                "bestFor": "Free opening and insert videos for teams with a local GPU",
                 "recommended": True,
             },
             {
                 "id": "manual-video",
                 "label": "manual-video — Blender Sequencer / After Effects / DaVinci Resolve",
-                "pros": "완전한 아트 디렉션 통제",
-                "cons": "제작 시간·비용 큼",
-                "bestFor": "상업 공식 시네마틱 트레일러",
+                "pros": "Full control of art direction",
+                "cons": "High time and cost",
+                "bestFor": "Official cinematic trailers for commercial releases",
                 "recommended": False,
             },
         ],
         "guardrails": [
-            "포털/미니앱(threejs-webgl, phaser4, defold, cocos-creator)은 초기 번들 인라인 MP4 금지 (원격 스트리밍/엔진 컷신)",
-            "웹/인게임 코덱: H.264 yuv420p + AAC (-movflags +faststart) 또는 WebM VP9, iOS는 muted+playsinline 필수",
-            "모든 인게임 컷신은 skippable=true + 다국어 subtitles=true 기본 제공",
-            "Steam 트레일러: 1920x1080 30/60fps 5~15Mbps H.264+AAC, 실제 게임플레이 베이스 + AI 클립은 짧은 인서트 + Steam AI 공시 기록",
+            "Portals/mini-apps (threejs-webgl, phaser4, defold, cocos-creator): no inline MP4 in the initial bundle (use remote streaming or in-engine cutscenes)",
+            "Web/in-game codecs: H.264 yuv420p + AAC (-movflags +faststart) or WebM VP9. iOS requires muted+playsinline",
+            "Every in-game cutscene ships with skippable=true + multilingual subtitles=true",
+            "Steam trailers: 1920x1080 30/60fps 5-15Mbps H.264+AAC, based on real gameplay with short AI inserts + a record of Steam AI disclosure",
         ],
     },
     "fun": {
-        "title": "선택지 9: 핵심 재미 구조 (fun-mode) — 시나리오형 vs 바이럴 메커닉형 & 아이디어 즉시 구현 킷",
+        "title": "Choice 9: Core fun structure (fun-mode), story-driven vs viral mechanic & idea-to-playable kit",
         "referenceDoc": "references/13-viral-fun-and-idea-to-playable.md",
         "ideaToPlayableRule": (
-            "한 줄 아이디어를 '너는 X이고, Y를 하며, 실수/행동하면 Z가 눈에 보이게 변한다'로 압축 -> "
-            "메뉴·로어·고급 아트보다 순수 60Hz 코어(step(state, input)) 그레이박스 토이 + 히트스톱/SFX 1개 + 1초 미만 즉시 재도전부터 구현하세요."
+            "Compress a one-line idea into 'You are X, you do Y, and every mistake or action visibly changes Z' -> "
+            "before menus, lore or polished art, build a greybox toy on a pure 60Hz core (step(state, input)) with 1 hitstop/SFX and instant retry in under 1 second."
         ),
         "options": [
             {
                 "id": "viral-mechanic",
-                "label": "viral-mechanic — 비서사·바이럴 메커닉 우선 (참격두부·메챠 카멜레온·PEAK·사과게임류) [빠른 바이럴 권장]",
-                "pros": "무음 10초 클립 이해, 1~2입력, 몸/물체가 곧 체력바, 10~20초 에스컬레이션, 1초 미만 재도전·결과 공유 카드·일일 시드/고스트 내장 (Quest DAG 강제 해제)",
-                "cons": "초반 3개월 매출 집중·수명 짧음 -> 출시 후 1대1·새 패턴 등 빠른 후속 업데이트 필수",
-                "bestFor": "한 줄 기발한 아이디어·웹 링크 바이럴·쇼츠/치지직/트위치 클립형 게임 (starter/src/runtime/viralLoop.ts 자동 포함)",
+                "label": "viral-mechanic: mechanics first, no story needed (tofu-slicing, Mecha Chameleon, PEAK and Fruit Box style games) [RECOMMENDED for fast viral reach]",
+                "pros": "Understood from a silent 10s clip, 1-2 inputs, the body or object is the health bar, escalation within 10-20s, retry in under 1s, built-in result card and daily seed/ghost (Quest DAG not required)",
+                "cons": "Revenue concentrates in the first 3 months and lifespan is short -> plan fast follow-up updates such as 1v1 and new patterns",
+                "bestFor": "Clever one-line ideas, viral web links, clip-friendly games for Shorts/CHZZK/Twitch (starter/src/runtime/viralLoop.ts included automatically)",
                 "recommended": True,
             },
             {
                 "id": "narrative-quest",
-                "label": "narrative-quest — 시나리오 · Quest DAG 중심 (비주얼 노벨·JRPG·추리·스토리 RPG)",
-                "pros": "Macro Quest DAG + 전역 Facts DB + Micro 대사(Ink/Yarn/Ren'Py)로 깊이 있는 몰입과 소프트락 0건 증명",
-                "cons": "초반 세계관 설명 필요, 스포일러 때문에 짧은 무음 클립 바이럴엔 불리",
-                "bestFor": "Ren'Py 비주얼 노벨, D1AL-ogue류 대화 퍼즐, 스토리 중심 RPG",
+                "label": "narrative-quest: story and Quest DAG first (visual novels, JRPGs, mysteries, story RPGs)",
+                "pros": "Deep immersion and proof of 0 softlocks through a macro Quest DAG + global Facts DB + micro dialogue (Ink/Yarn/Ren'Py)",
+                "cons": "Needs early world-building, and spoilers make short silent clips less viral",
+                "bestFor": "Ren'Py visual novels, dialogue puzzles like D1AL-ogue, story-driven RPGs",
                 "recommended": False,
             },
             {
                 "id": "hybrid",
-                "label": "hybrid — 촉각 마이크로 루프 + 중장기 Quest DAG / 진행 루프 (오픈월드·액션 RPG·로그라이크)",
-                "pros": "초반 30초 손맛과 장기 플레이 리텐션을 동시에 확보",
-                "cons": "스코프가 커지므로 먼저 그레이박스 코어 토이 검증 후 Quest/맵을 확장해야 함",
-                "bestFor": "오픈월드 GTA식, 액션 RPG, 메트로배니아, 서바이벌, 로블록스 라이브 서비스",
+                "label": "hybrid: tactile micro loop + mid/long-term Quest DAG or progression loop (open world, action RPG, roguelike)",
+                "pros": "Combines good feel in the first 30 seconds with long-term retention",
+                "cons": "Scope grows, so validate the greybox core toy before expanding quests and maps",
+                "bestFor": "GTA-style open worlds, action RPGs, metroidvanias, survival, Roblox live services",
                 "recommended": True,
             },
         ],
         "tactilePrimitives": [
-            "실시간 절단(몸=체력바): 2D 볼록 폴리곤 반평면 클리핑 + ExtrudeGeometry (또는 three-pinata / PolyK.Slice)",
-            "표면 페인팅·위장(숨바꼭질): UV 레이캐스트 -> 512~1024px CanvasTexture (멀티플레이는 텍스처 말고 스트로크만 전송, 채점은 CIELAB 2중 스케일)",
-            "무게·관성·래그돌 코미디: F = clamp(k*(target-grab)-c*v, maxF) 힘 상한 + 충돌 임펄스 가치 차감 + Rapier 액티브 래그돌",
-            "바이럴 공유·확산 스택: Day 1 솔로+일일 시드+결과 카드/URL -> URL RLE 고스트 -> Durable Objects 1대1(AI 봇 5초 제안/12초 자동 매칭)",
+            "Real-time slicing (body = health bar): half-plane clipping of 2D convex polygons + ExtrudeGeometry (or three-pinata / PolyK.Slice)",
+            "Surface painting & camouflage (hide-and-seek): UV raycast -> 512-1024px CanvasTexture (in multiplayer send only strokes, never textures; score with two-scale CIELAB)",
+            "Weight, inertia & ragdoll comedy: force cap F = clamp(k*(target-grab)-c*v, maxF) + value lost by collision impulse + Rapier active ragdoll",
+            "Viral sharing stack: Day 1 solo + daily seed + result card/URL -> URL RLE ghost -> Durable Objects 1v1 (AI bot offered at 5s, auto-match at 12s)",
         ],
     },
 }
@@ -2031,41 +2031,41 @@ def _print_choices(payload: Dict[str, Any]) -> None:
     if "web" in sections:
         sec = sections["web"]
         print(f"## {sec['title']}")
-        print(f"{'항목':<20} | {'WebGL (threejs-webgl)':<42} | {'WebGPU (threejs-webgpu)'}")
+        print(f"{'METRIC':<20} | {'WebGL (threejs-webgl)':<42} | {'WebGPU (threejs-webgpu)'}")
         print("-" * 112)
         for row in sec["comparison"]:
             print(f"{row['metric']:<20} | {row['webgl']:<42} | {row['webgpu']}")
-        print(f"\n  * 추천 기준: {sec['recommendedRule']}\n")
+        print(f"\n  * Rule of thumb: {sec['recommendedRule']}\n")
 
     if "engine" in sections:
         sec = sections["engine"]
         print(f"## {sec['title']}")
         for opt in sec["options"]:
-            tag = f" [{opt.get('recommendedTag', '권장')}]" if opt.get("recommended") else ""
+            tag = f" [{opt.get('recommendedTag', 'RECOMMENDED')}]" if opt.get("recommended") else ""
             print(f"  - {opt['label']}{tag}")
-            print(f"      장점: {opt['pros']}")
-            print(f"      단점: {opt['cons']}")
-            print(f"      적합: {opt['bestFor']}")
+            print(f"      Pros    : {opt['pros']}")
+            print(f"      Cons    : {opt['cons']}")
+            print(f"      Best for: {opt['bestFor']}")
         u6 = sec["unity6Position"]
-        print("\n  [Unity 6 포지션 명확화]")
-        print(f"    + 여전히 1순위: {' / '.join(u6['numberOneFor'])}")
-        print(f"    - 불리한 곳   : {' / '.join(u6['disadvantagedFor'])}\n")
+        print("\n  [Where Unity 6 fits]")
+        print(f"    + First choice for: {' / '.join(u6['numberOneFor'])}")
+        print(f"    - Weak for        : {' / '.join(u6['disadvantagedFor'])}\n")
 
     if "dimension" in sections:
         sec = sections["dimension"]
         print(f"## {sec['title']}")
         for opt in sec["options"]:
             print(f"  - {opt['label']}")
-            print(f"      장점: {opt['pros']}")
-            print(f"      단점: {opt['cons']}")
-            print(f"      적합: {opt['bestFor']}")
+            print(f"      Pros    : {opt['pros']}")
+            print(f"      Cons    : {opt['cons']}")
+            print(f"      Best for: {opt['bestFor']}")
         print()
 
     if "modeling" in sections:
         sec = sections["modeling"]
         print(f"## {sec['title']}")
         print(
-            f"{'BACKEND':<20} | {'로컬 GPU':<16} | {'API 비용':<22} | {'후처리 필요성'}"
+            f"{'BACKEND':<20} | {'LOCAL GPU':<16} | {'API COST':<22} | {'POST-PROCESSING'}"
         )
         print("-" * 108)
         for opt in sec["options"]:
@@ -2075,13 +2075,13 @@ def _print_choices(payload: Dict[str, Any]) -> None:
         print()
         for opt in sec["options"]:
             print(f"  - {opt['label']}")
-            print(f"      자동 패킹: {opt['autoPacking']}")
-            print(f"      장점     : {opt['pros']}")
-            print(f"      단점/주의: {opt['cons']}")
-            print(f"      적합     : {opt['bestFor']}")
+            print(f"      Auto packing: {opt['autoPacking']}")
+            print(f"      Pros        : {opt['pros']}")
+            print(f"      Cons/risks  : {opt['cons']}")
+            print(f"      Best for    : {opt['bestFor']}")
         if sec.get("legacyAlias"):
-            print(f"\n  * 호환 안내: {sec['legacyAlias']}")
-        print("  [라이선스 방화벽 — 상업 모드 자동 차단]")
+            print(f"\n  * Compatibility: {sec['legacyAlias']}")
+        print("  [License firewall: blocked automatically in commercial mode]")
         for fw in sec["licenseFirewall"]:
             print(f"    ! {fw['generator']} ({fw['policy']}): {fw['reason']}")
         print()
@@ -2091,9 +2091,9 @@ def _print_choices(payload: Dict[str, Any]) -> None:
         print(f"## {sec['title']}")
         for opt in sec["options"]:
             print(f"  - {opt['label']}")
-            print(f"      맵 토폴로지: {opt['topology']}")
-            print(f"      서사 구조  : {opt['narrative']}")
-            print(f"      추천 프로파일: {opt['bestFor']}")
+            print(f"      Map topology: {opt['topology']}")
+            print(f"      Narrative   : {opt['narrative']}")
+            print(f"      Profiles    : {opt['bestFor']}")
         print()
 
     if "physics" in sections:
@@ -2101,10 +2101,10 @@ def _print_choices(payload: Dict[str, Any]) -> None:
         print(f"## {sec['title']}")
         for opt in sec["options"]:
             print(f"  - {opt['label']}")
-            print(f"      장점: {opt['pros']}")
-            print(f"      단점: {opt['cons']}")
-            print(f"      적합: {opt['bestFor']}")
-        print("  [MAGA 기본 내장 가드레일]")
+            print(f"      Pros    : {opt['pros']}")
+            print(f"      Cons    : {opt['cons']}")
+            print(f"      Best for: {opt['bestFor']}")
+        print("  [Guardrails built into MAGA]")
         for g in sec["defaultGuardrails"]:
             print(f"    * {g}")
         print()
@@ -2113,26 +2113,26 @@ def _print_choices(payload: Dict[str, Any]) -> None:
         sec = sections["world"]
         print(f"## {sec['title']}")
         for opt in sec["options"]:
-            tag = " [실존 오픈월드 권장]" if opt.get("recommended") else ""
+            tag = " [RECOMMENDED for real-world open worlds]" if opt.get("recommended") else ""
             print(f"  - {opt['label']}{tag}")
-            print(f"      장점: {opt['pros']}")
-            print(f"      단점: {opt['cons']}")
-            print(f"      적합: {opt['bestFor']}")
-        print(f"\n  * 추천 기준: {sec['recommendedRule']}\n")
+            print(f"      Pros    : {opt['pros']}")
+            print(f"      Cons    : {opt['cons']}")
+            print(f"      Best for: {opt['bestFor']}")
+        print(f"\n  * Rule of thumb: {sec['recommendedRule']}\n")
 
     if "multiview" in sections:
         sec = sections["multiview"]
         print(f"## {sec['title']}")
-        print(f"  폴더 규약: {sec['folderSpec']}")
+        print(f"  Folder layout: {sec['folderSpec']}")
         if sec.get("antiSlopGigoRule"):
-            print(f"  * Anti-Slop GIGO 원칙: {sec['antiSlopGigoRule']}")
+            print(f"  * Anti-slop rule: {sec['antiSlopGigoRule']}")
         if sec.get("imageModels"):
-            print("  [다중 i2i 이미지 모델 선택지 (고정 금지 · 슬롭 시 교차 비교)]")
+            print("  [i2i image model options (do not pin one, compare another when you see slop)]")
             for im in sec["imageModels"]:
                 print(f"    - {im['label']}: {im['strength']}")
         for st in sec["steps"]:
             print(f"  - {st['step']}: {st['spec']}")
-        print("  [흔한 실패 원인 차단 체크리스트]")
+        print("  [Common failure checklist]")
         for chk in sec["failureChecks"]:
             print(f"    * {chk}")
         print()
@@ -2140,29 +2140,29 @@ def _print_choices(payload: Dict[str, Any]) -> None:
     if "optimization" in sections:
         sec = sections["optimization"]
         print(f"## {sec['title']}")
-        print(f"  상세 문서: {sec['referenceDoc']}")
+        print(f"  Details: {sec['referenceDoc']}")
         for c in sec["cores"]:
             print(f"  - [{c['id']}] {c['label']}")
-            print(f"      규격: {c['target']}")
-            print(f"      모듈: {c['module']}")
+            print(f"      Spec  : {c['target']}")
+            print(f"      Module: {c['module']}")
         print()
 
     if "audio" in sections:
         sec = sections["audio"]
         print(f"## {sec['title']}")
-        print(f"  상세 문서: {sec['referenceDoc']}")
+        print(f"  Details: {sec['referenceDoc']}")
         if sec.get("openDiscoveryRule"):
-            print(f"  * 오픈 디스커버리 원칙: {sec['openDiscoveryRule']}")
+            print(f"  * Open discovery rule: {sec['openDiscoveryRule']}")
         for opt in sec["options"]:
-            tag = " [권장]" if opt.get("recommended") else ""
+            tag = " [RECOMMENDED]" if opt.get("recommended") else ""
             print(f"  - {opt['label']}{tag}")
-            print(f"      장점: {opt['pros']}")
-            print(f"      단점: {opt['cons']}")
-            print(f"      적합: {opt['bestFor']}")
-        print("  [캐릭터 대사 / 보이스 TTS 옵션]")
+            print(f"      Pros    : {opt['pros']}")
+            print(f"      Cons    : {opt['cons']}")
+            print(f"      Best for: {opt['bestFor']}")
+        print("  [Character dialogue / voice TTS options]")
         for v in sec["voiceOptions"]:
             print(f"    * {v}")
-        print("  [오디오 라이선스 방화벽 — Gate E 자동 검증]")
+        print("  [Audio license firewall: checked automatically by Gate E]")
         for fw in sec["licenseFirewall"]:
             print(f"    ! {fw['generator']} ({fw['policy']}): {fw['reason']}")
         print()
@@ -2170,16 +2170,16 @@ def _print_choices(payload: Dict[str, Any]) -> None:
     if "video" in sections:
         sec = sections["video"]
         print(f"## {sec['title']}")
-        print(f"  상세 문서: {sec['referenceDoc']}")
+        print(f"  Details: {sec['referenceDoc']}")
         if sec.get("openDiscoveryRule"):
-            print(f"  * 오픈 디스커버리 원칙: {sec['openDiscoveryRule']}")
+            print(f"  * Open discovery rule: {sec['openDiscoveryRule']}")
         for opt in sec["options"]:
-            tag = " [권장]" if opt.get("recommended") else ""
+            tag = " [RECOMMENDED]" if opt.get("recommended") else ""
             print(f"  - {opt['label']}{tag}")
-            print(f"      장점: {opt['pros']}")
-            print(f"      단점: {opt['cons']}")
-            print(f"      적합: {opt['bestFor']}")
-        print("  [영상 · 컷신 · 트레일러 가드레일]")
+            print(f"      Pros    : {opt['pros']}")
+            print(f"      Cons    : {opt['cons']}")
+            print(f"      Best for: {opt['bestFor']}")
+        print("  [Video, cutscene & trailer guardrails]")
         for g in sec["guardrails"]:
             print(f"    * {g}")
         print()
@@ -2187,16 +2187,16 @@ def _print_choices(payload: Dict[str, Any]) -> None:
     if "fun" in sections:
         sec = sections["fun"]
         print(f"## {sec['title']}")
-        print(f"  상세 문서: {sec['referenceDoc']}")
+        print(f"  Details: {sec['referenceDoc']}")
         if sec.get("ideaToPlayableRule"):
-            print(f"  * 아이디어 즉시 구현 원칙: {sec['ideaToPlayableRule']}")
+            print(f"  * Idea-to-playable rule: {sec['ideaToPlayableRule']}")
         for opt in sec["options"]:
-            tag = " [권장]" if opt.get("recommended") else ""
+            tag = " [RECOMMENDED]" if opt.get("recommended") else ""
             print(f"  - {opt['label']}{tag}")
-            print(f"      장점: {opt['pros']}")
-            print(f"      단점: {opt['cons']}")
-            print(f"      적합: {opt['bestFor']}")
-        print("  [바로 구현하는 촉각·바이럴 프리미티브]")
+            print(f"      Pros    : {opt['pros']}")
+            print(f"      Cons    : {opt['cons']}")
+            print(f"      Best for: {opt['bestFor']}")
+        print("  [Ready-to-build tactile and viral primitives]")
         for p in sec["tactilePrimitives"]:
             print(f"    * {p}")
         print()
