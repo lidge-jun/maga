@@ -1612,7 +1612,7 @@ def test_runtime_evidence_gates(tmp_root: Path) -> List[str]:
         (None, {"status": "ready", "ticksDelta": 0}),  # Title screens may wait without ticking
         (None, {"status": None, "ticksDelta": None, "drawCalls": None}),  # No diagnostics at all
         (None, {"rafFrames": 0}),  # Ticks prove a timer-driven loop
-        (None, {"rafFrames": 0, "ticksDelta": None, "offscreenCanvas": True}),
+        ("RENDER_LOOP_STALLED", {"rafFrames": 0, "ticksDelta": None, "offscreenCanvas": True}),
         ("ZERO_DRAW_CALLS", {"drawCalls": 0}),
         ("RENDER_LOOP_STALLED", {"rafFrames": 1, "ticksDelta": None}),
         ("SIMULATION_STALLED", {"ticksDelta": 0}),
@@ -2002,11 +2002,14 @@ def test_r2_english_cli_and_ai_mesh(tmp_root: Path) -> List[str]:
         assert raw not in codes_of(mesh_report(generator=generator, pipeline="glb", postprocessed=True)), f"Processed {generator} mesh was rejected"
     others = (
         "stable-fast-3d", "stabilityai/stable-fast-3d", "sf3d", "stable-point-aware-3d", "genie", "genie-1.0", "csm.ai", "common_sense_machines",
+        "CSM export", "Kaedim export",
         "sloyd", "shap-e", "openai/shap-e", "shape", "TencentARC/InstantMesh", "Wonder3D", "3DTopia/LGM", "unique3d", "DreamFusion", "magic3d",
         "point-e", "MasterpieceStudio", "Spline AI", "neural4d", "3DAI Studio", "trellis2", "rodin", "hyper3d", "openmodeling",
     )
     for generator in others:
         assert raw in codes_of(mesh_report(generator=generator, pipeline="glb")), f"{generator} was not recognized"
+    for source_note in ("Rodin export, reference pose", "https://docs.sloyd.ai/hero.glb"):
+        assert raw in codes_of(mesh_report(generator="manual", source=source_note, pipeline="glb")), f"source={source_note!r} must still be caught"
     for field in ("source", "model", "pipeline"):
         for marker in ("ai-3d", "ai_3d", "image-to-3d", "text-to-3d", "img2mesh", "txt2mesh", "gen3d"):
             changes = {"generator": "in-house-tool", "pipeline": "glb", field: f"{marker} v2" if field != "pipeline" else marker}

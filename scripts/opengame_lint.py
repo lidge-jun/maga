@@ -53,11 +53,8 @@ AI_MESH_GENERATOR_RE = re.compile(
     r"|stable-?fast-?3d|sf3d|spar-?3d|stable-?point-?aware-?3d|sparc-?3d|common-?sense-?machines|sloyd"
     r"|instant-?mesh|wonder-?3d|unique-?3d|dream-?fusion|magic-?3d|masterpiece-?(?:studio|x)|neural-?4d|3d-?ai-?studio"
     r"|(?:lgm|shap-e|point-e|spline-ai)(?![a-z0-9]))"
-    r"|(?<!\S)(?:(?:luma-?(?:ai-|labs-)?)?genie|(?:openai-)?shape|csm|kaedim)(?:-(?:e|api|ai|3d|cube|mesh|pro|v?\d[\w.]*))*(?!\S)"
+    r"|(?<!\S)(?:(?:luma-?(?:ai-|labs-)?)?genie|(?:openai-)?shape|csm|kaedim)(?:-(?:e|api|ai|3d|cube|mesh|pro|export|output|model|gen|v?\d[\w.]*))*(?!\S)"
     r"|(?<![a-z0-9])(?:csm\.ai|kaedim3d(?:\.com)?)(?![a-z0-9])"
-)
-NON_GENERATOR_REF_RE = re.compile(
-    r"(?<![a-z0-9])(?:tutorial|ref|reference|guide|docs?|documentation|notes?|blog|article)(?![a-z0-9])"
 )
 # Generic image/text-to-3D wording, for generators that are not listed above
 AI_3D_MARKER_RE = re.compile(
@@ -571,16 +568,10 @@ def lint_gate_a_assets(
             )
         is_ai_pipeline = bool(AI_PIPELINE_RE.search(_license_token(pipeline)))
         is_procedural = pipeline.startswith("procedural") and not AI_3D_MARKER_RE.search(_license_token(pipeline))
-        gen_model_origin = " ".join(
-            _license_token(provenance[f]) for f in ("generator", "model") if str(provenance[f] or "").strip()
-        )
-        source_tok = _license_token(provenance["source"])
-        source_is_ref_note = bool(NON_GENERATOR_REF_RE.search(source_tok)) and not is_ai_pipeline
-        effective_origin = gen_model_origin if source_is_ref_note else origin
         is_ai_origin = (
             is_ai_pipeline
-            or bool(AI_MESH_GENERATOR_RE.search(effective_origin))
-            or (not is_procedural and bool(AI_3D_MARKER_RE.search(effective_origin)))
+            or bool(AI_MESH_GENERATOR_RE.search(origin))
+            or (not is_procedural and bool(AI_3D_MARKER_RE.search(origin)))
         )
         is_ai_mesh = is_ai_origin and not is_sprite
         if commercial and is_ai_mesh and lic in UNDECLARED_LICENSE_VALUES:
