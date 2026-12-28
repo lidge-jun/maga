@@ -1168,7 +1168,7 @@ def run_doctor(client: Optional[str] = None) -> Dict[str, Any]:
             "localGpuRequired": False,
             "apiKeyEnv": None,
             "apiKeySet": None,
-            "note": "Blender manual authoring / Quaternius CC0 / Mixamo / Asset Store.",
+            "note": "Reuse-first free/open libraries (NVIDIA SimReady OpenUSD CC-BY-4.0, Epic Fab / Quixel Megascans, Poly Haven, Kenney/KayKit/Quaternius CC0, Mixamo) + Blender/Asset Store.",
         },
     }
 
@@ -1217,7 +1217,7 @@ def run_doctor(client: Optional[str] = None) -> Dict[str, Any]:
             "localGpuRequired": False,
             "apiKeyEnv": None,
             "apiKeySet": None,
-            "note": "Kenney/OpenGameArt/Freesound CC0 packs, DAW composition, FMOD/Wwise.",
+            "note": "Sonniss GDC royalty-free / Kenney / OpenGameArt / Freesound CC0 packs, DAW composition, FMOD/Wwise.",
         },
     }
 
@@ -1507,6 +1507,43 @@ CHOICES_DATA: Dict[str, Any] = {
     "modeling": {
         "title": "Choice 3: 5 supported modeling backends & the license firewall",
         "legacyAlias": "--modeling hybrid -> hybrid-openmodeling (kept for backward compatibility)",
+        "reuseFirstRule": (
+            "Don't build generic props, materials, HDRIs, locomotion rigs or SFX 0-to-100 from scratch: "
+            "reuse free commercial-safe libraries first, normalize format/scale/budgets, unify style under one anchor, "
+            "and spend custom or AI effort on your signature hero assets (references/03-modeling-hybrid-pipeline.md)."
+        ),
+        "freeAssetLibraries": [
+            {
+                "name": "NVIDIA SimReady Central (huggingface.co/datasets/nvidia/simready-assets)",
+                "license": "CC-BY-4.0 (attribution required, multi-engine)",
+                "note": "2,000+ ungated OpenUSD assets with USDPhysics (mass, collision, friction, joints); download selectively, import via Blender USD -> GLB, decimate heavy industrial meshes",
+            },
+            {
+                "name": "Epic Games Fab: Quixel Megascans & Bi-Weekly Freebies (fab.com)",
+                "license": "Fab Standard License (multi-engine; Personal <$100k / Pro >$100k)",
+                "note": "~23k photoscanned Megascans free indefinitely + bi-weekly claim-and-keep packs; verify legacy Epic Content License packs (Paragon/Lyra) are not Unreal-only before exporting",
+            },
+            {
+                "name": "Poly Haven & ambientCG",
+                "license": "CC0 (public domain, any engine)",
+                "note": "Photoreal HDRIs (for PMREM IBL), PBR texture sets and 3D props; downscale 4K-8K maps to profile VRAM limits",
+            },
+            {
+                "name": "Kenney, KayKit, Quaternius & Poly Pizza",
+                "license": "CC0 (Poly Pizza mixes CC0/CC-BY, check per model)",
+                "note": "Low-poly modular 3D kits, characters, 2D sprites, UI packs and audio; ideal for <=5MB web portals",
+            },
+            {
+                "name": "Adobe Mixamo",
+                "license": "Free royalty-free commercial (cooked inside game; no standalone redistribution or AI training)",
+                "note": "Bipedal humanoid auto-rigging and mocap animation library",
+            },
+            {
+                "name": "Engine-ecosystem libraries (Godot Asset Library / Unity / Unreal)",
+                "license": "Godot mostly MIT/CC0; watch engine locks on Unity/Unreal first-party packs",
+                "note": "Never port Unity Companion License (Starter Assets) outside Unity or Epic Content License packs outside Unreal",
+            },
+        ],
         "licenseFirewall": [
             {
                 "generator": "Hunyuan3D (2.0/2.1/2.5/3.0)",
@@ -1575,15 +1612,15 @@ CHOICES_DATA: Dict[str, Any] = {
             },
             {
                 "id": "manual-store",
-                "label": "manual-store: handmade and store assets (Blender / Quaternius CC0 / Mixamo)",
+                "label": "manual-store: reuse-first free/open libraries & handmade assets (NVIDIA SimReady / Fab Megascans / Poly Haven / Kenney / Quaternius / Mixamo / Blender)",
                 "localGpu": "Not needed",
-                "apiCost": "Free (CC0) or asset price",
-                "autoPacking": "Manual/glTF-Transform packing",
-                "postprocessing": "Per-asset slimming, 4-bone/LOD check",
-                "pros": "Best art consistency, topology and rigging, commercial quality right away",
-                "cons": "Custom concepts take time and money, and each store license must be checked",
-                "bestFor": "CC0 packs (Quaternius/Kenney) or commercial projects with original IP",
-                "recommended": False,
+                "apiCost": "Free (CC0/CC-BY/Fab Standard) or asset price",
+                "autoPacking": "Blender USD/FBX->GLB + glTF-Transform packing",
+                "postprocessing": "Per-asset decimation, 4-bone/LOD, license & style unification",
+                "pros": "Skips 0-to-100 grunt work with vetted topology, physics metadata, PBR maps and rigs; strong commercial quality",
+                "cons": "Must verify attribution/engine-lock terms (Epic Content / Unity Companion), decimate heavy scans, and unify art direction",
+                "bestFor": "Most projects for the 80% generic world (props, materials, HDRIs, rigs) plus custom/AI signature heroes",
+                "recommended": True,
             },
         ],
     },
@@ -1888,10 +1925,10 @@ CHOICES_DATA: Dict[str, Any] = {
             },
             {
                 "id": "manual-daw-cc0",
-                "label": "manual-daw-cc0: manual DAW, CC0 asset packs, FMOD/Wwise",
-                "pros": "Highest musical quality and interactive mixing (FMOD/Wwise), free CC0 packs from Kenney/OpenGameArt",
-                "cons": "Takes production time or outsourcing cost, and CC0/CC-BY attribution must be checked per asset",
-                "bestFor": "Commercial projects with an original soundtrack",
+                "label": "manual-daw-cc0: free commercial SFX packs (Sonniss GDC / Kenney / OpenGameArt / Freesound CC0), DAW, FMOD/Wwise",
+                "pros": "Reuses vetted royalty-free/CC0 Foley & SFX without 0-to-100 authoring; highest musical quality and interactive mixing (FMOD/Wwise)",
+                "cons": "Takes production time or outsourcing cost for bespoke OST; filter out CC-BY-NC and verify attribution per asset",
+                "bestFor": "Generic SFX reuse and commercial projects with an original soundtrack",
                 "recommended": False,
             },
         ],
@@ -2081,6 +2118,12 @@ def _print_choices(payload: Dict[str, Any]) -> None:
             print(f"      Best for    : {opt['bestFor']}")
         if sec.get("legacyAlias"):
             print(f"\n  * Compatibility: {sec['legacyAlias']}")
+        if sec.get("reuseFirstRule"):
+            print(f"  * Reuse first: {sec['reuseFirstRule']}")
+        if sec.get("freeAssetLibraries"):
+            print("  [Curated free/open asset libraries (verify live license & engine lock per asset)]")
+            for lib in sec["freeAssetLibraries"]:
+                print(f"    + {lib['name']} [{lib['license']}]: {lib['note']}")
         print("  [License firewall: blocked automatically in commercial mode]")
         for fw in sec["licenseFirewall"]:
             print(f"    ! {fw['generator']} ({fw['policy']}): {fw['reason']}")

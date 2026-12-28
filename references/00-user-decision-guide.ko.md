@@ -97,7 +97,9 @@ MAGA는 로컬 GPU 유무와 예산에 맞춰 **`openmodeling`**, **`Tripo API`*
 | **`hybrid-openmodeling`** *(24GB+ GPU 보유 시)* | Microsoft 공식 TRELLIS.2 저장소 기준 **NVIDIA VRAM 24GB 이상, Linux에서 테스트됨**. 저사양·다른 OS 이식판은 커뮤니티 작업이므로 직접 검증 필요 | **0원** (로컬 오픈가중치) | **내장** (TRELLIS.2 MIT + SkinTokens + 자동 LOD/KTX2/Meshopt) | 배치 파이프라인 자동 처리 후 사람이 확인 | API 비용 0원, MIT 모델, 대량 배치 자동화 / 하드웨어·설치 필요 | 조건에 맞는 GPU가 있고 에셋이 많이 필요할 때 (`--modeling hybrid` 호환) |
 | **`hybrid-tripo`** *(GPU 없는 환경 권장)* | **불필요** (클라우드 API) | **유료** (`TRIPO_API_KEY`) | 어댑터 연동 (`adapters/tripo-meshy.md`) | **필수** (weld/decimate/LOD/xatlas/KTX2/Meshopt) | 로컬 GPU 없이 빠른 생성, 실전 채택 최다 / 원본 과폴리곤(최대 146만 tris) 방어 필수 | GPU 없이 빠르게 유기적 캐릭터·프롭 생성 |
 | **`hybrid-meshy`** *(GPU 없는 환경·빠른 리깅)* | **불필요** (클라우드 API) | **유료** (`MESHY_API_KEY`) | 어댑터 연동 (`adapters/tripo-meshy.md`) | **필수** (weld/decimate/LOD/xatlas/KTX2/Meshopt) | 로컬 GPU 없이 빠른 생성·텍스처링·자동 리깅 / UV·4본·LOD 후처리 필수 | GPU 없이 캐릭터 생성·리깅 반복 속도가 중요할 때 |
-| **`manual-store`** | **불필요** | **0원(CC0) ~ 에셋 구매비** | 수동 / `gltf-transform` 패킹 | 에셋별 경량화·4본/LOD 검수 | 아트 일관성·토폴로지·리깅 품질 최상 / 고유 콘셉트 맞춤 비용·시간 | Blender 수동 제작, Quaternius/Kenney CC0, Mixamo, 에셋스토어 조합 |
+| **`manual-store`** | **불필요** | **0원(CC0·CC-BY·Fab Standard) ~ 에셋 구매비** | 수동 / `gltf-transform` 패킹 | 포맷 변환(USD/FBX→GLB)·경량화·4본/LOD 검수 | 0→100 맨땅 제작 없이 아트 일관성·토폴로지·리깅 확보 / 출처 표기·엔진 종속 확인 필수 | **NVIDIA SimReady**(OpenUSD CC-BY-4.0), **Epic Fab·Quixel Megascans**(Fab Standard 멀티엔진), **Poly Haven·ambientCG·Kenney·KayKit·Quaternius**(CC0), **Mixamo**, Blender |
+
+- **0→100 맨땅 제작 대신 무료 검증 라이브러리부터 재사용:** 일반 프롭·PBR 재질·HDRI·기본 모션·효과음은 검증된 무료 라이브러리를 먼저 쓰고, 직접 제작·AI 공수는 게임의 핵심 20%(히어로 실루엣·상징 프롭·세계관 HUD)에 집중하세요. **엔진 종속 약관**을 꼭 구분합니다: **Fab Standard License**(Quixel Megascans·격주 무료 배포 포함)는 엔진 무관이지만, 구형 **Epic Content License**(*Paragon*·*Lyra* 등)는 Unreal 전용인 경우가 많고 **Unity Companion License**(*Starter Assets*)는 Unity 전용입니다. 전체 목록과 4단계 통일 체크리스트는 [Reference 03의 2절](./03-modeling-hybrid-pipeline.ko.md#2-0100-맨땅-제작-금지-무료-공식오픈-에셋-라이브러리-먼저-재사용)을 참고하세요.
 
 - **호환성 안내:** 기존 `--modeling hybrid` 입력은 자동으로 `hybrid-openmodeling`으로 매핑되어 기존 스크립트가 깨지지 않습니다.
 - **에셋 역할에 맞추기:** 정적 프롭은 AI 후보, 모듈과 콜라이더는 프로시저럴 코드, 히어로 캐릭터는 검증된 리깅 베이스와 변형 테스트로 시작합니다. 전체 역할표는 [Reference 03](./03-modeling-hybrid-pipeline.ko.md)에 있습니다.
@@ -213,7 +215,7 @@ MAGA의 `opengame_lint.py`는 아래 모델을 상업 프로젝트에서 **CRITI
 - **`local-acestep` (로컬 무료 오픈소스 BGM):** **ACE-Step** (MIT) 등 최신 로컬 오픈소스 BGM + 프로시저럴/VARCO SFX.
 - **`cloud-audio-api` (GPU 없는 환경):** **Suno**(유료 플랜 BGM), **ElevenLabs**(SFX·보이스), **Fish Audio**, **Grok TTS** 등 각 계열 최신 모델 *(무료 티어·비상업 서비스 출하 금지)*.
 - **`open-discovery` (최신 오픈소스 직접 탐색):** 실행 시점 최신 오픈소스 BGM·SFX·TTS(예: Qwen-TTS·CosyVoice·Fish Audio 오픈 가중치·Kokoro 계열 등)를 직접 검색해 라이선스 확인 후 채택. **대사는 지연과 비용을 줄이기 위해 사전 렌더링(`.ogg`)을 권장합니다.** 생성한 음성이 게임에 들어가면 스토어의 사전 생성 콘텐츠 고지를 작성합니다.
-- **`manual-daw-cc0`:** Kenney/OpenGameArt CC0, DAW, FMOD/Wwise.
+- **`manual-daw-cc0`:** **Sonniss GDC** 로열티 프리 번들, Kenney·OpenGameArt·Freesound(**CC0/CC-BY만 선별**, CC-BY-NC 제외), DAW, FMOD/Wwise.
 
 ### 7-B. 이미지(`i2i`) · 영상(`i2v`) · 컷신 · 트레일러 — 기존 이미지 기반 우선
 - **이미지에서 시작하기:** 실물 사진, 승인된 컨셉 이미지, 게임 스크린샷을 `i2i` / `i2v` 입력으로 쓰면 텍스트만 쓸 때(`t2i`/`t2v`)보다 실루엣과 색을 유지하기 쉽습니다. 프레임마다 비율, 피벗, 장비, 화풍을 따로 확인합니다.
@@ -225,7 +227,7 @@ MAGA의 `opengame_lint.py`는 아래 모델을 상업 프로젝트에서 **CRITI
   - **중국 이미지·영상 모델들:** **Seedream / Seedance**, **Kling**, **Qwen-Image**, **Hailuo / Vidu** 등 최신 모델
   - **오픈소스 모델들 (예시 + 실행 시점 검색 추천):** **FLUX 계열**, **Qwen-Image 계열**, **Wan 계열** 등 + 실행 시점 GitHub/HuggingFace 최신 모델 검색 채택
 - **인게임 컷신 & 트레일러:** 게임 내 컷신은 **`in-engine-cinematic`**(0MB 추가)이 1순위, Steam 트레일러는 **`procedural-video`**(Remotion + 엔진 60fps 캡처 + FFmpeg H.264) 베이스에 **`ai-video-hybrid`** `i2v` 클립을 짧은 인서트로 결합합니다. *(포털 ≤4~5MB 초기 번들 인라인 MP4 금지)*
-- **고지:** 플레이어가 보거나 듣는 AI 이미지, 음성, 메시, 영상은 스토어의 최신 규정에 맞게 알립니다. [Reference 03의 4절](./03-modeling-hybrid-pipeline.ko.md#4-스토어-고지)을 참고하세요.
+- **고지:** 플레이어가 보거나 듣는 AI 이미지, 음성, 메시, 영상은 스토어의 최신 규정에 맞게 알립니다. [Reference 03의 5절](./03-modeling-hybrid-pipeline.ko.md#5-스토어-고지)을 참고하세요.
 
 ---
 

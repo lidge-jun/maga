@@ -45,15 +45,22 @@ UEFN_CRITICAL_GUARDS = {
 }
 
 # Left-bounded tokens: "tripo3d", "tripo-api" and "trellis2" match, while "tripod" and "hair_cards" do not.
-# Ambiguous acronyms/words ("csm", "genie", "shape", "kaedim") only match as standalone/qualified generator tokens,
-# so terms like "csm-shadow", "csm-map", "blender-shape-keys", "genie-lamp-photo" and "kaedim-tutorial-ref" never false-positive.
+# Unambiguous multi-word names ("luma-genie", "openai-shape") and "kaedim" (outside tutorial/doc refs) match anywhere;
+# ambiguous short words ("csm", "genie", "shape") match standalone, with explicit generator/export suffixes ("csm-export",
+# "genie-1.0"), or after provenance phrasing ("generated-by-csm"), while terms like "csm-shadow", "csm-map",
+# "blender-shape-keys", "box-shape-mesh", "genie-lamp-photo" and "kaedim-tutorial-ref" never false-positive.
 AI_MESH_GENERATOR_RE = re.compile(
     r"(?<![a-z0-9])(?:"
     r"tripo(?!ds?(?![a-z0-9]))|meshy|openmodeling|trellis|rodin|hyper-?3d|hunyuan"
     r"|stable-?fast-?3d|sf3d|spar-?3d|stable-?point-?aware-?3d|sparc-?3d|common-?sense-?machines|sloyd"
     r"|instant-?mesh|wonder-?3d|unique-?3d|dream-?fusion|magic-?3d|masterpiece-?(?:studio|x)|neural-?4d|3d-?ai-?studio"
+    r"|luma-?(?:ai-|labs-)?genie|openai-?shape"
+    r"|kaedim(?!-(?:tutorial|guide|docs?|ref(?:erence)?|article|blog|review|notes?)(?![a-z0-9]))"
     r"|(?:lgm|shap-e|point-e|spline-ai)(?![a-z0-9]))"
-    r"|(?<!\S)(?:(?:luma-?(?:ai-|labs-)?)?genie|(?:openai-)?shape|csm|kaedim)(?:-(?:e|api|ai|3d|cube|mesh|pro|export|output|model|gen|v?\d[\w.]*))*(?!\S)"
+    r"|(?<!\S)(?:genie|shape|csm)(?:-(?:e|api|ai|3d|cube|mesh|pro|export|output|model|gen|v?\d[\w.]*))*(?!\S)"
+    r"|(?<![a-z0-9])(?:genie|csm)(?:-(?:api|ai|3d|cube|mesh|pro|export|output|model|gen|v?\d[\w.]*))+(?![a-z0-9])"
+    r"|(?<![a-z0-9])(?:generated-by|created-by|made-(?:with|by)|exported-from|output-from|via|from)-(?:csm|genie|shape)"
+    r"(?![a-z0-9]|-(?:shadow|map|lamp|keys)(?![a-z0-9]))"
     r"|(?<![a-z0-9])(?:csm\.ai|kaedim3d(?:\.com)?)(?![a-z0-9])"
 )
 # Generic image/text-to-3D wording, for generators that are not listed above

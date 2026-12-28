@@ -32,7 +32,7 @@ maga verify --project . --ship
 ## 전체 제작 과정
 
 1. **범위 설정** — 선택한 `profiles/*.json`을 읽고 첫 30초, 조작법, 실패와 복구, 타깃 예산을 `bible/game-bible.md`에 기록하세요. 조작 중심, 퀘스트 중심, 혼합형 중 하나를 고르고 필요한 가이드만 여세요.
-2. **애셋과 미디어(A, E)** — 두 매니페스트에 출처, 생성 도구, 라이선스, 용량을 기록하고 사용 권한을 확인하세요. AI 3D 메시는 모두 후처리하고 토폴로지·UV·LOD를 검사한 뒤 `postprocessed: true`를 기록하세요. 기본 도형 조립은 시제품에만 쓰세요.
+2. **애셋과 미디어(A, E)** — 일반 프롭·재질·리깅·효과음을 처음부터 0→100으로 만들지 말고 무료 상업 허용 라이브러리(NVIDIA SimReady OpenUSD, Epic Fab·Quixel Megascans, Poly Haven, Kenney·KayKit·Quaternius, Mixamo, Sonniss)를 먼저 재사용한 뒤 스케일·예산·화풍을 통일하세요(가이드 03). 두 매니페스트에 출처, 생성 도구, 라이선스, 용량을 기록하고 사용 권한과 엔진 종속 여부를 확인하세요. AI 3D 메시는 모두 후처리하고 토폴로지·UV·LOD를 검사한 뒤 `postprocessed: true`를 기록하세요. 기본 도형 조립은 시제품에만 쓰세요.
 3. **월드와 진행(B, C, D)** — 단위와 축, 시작점, 충돌 경계, 복구, 저장 안전성, 필요시 서버 권한을 확인하세요. 각 퀘스트 분기를 끝까지 진행하세요. 충돌·진행 불가·주요 시각 결함부터 고친 뒤 콘텐츠를 늘리세요.
 4. **손맛과 아트(F, G)** — 플레이하면서 입력 타이밍과 반응, 난이도를 조정하세요. 색상 없이도 위험을 구분하게 하세요. 결과를 승차권에 표시하는 식으로 HUD와 조작부를 세계관에 맞추세요. 휴대폰에서 실루엣과 대비, 터치 영역을 확인하세요.
 5. **성능(Gate 5)** — 해당하는 다시점 참조, 지형 데이터, 스트리밍, 프레임 예산을 확인하세요. 타깃 기기에서 측정하세요.
@@ -47,7 +47,7 @@ maga verify --project . --ship
 | 00 | [이번 빌드에 필요한 결정](references/00-user-decision-guide.ko.md) |
 | 01 | [엔진과 프로파일 선택](references/01-engine-and-framework-router.md) |
 | 02 | [운영체제별 WebGPU 최적화](references/02-three-os-and-webgpu-optimization.md) |
-| 03 | **[하이브리드 모델링과 2025~2026년 사용자 의견 조사](references/03-modeling-hybrid-pipeline.ko.md)** |
+| 03 | **[무료 에셋 재사용, 하이브리드 모델링과 2025~2026년 의견 조사](references/03-modeling-hybrid-pipeline.ko.md)** |
 | 04 | [좌표·기하·충돌 정렬](references/04-coordinates-geometry-and-physics.md) |
 | 05 | [리깅·입력·조작감 조정](references/05-rigging-interaction-and-gamefeel.ko.md) |
 | 06 | [퀘스트와 맵 경로 연결](references/06-narrative-quests-and-map-topology.md) |

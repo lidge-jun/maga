@@ -32,7 +32,7 @@ Use the profile recommended by `route`. Complete the design files and implement 
 ## Full production workflow
 
 1. **Scope.** Read the selected `profiles/*.json`. Record the first 30 seconds, controls, failure, recovery and target budgets in `bible/game-bible.md`. Choose mechanics, quests or both. Load only the guides needed below.
-2. **Assets and media (A, E).** Record sources, generators, licenses and sizes in the asset and media manifests. Check rights for the intended use. Postprocess every AI 3D mesh, inspect topology, UVs and LODs, then record `postprocessed: true`. Keep primitive assemblies for greyboxing.
+2. **Assets and media (A, E).** Don't build generic assets 0-to-100 from scratch: reuse free, commercial-safe libraries (NVIDIA SimReady OpenUSD, Epic Fab / Quixel Megascans, Poly Haven, Kenney/KayKit/Quaternius, Mixamo, Sonniss) for props, materials, rigs and SFX, then unify scale, budgets and style (guide 03). Record sources, generators, licenses and sizes in the asset and media manifests, and check rights and engine locks for the intended use. Postprocess every AI 3D mesh, inspect topology, UVs and LODs, then record `postprocessed: true`. Keep primitive assemblies for greyboxing.
 3. **World and progression (B, C, D).** Check units, axes, spawn, collision seams, recovery, save safety and server authority where applicable. Walk each quest branch to a reachable outcome. Fix crashes, blockers and major visual defects before expanding content.
 4. **Feel and art (F, G).** Tune input timing, feedback and escalation in play. Make hazards readable without color. Match HUD and controls to the world, e.g. show results on a ticket. Check silhouettes, contrast and touch targets on a phone.
 5. **Performance (Gate 5).** Check applicable multi-view references, terrain data, streaming and frame budgets. Measure on target hardware.
@@ -47,7 +47,7 @@ Use the profile recommended by `route`. Complete the design files and implement 
 | 00 | [Choose only what affects the next build](references/00-user-decision-guide.md) |
 | 01 | [Pick an engine and profile](references/01-engine-and-framework-router.md) |
 | 02 | [Budget for OS and GPU differences](references/02-three-os-and-webgpu-optimization.md) |
-| 03 | **[Hybrid modeling and the 2025–2026 sentiment survey](references/03-modeling-hybrid-pipeline.md)** |
+| 03 | **[Reuse-first asset libraries, hybrid modeling and the 2025–2026 survey](references/03-modeling-hybrid-pipeline.md)** |
 | 04 | [Align units, geometry and collision](references/04-coordinates-geometry-and-physics.md) |
 | 05 | [Tune rigs, input and game feel](references/05-rigging-interaction-and-gamefeel.md) |
 | 06 | [Connect quests to reachable places](references/06-narrative-quests-and-map-topology.md) |

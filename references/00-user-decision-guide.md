@@ -99,7 +99,9 @@ MAGA treats all five strategies as supported options (`maga choices --topic mode
 | **`hybrid-openmodeling`** | **NVIDIA, at least 24 GB VRAM, tested on Linux** for the official Microsoft TRELLIS.2 repo. Lower-VRAM and other-OS ports are community work and need their own test | **Free** (local open weights) | **Built in** (TRELLIS.2 MIT, SkinTokens, automatic LOD, KTX2, Meshopt) | Automated batch pipeline, then human inspection | No API fee and an MIT model. Needs hardware and setup | You own a suitable GPU and need many assets (`--modeling hybrid` maps here) |
 | **`hybrid-tripo`** | **None** (cloud API) | **Paid** (`TRIPO_API_KEY`) | Adapter (`adapters/tripo-meshy.md`) | **Required** (weld, decimate, LOD, xatlas, KTX2, Meshopt) | Fast and the most used in the internal review. Raw output can reach 1.46M triangles | You have no GPU and need organic props or drafts |
 | **`hybrid-meshy`** | **None** (cloud API) | **Paid** (`MESHY_API_KEY`) | Adapter (`adapters/tripo-meshy.md`) | **Required** (weld, decimate, LOD, xatlas, KTX2, Meshopt) | Fast generation, texturing and auto-rigging. Check UVs, 4-bone skinning and LODs | You have no GPU and want quick rigging iterations |
-| **`manual-store`** | **None** | **Free (CC0) to purchase price** | Manual or `gltf-transform` | Optimization, 4-bone and LOD checks per asset | Consistent art, topology and rigs. Custom work costs time and money | Blender, Quaternius or Kenney CC0, Mixamo, asset stores |
+| **`manual-store`** | **None** | **Free (CC0 / CC-BY / Fab Standard) to purchase price** | Manual or `gltf-transform` | Format conversion (USD/FBX→GLB), decimation, 4-bone and LOD checks per asset | Consistent art, topology and rigs without building 0-to-100 from scratch. Check attribution & engine locks | **NVIDIA SimReady** (OpenUSD CC-BY-4.0), **Epic Fab / Quixel Megascans** (Fab Standard multi-engine), **Poly Haven / ambientCG / Kenney / KayKit / Quaternius** (CC0), **Mixamo**, Blender |
+
+- **Reuse before building 0-to-100 from scratch.** Pull vetted free libraries for generic props, PBR materials, HDRIs, locomotion rigs and SFX, and reserve custom or AI work for your game's signature 20% (hero silhouette, iconic props, world-grounded HUD). Check engine locks carefully: **Fab Standard License** (including Quixel Megascans and bi-weekly freebies) is multi-engine, whereas legacy first-party **Epic Content License** packs (*Paragon*, *Lyra*) are often Unreal-only and **Unity Companion License** (*Starter Assets*) is Unity-only. See the full catalog and 4-step cohesion checklist in [Reference 03, Section 2](./03-modeling-hybrid-pipeline.md#2-dont-build-0-to-100-from-scratch-reuse-free-official-and-open-libraries-first).
 
 - **Match the asset role.** Static props suit AI candidates. Modular pieces and colliders suit procedural code. Hero characters need a proven rig and deformation tests. The full role matrix is in [Reference 03](./03-modeling-hybrid-pipeline.md).
 - **Compatibility.** `--modeling hybrid` maps to `hybrid-openmodeling`, so older scripts keep working.
@@ -216,7 +218,7 @@ See `references/13-viral-fun-and-idea-to-playable.md` for the build recipe, [Ref
 - **`local-acestep` (free, local).** Current open music models such as **ACE-Step** (MIT), with procedural or VARCO SFX.
 - **`cloud-audio-api` (no GPU).** Current models from **Suno** (paid plan music), **ElevenLabs** (SFX and voice), **Fish Audio** or **Grok TTS**. Do not ship output from free or non-commercial tiers.
 - **`open-discovery`.** Search for current open music, SFX and TTS models, such as the Qwen-TTS, CosyVoice, Fish Audio open-weight and Kokoro families, and verify their licenses. **Pre-rendered dialogue (`.ogg`) lowers latency and cost.** If AI audio ships with the game, complete the store's pre-generated content disclosure.
-- **`manual-daw-cc0`.** Kenney, OpenGameArt CC0, a DAW, FMOD or Wwise.
+- **`manual-daw-cc0`.** **Sonniss GDC** royalty-free bundles, Kenney, OpenGameArt and Freesound (filter strictly CC0/CC-BY, never CC-BY-NC), a DAW, FMOD or Wwise.
 
 ### 7-B. Images, video, cutscenes and trailers
 
@@ -229,7 +231,7 @@ See `references/13-viral-fun-and-idea-to-playable.md` for the build recipe, [Ref
   - **Chinese model families** such as **Seedream and Seedance**, **Kling**, **Qwen-Image**, **Hailuo and Vidu**
   - **Open models** such as the **FLUX**, **Qwen-Image** and **Wan** families, plus a current GitHub and Hugging Face search
 - **Cutscenes and trailers.** Prefer **`in-engine-cinematic`** in the game, since it adds 0 MB. For a Steam trailer, use **`procedural-video`** (Remotion, 60 fps engine capture and FFmpeg H.264) with short **`ai-video-hybrid`** inserts. Never inline an MP4 in a 4–5 MB portal bundle.
-- **Disclosure.** AI images, voices, meshes and video that players see or hear must match the store's current rules. See [Reference 03, Section 4](./03-modeling-hybrid-pipeline.md#4-store-disclosure).
+- **Disclosure.** AI images, voices, meshes and video that players see or hear must match the store's current rules. See [Reference 03, Section 5](./03-modeling-hybrid-pipeline.md#5-store-disclosure).
 
 ---
 

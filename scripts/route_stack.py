@@ -406,8 +406,9 @@ def route(
         )
     else:  # manual-store
         asset_pipeline = (
-            "Handmade and store assets: manual Blender work / Quaternius, Kenney (CC0) / Mixamo / asset stores + "
-            "glTF-Transform packing (KTX2/Meshopt/LOD) + fallbackProcedural"
+            "Reuse-first free/open libraries & handmade assets: NVIDIA SimReady (OpenUSD CC-BY-4.0) / Epic Fab & Quixel Megascans (Fab Standard multi-engine) / "
+            "Poly Haven, ambientCG, Kenney, KayKit, Quaternius (CC0) / Mixamo / Blender + "
+            "USD/FBX->GLB glTF-Transform packing (KTX2/Meshopt/LOD) + fallbackProcedural"
         )
 
     audio_key = (audio or "hybrid-varco").strip().lower()
@@ -443,7 +444,7 @@ def route(
             "license and revenue-cap check + FFmpeg loudnorm OGG post-processing"
         )
     else:
-        audio_pipeline = "Manual DAW / CC0 packs (Kenney, OpenGameArt, Freesound CC0) + FMOD/Wwise + FFmpeg loudnorm"
+        audio_pipeline = "Manual DAW / free commercial packs (Sonniss GDC royalty-free, Kenney, OpenGameArt, Freesound CC0/CC-BY) + FMOD/Wwise + FFmpeg loudnorm"
 
     if video_key == "in-engine-cinematic":
         video_pipeline = "Real-time in-engine cutscenes (0MB extra download, multilingual subtitles, live 60fps direction) + trailers from engine capture/Remotion/FFmpeg"

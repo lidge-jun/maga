@@ -15,7 +15,7 @@
 | **`local-acestep`** *(로컬 무료 오픈소스 BGM)* | **ACE-Step** (MIT), **Stable Audio** 오픈 계열 등 **실행 시점 최신 오픈소스 음악 모델 검색** | **0원** · 로컬 GPU | MIT/Apache 2.0은 상업 무제한. 커뮤니티 라이선스(예: Stability 연매출 $1M 상한)는 매출 조건 확인 | API 비용 없이 대량 BGM/테마곡 무료 배치 생산 |
 | **`cloud-audio-api`** *(GPU 없는 BGM·SFX·보이스)* | **Suno** (유료 플랜 BGM), **ElevenLabs** (SFX·보이스), **Grok TTS**, **Fish Audio** 등 최신 상용 서비스 | 유료 구독/API | **유료 플랜/API만 상업 허용**(무료 티어·비상업 서비스 출하 금지, 서비스별 매출 상한 확인) | GPU 없이 고품질 보컬 테마곡·풀보이스 빠르게 제작 |
 | **`open-discovery`** *(최신 오픈소스 직접 탐색)* | 실행 시점 GitHub / HuggingFace 최신 오픈소스 음악·SFX·TTS 모델 직접 검색·채택 | **0원** (로컬/자체 호스팅) | 채택 전 **가중치 라이선스(MIT/Apache 2.0, CC-BY-NC 여부, 매출 캡, 표기 의무)** 확인 후 `media-manifest.json` 기록 | 새로 나온 최신 오픈소스 모델을 자유롭게 쓸 때 |
-| **`manual-daw-cc0`** *(수동·CC0·미들웨어)* | Kenney / OpenGameArt / Freesound **CC0**, DAW(Ableton/FL/Logic), **FMOD / Wwise** | 0원(CC0)~외주비 | 에셋별 CC0/CC-BY 표기 검수 | 고유 OST IP, 최고급 인터랙티브 믹싱 |
+| **`manual-daw-cc0`** *(무료 상업 팩·수동·미들웨어)* | **Sonniss GDC Game Audio Bundles**(로열티 프리), Kenney / OpenGameArt / Freesound(**CC0/CC-BY만 선별**), DAW(Ableton/FL/Logic), **FMOD / Wwise** | 0원(로열티 프리·CC0)~외주비 | Freesound/OGA의 **CC-BY-NC·Sampling+ 제외**, CC-BY 출처 표기 및 WAV→OGG·LUFS 정규화 | 범용 효과음·폴리 재사용(0→100 방지), 고유 OST IP, 최고급 인터랙티브 믹싱 |
 
 ### `koreauni-gta` 실전 검증: AI 직접 작곡 + "귀 없는 에이전트를 위한 시각 오디오 QA"
 1. **구조화된 악보 코드 작성:** AI가 BPM·코드 진행·스윙·휴머니제이션·다중 추격 레이어를 코드로 직접 작곡 → WAV 렌더 → OGG 인코딩.

@@ -4,7 +4,7 @@
 >
 > **근거 표기:** **[Opened]** 원문 페이지·논문·게시물을 읽음. **[Abstract]** 초록이나 색인 정보만 읽음. **[Internal]** 독립 재현하지 않은 프로젝트 내부 측정. **[Default]** MAGA 시작값 또는 하우스 규칙.
 
-MAGA(Make Any Game Advanced, 구 OpenGame)는 프로시저럴 형태에서 시작해 일부 에셋을 AI 3D로 업그레이드하고, 생성기 원본이 그대로 출시되는 것을 막는다. 터미널에서는 `maga choices --topic modeling`으로 비교한다. 기존 명령 `opengame`도 계속 동작한다.
+MAGA(Make Any Game Advanced, 구 OpenGame)는 **재사용 우선(Reuse-first) 하이브리드** 원칙을 따른다. 일반 프롭·재질·HDRI·리깅을 처음부터 0→100으로 만들지 않고 검증된 무료·오픈 라이브러리를 먼저 활용하며, 치수와 충돌이 중요한 건축·콜라이더는 프로시저럴 코드로, 게임의 정체성을 만드는 핵심 에셋은 커스텀 또는 선별된 AI 3D로 업그레이드하되 생성기 원본의 그대로 출시는 차단한다. 터미널에서는 `maga choices --topic modeling`으로 비교한다. 기존 명령 `opengame`도 계속 동작한다.
 
 ---
 
@@ -23,7 +23,7 @@ MAGA(Make Any Game Advanced, 구 OpenGame)는 프로시저럴 형태에서 시�
 | `hybrid-openmodeling` (`hybrid` 호환) | `openmodeling` (TRELLIS.2, MIT) | Microsoft 공식 저장소 기준 **NVIDIA VRAM 24GB 이상, Linux에서 테스트됨** | 0원 | SkinTokens, LOD, KTX2, Meshopt 배치 내장 | `adapters/openmodeling.md` |
 | `hybrid-tripo` | `tripo` (Tripo API) | 불필요 | 유료 (`TRIPO_API_KEY`) | 필수 후처리(weld/decimate/LOD/xatlas/KTX2/Meshopt) | `adapters/tripo-meshy.md` |
 | `hybrid-meshy` | `meshy` (Meshy API) | 불필요 | 유료 (`MESHY_API_KEY`) | 필수 후처리(weld/decimate/LOD/xatlas/KTX2/Meshopt) | `adapters/tripo-meshy.md` |
-| `manual-store` | `manual` | 불필요 | 0원(CC0)~구매비 | Blender / `gltf-transform` 검수·패킹 | - |
+| `manual-store` | `manual` | 불필요 | 0원(CC0·CC-BY·Fab Standard)~구매비 | Blender / `gltf-transform` 변환(USD/FBX→GLB)·경량화·패킹 | - |
 
 ### TRELLIS.2 하드웨어
 
@@ -35,17 +35,49 @@ MAGA(Make Any Game Advanced, 구 OpenGame)는 프로시저럴 형태에서 시�
 
 ---
 
-## 2. 에셋 역할별 제작 경로
+## 2. 0→100 맨땅 제작 금지: 무료 공식·오픈 에셋 라이브러리 먼저 재사용
+
+상자, 의자, 나무, 바닥 PBR 재질, HDRI 조명, 기본 걷기 모션, 발소리 효과음까지 전부 처음부터 직접 모델링하거나 AI로 뽑을 필요는 없다. **월드의 80%를 차지하는 범용 에셋은 검증된 무료 라이브러리로 재사용·킷배싱**하고, 직접 제작이나 선별된 AI 공수는 게임의 정체성을 결정하는 **핵심 20%(히어로 실루엣, 상징 프롭, 세계관 맞춤 HUD, 코어 게임플레이)**에 집중한다.
+
+### 2.1 검증된 무료·오픈 에셋 라이브러리 (2025~2026 기준)
+
+출하 전 반드시 개별 에셋 페이지의 최신 라이선스 조항을 직접 확인하고, 출처 URL·라이선스·출처 표기 문구·매출 티어를 `assets/asset-manifest.json`(또는 `media/media-manifest.json`)에 기록한다.
+
+| 라이브러리 | 강점·용도 | 포맷 | 라이선스 & 엔진 자유도 | 실전 주의점 |
+|---|---|---|---|---|
+| **[NVIDIA SimReady Central](https://huggingface.co/spaces/nvidia/simready-central) & [`nvidia/simready-assets`](https://huggingface.co/datasets/nvidia/simready-assets)** ([라이브러리 인덱스](https://huggingface.co/datasets/nvidia/simready-central-library)) | 생활·주방·공구·물류·로봇·데이터센터 등 2,000종 이상 3D 에셋. 질량·충돌체·마찰·관절·PBR/MDL(`USDPhysics`) 사전 탑재 | OpenUSD (`.usd`, `.usda`) | **CC-BY-4.0** (로그인 불필요, 출처 표기 시 상업 사용·가공 가능, 엔진 무관) | 전체 저장소가 수백 GB급이므로 USD Search로 필요한 폴더만 골라 다운로드한다. Blender USD 임포트 후 GLB/FBX로 변환하며, 산업·물류 대형 장비는 폴리곤이 높으므로 웹·모바일용 경량화·LOD가 필수다. |
+| **NVIDIA Omniverse USD 팩 & ORCA** | 250GB+ Omniverse 샘플 USD 팩 및 ORCA 레퍼런스 씬(예: *Amazon Lumberyard Bistro* 실내·거리 씬) | OpenUSD / FBX / OBJ | *Bistro*는 **CC-BY-4.0**; 팩·씬별 개별 확인 필수 | **ORCA 씬 전체가 같은 라이선스는 아니다.** 연구 전용·비상업(NC) 조건이 붙은 씬이 섞여 있을 수 있으므로 상업 사용 전 씬별 약관을 반드시 확인한다. |
+| **[Epic Games Fab](https://www.fab.com/) — Quixel Megascans & 격주 무료 배포** | **Quixel Megascans 전체 카탈로그**(약 23,000종 실사 스캔 3D·표면·데칼·식생) **Fab 무기한 무료** + **격주 한정 무료 배포**(2주 내 수령 시 영구 소유) + 상시 무료 카탈로그 | FBX, glTF/GLB, USD, Unreal/Unity | **Fab Standard License** — **엔진 무관 상업 허용**(Unreal, Unity, Godot, Blender, Three.js; 최근 12개월 상업 총매출 $100k 미만 Personal / 초과 Professional; 원본 파일 단독 재판매·재배포 금지) | **구형 엔진 종속 약관 주의:** *Paragon*, *Infinity Blade*, *Lyra*, *MetaHumans* 등 Epic 자체 구형 1st-party 팩은 **Epic Content License("Unreal Engine 전용")** 제한이 붙은 경우가 많다. 비언리얼 엔진으로 내보내기 전 반드시 Fab 페이지 우측 License 항목을 확인한다. |
+| **[Poly Haven](https://polyhaven.com/) & [ambientCG](https://ambientcg.com/)** | 실사 HDRI(`PMREMGenerator`·IBL 환경광), PBR 텍스처 세트, 엄선 3D 프롭 | EXR/HDR, PNG/JPG PBR, glTF/Blend | **CC0 (퍼블릭 도메인)** — 상업 무제한, 출처 표기 불필요, 엔진 무관 | 4K~8K 텍스처는 웹·모바일 VRAM 예산을 넘기므로 512~2048px로 축소하고 KTX2/WebP로 변환한다. |
+| **[Kenney](https://kenney.nl/), [KayKit](https://kaykit.itch.io/), [Quaternius](https://quaternius.com/) & [Poly Pizza](https://poly.pizza/)** | 스타일라이즈드 로우폴리 모듈 키트, 캐릭터, 몬스터, 자연물, 2D 스프라이트, UI 팩, 오디오 | GLB/glTF, FBX, OBJ, PNG, OGG | **CC0** (Poly Pizza는 **CC0**와 **CC-BY** 혼재 — 모델별 확인) | ≤5MB 웹 포털과 빠른 그레이박스→스타일라이즈드 업그레이드의 1순위. 씬당 한 킷 계열로 통일하거나 팔레트·셰이더를 맞춘다. |
+| **[Smithsonian Open Access 3D](https://3d.si.edu/)** | 박물관 유물·조각·역사 스캔 원본 | GLB/glTF, OBJ | **CC0** — 상업 허용, 엔진 무관 | 박물관 원본 스캔은 고폴리곤이므로 실시간 게임 투입 전 경량화·UV 리패킹·LOD가 필요하다. |
+| **[Adobe Mixamo](https://www.mixamo.com/)** | 이족 보행 인간형 무료 자동 리깅 & 모션캡처 애니메이션(무료 Adobe ID, CC 구독 불필요) | FBX | **무료 로열티 프리 상업 허용**(출처 표기 선택, 엔진 무관) | **이족 보행 인간형 전용.** 게임 빌드 내부에 패키징/쿠킹해 배포해야 하며 `.fbx`·리그 단독 재배포, 에셋팩 재판매, AI 학습 사용은 금지된다. |
+| **엔진 생태계 무료 라이브러리** (**Godot Asset Library**, **Unity Asset Store 무료**, **Unreal 공식 샘플**) | 엔진 네이티브 컨트롤러·셰이더·환경 키트·스타터 씬 | 엔진 네이티브 / GLB / FBX | **Godot Asset Library:** MIT·CC0·Apache 중심(이식 자유). **Unity/Unreal 1st-party:** 엔진 종속 확인 필수 | **엔진 종속 팩을 타 엔진으로 옮기지 않는다:** Unity 공식 **Unity Companion License(UCL)**(*Starter Assets* 등)는 **Unity 엔진 전용**이며, **Epic Content License** 표시 팩은 **Unreal 전용**이다. |
+| **무료 상업 오디오 팩** ([Reference 12](./12-audio-music-and-video-pipeline.md)) | **Sonniss GDC Game Audio Bundles**(연례 로열티 프리 대용량 SFX), **Kenney Audio**, **OpenGameArt**, **Freesound** | WAV / OGG | Sonniss: **로열티 프리 상업 허용**(표기 불필요). Kenney: **CC0**. Freesound/OGA: **CC0**·**CC-BY**만 선별 | Freesound/OGA의 **CC-BY-NC·Sampling+는 상업 프로젝트에서 제외**한다. WAV는 OGG/M4A로 변환하고 LUFS 정규화한다(Gate E). |
+
+### 2.2 외부 에셋 4단계 임포트·통일 체크리스트 ("에셋 플립" 방지)
+
+서로 다른 사이트에서 받은 에셋을 가공 없이 그대로 얹으면 스케일이 어긋나고 프레임이 무너지며 화풍이 따로 논다. 모든 외부 에셋은 아래 4단계를 거친다.
+
+1. **라이선스·티어·엔진 종속 확인:** 출처 URL, 라이선스, 출처 표기 의무(`CC-BY-4.0` → `NOTICE.md` 및 크레딧 반영), 매출 티어(Fab Standard Personal/Professional)를 `assets/asset-manifest.json`에 기록한다. `CC-BY-NC` 및 타 엔진 전용 라이선스는 차단한다.
+2. **포맷 변환과 좌표·피벗 정렬:** `.usd`/`.usda`(NVIDIA SimReady)나 `.fbx`를 Blender로 불러와 **1유닛 = 1m**, 타깃 엔진 상향축(glTF/Three/Godot/Unity `+Y`, Unreal `+Z`), 바닥·발끝 원점 피벗으로 정규화한 뒤 `.glb`(또는 엔진 네이티브)로 내보낸다.
+3. **프로파일 예산 맞추기:** Megascans·SimReady 산업 장비·Smithsonian 스캔은 5만~100만+ tris와 4K~8K 텍스처로 배포되는 경우가 많다. 프로파일 예산(웹 프롭 500~3,000 tris)에 맞춰 경량화·LOD·KTX2/WebP·`gltf-transform` Meshopt 압축을 적용하고 반복 프롭은 인스턴싱한다(`InstancedMesh`/`MultiMesh`).
+4. **화풍·조명·텍셀 밀도 통일:** 게임의 기준 스타일 앵커와 환경광(`PMREMGenerator`), 톤매퍼(`NeutralToneMapping`) 아래에서 나란히 검수한다. 거칠기·명도 대역을 맞추고 이질적인 PBR 맵은 리페인트하거나 색보정해 하나의 게임처럼 보이게 만든다.
+
+---
+
+## 3. 에셋 역할별 제작 경로
 
 | 에셋 역할 | 시작 방법 | 핵심 스택 | 주요 위험 | 사람의 확인 |
 |---|---|---|---|---|
-| **정적 배경 프롭·식생·조형물** | AI 3D 후보 생성 후 선별·정제 | TRELLIS.2, Tripo, Meshy + 인스턴싱 | 과도한 삼각형, 재질 불일치, 구워진 조명 | 게임 조명에서 승인 에셋과 나란히 비교 |
-| **건축·모듈·도로·기계 부품·콜라이더** | **프로시저럴 코드** | `elalish/manifold`(Apache-2.0, 수밀 CSG), `gkjohnson/three-bvh-csg`(MIT), Blender `bpy` 치수 JSON | 치수, 이음매, 회전축 오류 | 스냅 그리드, 충돌 보행, 소켓 정렬 |
-| **히어로·보스·움직이는 크리처** | 검증된 리깅 베이스 + AI 초안 | 수동·스크립트 리깅, 공용 뼈대, 변형 테스트 | 움직일 때 손, 얼굴, 무기, 관절 파손 | 플레이 카메라에서 출하 동작 전부 |
-| **가동 파츠가 있는 무기·차량·가구** | 프로시저럴 프레임 + 파트 분리 AI | **PartCrafter**(`arXiv:2506.05573`), **PartPacker**(`NVlabs/PartPacker`, NeurIPS 2025), **KaiNinja**(2026) | 힌지와 소켓이 어긋남 | 전체 가동 범위 |
-| **고정 시점 2D 일러스트** | 직접 그리기 또는 레퍼런스 기반 `i2i` | 기준 이미지 하나, [Reference 17](./17-prototype-to-studio-quality-up-playbook.ko.md) 참고 | 화풍과 비율 흔들림 | 모든 상태의 컨택트 시트 |
-| **다방향 2D·2.5D 애니메이션** | 직접 그린 스프라이트와 3D 베이크 시트 비교 | Blender Python + 고정 카메라 | 프레임 수, 무기 위치, 그림자 | 실제 크기에서 모든 방향과 동작 |
-| **실사 환경** | 포토그래메트리 + 스캔 QA | RealityScan 등 | 가림, 불균일한 빛, 누락 영역 | 임포트 전 커버리지 보고서 |
+| **정적 배경 프롭·식생·조형물** | **무료 검증 라이브러리 우선**(NVIDIA SimReady, Fab/Megascans, Kenney/KayKit/Quaternius, Poly Haven), 고유 조형만 AI 3D 후보 선별·정제 | 라이브러리 임포트 + Blender/`gltf-transform` 정제, 또는 TRELLIS.2·Tripo·Meshy + 인스턴싱 | 과도한 삼각형, 화풍·재질 불일치, 구워진 조명, CC-BY 표기 누락 | 게임 조명에서 승인 에셋과 나란히 비교 |
+| **PBR 재질·데칼·환경광(HDRI)** | **무료 CC0·Fab 라이브러리 우선**(Poly Haven, ambientCG, Quixel Megascans) | `PMREMGenerator` IBL, KTX2/WebP 압축 PBR 세트 | 4K~8K 과대 텍스처로 웹·모바일 VRAM 초과 | 흑백 화면에서 텍셀 밀도와 명도 대비 확인 |
+| **건축·모듈·도로·기계 부품·콜라이더** | **프로시저럴 코드** 또는 모듈형 CC0·Fab 킷 | `elalish/manifold`(Apache-2.0, 수밀 CSG), `gkjohnson/three-bvh-csg`(MIT), Blender `bpy` 치수 JSON, Kenney/KayKit 모듈 팩 | 치수, 이음매, 회전축 오류 | 스냅 그리드, 충돌 보행, 소켓 정렬 |
+| **히어로·보스·움직이는 크리처** | 검증된 리깅 베이스(**Mixamo**·Quaternius·KayKit·수동 리그) + AI 초안은 콘셉트·정제 입력용 | 수동·스크립트 리깅, 공용 뼈대, 변형 테스트 | 움직일 때 손, 얼굴, 무기, 관절 파손 | 플레이 카메라에서 출하 동작 전부 |
+| **가동 파츠가 있는 무기·차량·가구** | **NVIDIA SimReady**(관절·충돌 사전 탑재) 또는 프로시저럴 프레임 + 파트 분리 AI | OpenUSD→Blender→GLB, **PartCrafter**(`arXiv:2506.05573`), **PartPacker**(`NVlabs/PartPacker`, NeurIPS 2025), **KaiNinja**(2026) | 힌지와 소켓 어긋남, 산업 장비 과폴리곤 | 전체 가동 범위 및 프로파일 폴리곤 예산 |
+| **고정 시점 2D 일러스트** | 직접 그리기, CC0 스프라이트·UI 베이스(Kenney) 또는 레퍼런스 기반 `i2i` | 기준 이미지 하나, [Reference 17](./17-prototype-to-studio-quality-up-playbook.ko.md) 참고 | 화풍과 비율 흔들림 | 모든 상태의 컨택트 시트 |
+| **다방향 2D·2.5D 애니메이션** | 직접 그린 스프라이트와 리깅 3D(Mixamo/Quaternius+Blender) 베이크 시트 비교 | Blender Python + 고정 카메라 | 프레임 수, 무기 위치, 그림자 | 실제 크기에서 모든 방향과 동작 |
+| **실사 환경** | **Quixel Megascans·Fab·NVIDIA SimReady 우선**; 고유 실존 장소만 직접 포토그래메트리 | Fab Standard License, OpenUSD 팩, RealityScan | 엔진 종속 약관(Epic Content License), 가림, VRAM 초과 | 임포트 전 라이선스·커버리지·예산 보고서 |
 
 **게임에 넣을 수 있을 때까지의 총비용을 비교한다.** 생성은 짧은 과정이다. 선별, 리토폴로지, UV, 리깅, 검토가 더 오래 걸리는 경우가 많다.
 
@@ -54,9 +86,9 @@ MAGA(Make Any Game Advanced, 구 OpenGame)는 프로시저럴 형태에서 시�
 
 ---
 
-## 3. 개발자와 플레이어의 의견 (2025~2026)
+## 4. 개발자와 플레이어의 의견 (2025~2026)
 
-### 3.1 설문과 연구
+### 4.1 설문과 연구
 
 행마다 날짜, 표본, 질문이 다르다. **하나의 추세나 평균으로 절대 합치지 않는다.**
 
@@ -75,7 +107,7 @@ MAGA(Make Any Game Advanced, 구 OpenGame)는 프로시저럴 형태에서 시�
 - Steam 연구는 관찰 연구다. 고지 자체가 추천률을 낮췄다고 말할 수 없다.
 - 판매 손실을 측정한 자료는 없다.
 
-### 3.2 개발자 실전 기록
+### 4.2 개발자 실전 기록
 
 개인의 경험담이며 일부는 AI 게임잼에서 나왔다. 무엇이 잘못될 수 있는지 보여 줄 뿐 실패율을 뜻하지 않는다.
 
@@ -89,7 +121,7 @@ MAGA(Make Any Game Advanced, 구 OpenGame)는 프로시저럴 형태에서 시�
 | [RealityScan·CD PROJEKT RED, 2025-07-16](https://www.realityscan.com/spotlights/how-cd-projekt-red-used-realityscan-to-create-the-witcher-4-unreal-engine-5-tech-demo) [Opened] | 실제 숲 스캔에는 불균일한 빛, 가림, 잡동사니가 있었다. 품질 분석으로 언리얼 임포트 전에 누락 영역을 찾았다 | 포토그래메트리에도 스캔 QA가 필요하다. AAA 기술 데모 사례다 |
 | [r/godot, 날짜 미표기](https://www.reddit.com/r/godot/comments/1t0ql5d/) [Opened] | 따로 놓은 나무와 수풀 수백 개가 드로우콜을 늘려 `MultiMesh` 변환 도구를 만들었다 | 출처와 관계없이 반복 프롭은 인스턴싱한다 |
 
-### 3.3 갈리는 여론
+### 4.3 갈리는 여론
 
 게임이 재미있고 통일감이 있으면 AI 도움을 받아들이는 플레이어가 있다. 눈에 보이는 아트, UI, 음성, 상점 이미지에 쓰면 거부하는 플레이어도 있다. [이 Steam 토론](https://steamcommunity.com/app/3393280/discussions/0/562541634873735218/)처럼 한곳에서 두 의견이 함께 나온다. [Opened]
 
@@ -100,7 +132,7 @@ MAGA(Make Any Game Advanced, 구 OpenGame)는 프로시저럴 형태에서 시�
 
 ---
 
-## 4. 스토어 고지
+## 5. 스토어 고지
 
 **MAGA 프로젝트에서 AI 사용을 숨기는 선택지는 없다.** 고지를 피할 수 있다는 이유로 어떤 기법도 권하지 않는다. 제출할 때마다 최신 정책을 확인한다.
 
@@ -119,7 +151,7 @@ AI를 쓴 에셋마다 아래를 기록한다.
 
 ---
 
-## 5. 모델 라이선스와 방화벽
+## 6. 모델 라이선스와 방화벽
 
 | 모델 | 저장소 / 논문 | 특징 | 라이선스 & **MAGA 정책** |
 |---|---|---|---|
@@ -132,7 +164,7 @@ AI를 쓴 에셋마다 아래를 기록한다.
 
 ---
 
-## 6. 필수 후처리와 자동 거부
+## 7. 필수 후처리와 자동 거부
 
 모든 AI 3D GLB는 엔진에 들어가기 전 아래 7단계를 통과한다. `pack_npcs.mjs`와 MAGA 린터를 함께 쓴다.
 
@@ -154,7 +186,7 @@ AI를 쓴 에셋마다 아래를 기록한다.
 
 ---
 
-## 7. 이 근거의 한계
+## 8. 이 근거의 한계
 
 - 게임잼 개발일지와 자발적 게시물은 대표 표본이 아니다.
 - 생성 메시를 출하한 상업 AA·AAA 게임의 비율을 알려 주는 믿을 만한 자료는 찾지 못했다.
