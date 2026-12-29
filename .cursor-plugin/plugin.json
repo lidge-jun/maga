@@ -1,7 +1,7 @@
 {
   "name": "maga",
   "displayName": "MAGA — Make Any Game Advanced",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Engine-neutral AI game production orchestrator: 11 engine profiles, runnable starters, license firewall, viral-mechanic kit, game art/UI direction, and deterministic pre-ship linter.",
   "author": {
     "name": "Byungjun Kim (lidge-jun)",

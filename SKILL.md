@@ -9,6 +9,8 @@ Use `maga` on PATH or `bin/maga` in this skill. The legacy command is `opengame`
 
 ## Fast path
 
+**Name it before you build it.** If a request describes a feeling or symptom ("the jump feels unfair"), find the game-dev term for it. If you aren't sure, search the web for what developers of this engine call it. Skip techniques this game is too small to need. Then show one line, `their words → term → how you'll check it`, and build.
+
 1. **Existing game** — Read `opengame.json` and `design/design-direction.md`, reproduce the issue and lint. Patch in place using guide 15. Never reinitialize.
 2. **Clear idea** — State assumptions briefly and build one playable loop now. Skip the interview. Default to Phaser for 2D web or Three.js WebGL for 3D web.
 3. **Open brief** — Offer `maga choices` only if useful. Ask about unresolved decisions that change the build. Never require answers to all seven axes.

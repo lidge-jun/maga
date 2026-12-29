@@ -45,7 +45,7 @@ import opengame_verify
 import route_stack
 
 ROOT_DIR = SCRIPTS_DIR.parent
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 
 SUPPORTED_CLIENTS = ("claude_code", "codex", "cursor", "antigravity", "gemini_cli", "opencode")
 BUNDLE_ENTRIES = (

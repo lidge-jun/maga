@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "maga"
-version = "1.4.0"
+version = "1.4.1"
 description = "MAGA (Make Any Game Advanced): engine-neutral AI game production orchestrator, starter scaffolder, and deterministic pre-ship linter."
 readme = "README.md"
 license = "MIT"

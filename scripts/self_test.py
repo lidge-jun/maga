@@ -1025,7 +1025,7 @@ def test_gate_g_and_rea_packaging(tmp_root: Path) -> List[str]:
 
     # 1. CLI --version, setup --dry-run --json, isolated HOME setup/doctor/uninstall & foreign-file guard
     rc, ver_out, ver_err = run_bin(["--version"])
-    assert rc == 0 and "maga 1.4.0" in ver_out, f"--version failed: {ver_out} {ver_err}"
+    assert rc == 0 and "maga 1.4.1" in ver_out, f"--version failed: {ver_out} {ver_err}"
     rc, setup_out, setup_err = run_bin(["setup", "--client", "all", "--dry-run", "--json"])
     assert rc == 0, f"setup --dry-run failed: {setup_err}"
     setup_plan = json.loads(setup_out)
@@ -1293,7 +1293,7 @@ def test_gate_g_and_rea_packaging(tmp_root: Path) -> List[str]:
 def test_v12_verify_and_gates(tmp_root: Path) -> List[str]:
     results: List[str] = []
 
-    # 1. Verify scripts/cdp_probe.mjs syntax & v1.4.0 CLI version
+    # 1. Verify scripts/cdp_probe.mjs syntax & v1.4.1 CLI version
     node_chk = subprocess.run(
         ["node", "--check", str(ROOT_DIR / "scripts" / "cdp_probe.mjs")],
         capture_output=True,
@@ -1302,8 +1302,8 @@ def test_v12_verify_and_gates(tmp_root: Path) -> List[str]:
     )
     assert node_chk.returncode == 0, f"cdp_probe.mjs syntax error: {node_chk.stderr}"
     rc_ver, ver_out, _ = run_bin(["--version"])
-    assert rc_ver == 0 and "1.4.0" in ver_out, f"Expected maga 1.4.0, got: {ver_out}"
-    results.append("PASS [v1.4:cdp_syntax_and_version] cdp_probe.mjs valid & CLI reports 1.4.0")
+    assert rc_ver == 0 and "1.4.1" in ver_out, f"Expected maga 1.4.1, got: {ver_out}"
+    results.append("PASS [v1.4:cdp_syntax_and_version] cdp_probe.mjs valid & CLI reports 1.4.1")
 
     # 2. Stub-bypass blocking (QA_REPORT_INCOMPLETE), hash binding (QA_REPORT_UNBOUND / QA_REPORT_STALE),
     #    evidence hash mismatch (QA_EVIDENCE_MISMATCH), primitive ship block, dead quest flag, city facade/shadow defects
@@ -1670,7 +1670,7 @@ def test_v14_maga(tmp_root: Path) -> List[str]:
         subprocess.run([str(cli), "--version"], capture_output=True, text=True, check=False).stdout.strip()
         for cli in (BIN_CLI, COMPAT_BIN_CLI)
     ]
-    assert versions == ["maga 1.4.0", "maga 1.4.0"], f"bin/maga and bin/opengame disagree: {versions}"
+    assert versions == ["maga 1.4.1", "maga 1.4.1"], f"bin/maga and bin/opengame disagree: {versions}"
     p_cfg = init("compat_config", "--modeling", "procedural")
     assert (p_cfg / "maga.json").is_file() and not (p_cfg / "opengame.json").exists()
     shutil.copy2(str(p_cfg / "maga.json"), str(p_cfg / "opengame.json"))
